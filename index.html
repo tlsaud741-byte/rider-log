@@ -81,6 +81,7 @@ nav button.sel{color:#fff;border-top-color:var(--lane)}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
 details summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
 ol,ul{padding-left:22px}li{margin:4px 0}
+.native .web-only{display:none!important}html:not(.native) .app-only{display:none!important}
 .popimg{width:180px;max-width:60vw;border-radius:8px;display:block;margin-top:6px}
  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg);padding:4px;border-radius:14px}
 .seg button{border:0;background:none;min-height:44px}.seg button.sel{background:var(--road);color:#fff}
@@ -100,6 +101,11 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 
 <section class="tab" id="t-rec">
  <div class="card warn" id="gapWarn" hidden></div>
+ <div class="card warn app-only" id="battWarn" hidden>
+  <b>배터리 절약 예외를 켜 주세요.</b>
+  <p>갤럭시는 배터리를 아끼려고 오래 켜 둔 앱을 멈출 수 있어요. 아래 버튼을 누르고 ‘허용’을 고르면 하루 종일 끊기지 않고 기록돼요.</p>
+  <button id="battBtn" class="full">배터리 예외 설정하기</button>
+ </div>
  <div class="card big">
   <button id="recBtn">시작<small>배달 기록</small></button>
   <div class="nums">
@@ -194,7 +200,7 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
   <label for="exRange">범위</label>
   <select id="exRange"><option value="today">오늘</option><option value="all">전체</option></select>
   <button class="pri full" id="exMake" style="margin-top:12px">내보내기 파일 만들기</button>
-  <button class="lane full" id="exShare" style="margin-top:8px" hidden>파일 저장하기</button>
+  <button class="lane full web-only" id="exShare" style="margin-top:8px" hidden>파일 저장하기</button>
   <p class="mut" id="exMsg"></p>
  </div>
  <div class="card">
@@ -211,7 +217,15 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
  </div>
  <div class="card">
   <h2>사용법</h2>
-  <details open><summary>화면이 꺼지면 기록이 멈춰요</summary>
+  <details open class="app-only"><summary>화면을 꺼도 기록돼요</summary>
+   <ol>
+    <li>시작을 누르면 휴대폰 위쪽 알림에 <b>‘골목기록 · 기록 중’</b>이 떠요. 이 알림이 있는 동안은 화면을 끄거나 배달앱을 써도 계속 기록돼요.</li>
+    <li>처음 한 번 <b>위치 허용(앱 사용 중에만)</b>과 <b>알림 허용</b>을 눌러 주세요.</li>
+    <li>기록 탭 위에 노란 안내가 보이면 <b>배터리 예외 설정</b>을 눌러 ‘허용’해 주세요. 갤럭시가 앱을 멈추지 않게 해요.</li>
+    <li>유심이 없는 폰도 GPS는 돼요. 다만 처음 위치를 잡는 데 1~2분 걸릴 수 있으니 하늘이 보이는 곳에서 시작하세요. 지도 바탕은 인터넷(와이파이)이 있을 때만 보이고, 경로 기록은 인터넷 없이도 돼요.</li>
+    <li>주머니에 넣어도 기록돼요. 흔들림·노면 분석은 거치대에 고정했을 때 가장 정확해요.</li>
+   </ol></details>
+  <details open class="web-only"><summary>화면이 꺼지면 기록이 멈춰요</summary>
    <p>이 앱은 사파리로 여는 웹앱이라, 화면이 꺼지거나 다른 앱으로 넘어가면 아이폰이 GPS를 멈춰요.</p>
    <ol>
     <li><b>설정 → 디스플레이 및 밝기 → 자동 잠금 → ‘안 함’</b>으로 바꿔 두세요. 배달 끝나면 다시 원래대로.</li>
@@ -222,13 +236,15 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
   <details><summary>하루 사용 순서</summary>
    <ol><li>출발할 때 <b>시작</b>을 눌러요. 처음 한 번은 위치·동작 센서 허용을 물어요. 모두 <b>허용</b>.</li>
    <li>배달지에 도착하면 <b>도착 기록</b>을 눌러 출입구·주차 위치 사진을 찍고 짧게 메모해요.</li>
-   <li>끝나면 <b>정지</b>. 수입 탭에 오늘 번 돈을 적어요.</li>
-   <li>자료 탭에서 <b>내보내기</b> → 파일 저장하기 → ‘파일에 저장’.</li></ol></details>
-  <details><summary>위치 허용을 거절했을 때</summary>
+   <li>끝나면 <b>정지</b>. 정산 탭에 오늘 번 돈을 적어요.</li>
+   <li>자료 탭에서 <b>내보내기</b>를 눌러 파일로 저장해요.</li></ol></details>
+  <details class="app-only"><summary>위치 허용을 거절했을 때</summary>
+   <p>휴대폰 설정 → 애플리케이션 → 골목기록 → 권한 → 위치 → ‘앱 사용 중에만 허용’. 알림도 같은 곳에서 허용할 수 있어요.</p></details>
+  <details class="web-only"><summary>위치 허용을 거절했을 때</summary>
    <p>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → ‘앱을 사용하는 동안’. 동작 센서는 사파리에서 페이지를 다시 열고 시작을 누르면 다시 물어요.</p></details>
   <details><summary>자료는 어디에 저장되나요</summary>
-   <p>이 휴대폰 안에만 저장돼요. 어디로도 보내지 않아요. 앱을 지우거나 사파리 방문 기록·웹사이트 데이터를 지우면 함께 지워지니, 내보내기로 백업해 두세요.</p></details>
-  <p class="mut" style="margin-top:12px">지도 © OpenStreetMap 기여자</p>
+   <p>이 휴대폰 안에만 저장돼요. 어디로도 보내지 않아요. 앱을 지우면 함께 지워지니, 내보내기로 백업해 두세요. 내보낸 파일은 내 파일 앱 → 다운로드 → 골목기록 폴더에 저장돼요.</p></details>
+  <p class="mut" style="margin-top:12px">지도 © OpenStreetMap 기여자 <span id="appVer"></span></p>
  </div>
  <div class="card"><button class="full danger" id="wipe">모든 자료 지우기</button></div>
 </section>

@@ -43,6 +43,8 @@ const S = { rec: false, trip: null, watch: null, last: null, lastGood: null, dis
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0 };
 let sens = Number(localStorage.getItem('sens') || 7);
 let rawOn = localStorage.getItem('rawOn') !== '0';
+const NATIVE = !!window.Android; // 안드로이드 앱 안에서 열렸는지
+if (NATIVE) document.documentElement.classList.add('native');
 const R = { k: 0, t: 0, x: [], y: [], z: [], gx: [], gy: [], gz: [] };
 function rawPush(a, g) {
   if (!S.rec || !rawOn) return;
@@ -119,7 +121,74 @@ function wakeOff() { try { S.wake?.release(); } catch (e) { } S.wake = null; }
 async function addGap(from, to) { await put('gaps', { t: from, to, trip: S.trip, min: +((to - from) / 60000).toFixed(1) }); showGap(to - from); }
 function showGap(ms) { const e = $('#gapWarn'); e.hidden = false; e.innerHTML = '<b>약 ' + Math.max(1, Math.round(ms / 60000)) + '분 동안 기록이 빠졌어요.</b><p>화면이 꺼졌거나 다른 앱을 쓰는 동안 아이폰이 위치를 멈췄어요. 빠진 구간은 자료에 표시돼요. 자동 잠금을 ‘안 함’으로 바꾸면 줄일 수 있어요.</p>'; setTimeout(() => e.hidden = true, 15000); }
 
+/* ---------- 안드로이드 앱: 기록은 앱의 백그라운드 서비스가 맡음 ---------- */
+let syncT = null;
+const nstat = () => { try { return JSON.parse(Android.status()); } catch (e) { return {}; } };
+async function syncNative() {
+  let arr = [];
+  try { arr = JSON.parse(Android.drain()); } catch (e) { return; }
+  for (const x of arr) {
+    const k = x.k; delete x.k;
+    if (k === 'p') { buf.push(x); S.last = x; S.fix = { lat: x.lat, lon: x.lon, acc: x.acc, t: x.t }; if (live) live.addPoint(x); }
+    else if (k === 'b') await put('bumps', x);
+  }
+  if (arr.length) await flush();
+  const st = nstat();
+  if (st.rec) {
+    S.dist = st.dist || 0;
+    $('#nDist').textContent = (S.dist / 1000).toFixed(1);
+    $('#nBump').textContent = st.bumps || 0;
+    $('#nSpd').textContent = st.spd >= 0 ? Math.round(st.spd * 3.6) : '–';
+    $('#nAcc').textContent = st.acc >= 0 ? st.acc : '–';
+    if (st.acc >= 0 && st.fixAge >= 0 && st.fixAge < 15000) setPill('#pGps', 'GPS ' + st.acc + 'm', st.acc <= 20 ? 'on' : st.acc <= 50 ? 'mid' : 'bad');
+    else setPill('#pGps', 'GPS 찾는 중', 'mid');
+    setPill('#pSen', '백그라운드 기록 중', 'on');
+  }
+  battWarn(st);
+}
+function battWarn(st) {
+  const e = $('#battWarn'); if (!e) return;
+  e.hidden = st.battOk !== false;
+}
+function nativeUiOn(t0) {
+  S.rec = true; S.t0 = t0;
+  const b = $('#recBtn'); b.classList.add('on'); b.innerHTML = '정지<small>기록 끝내기</small>';
+  clearInterval(S.timer); S.timer = setInterval(() => { $('#nTime').textContent = hms(Date.now() - S.t0); }, 1000);
+  clearInterval(syncT); syncT = setInterval(() => syncNative().catch(() => { }), 3000);
+  $('#wakeMsg').textContent = '화면을 꺼도, 배달앱을 써도 계속 기록돼요. 위쪽 알림에 ‘골목기록 기록 중’이 보이면 정상이에요.';
+}
+window.nativeMsg = m => toast(m, 7000);
+window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
+window.nativeResume = () => { if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
+async function restoreNative(st) {
+  S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now()); await syncNative();
+}
+async function startNativeRec() {
+  const t = Date.now();
+  S.trip = await put('trips', { t, end: null, dist: 0, src: 'android' });
+  Object.assign(S, { last: null, lastGood: null, dist: 0, bumps: 0 });
+  localStorage.setItem('openTrip', S.trip);
+  $('#nDist').textContent = '0.0'; $('#nBump').textContent = '0';
+  const r = Android.start(String(S.trip), sens, rawOn);
+  if (r === 'ok') { nativeUiOn(t); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); }
+  else toast('위치 권한을 허용하면 바로 기록이 시작돼요.', 5000);
+}
+async function stopNativeRec() {
+  const st = nstat();
+  Android.stop(); clearInterval(syncT); clearInterval(S.timer); S.rec = false;
+  await new Promise(r => setTimeout(r, 600));
+  await syncNative(); await flush();
+  const tr = (await range('trips')).find(x => x.id === S.trip);
+  await put('trips', { ...(tr || { t: S.t0 }), id: S.trip, end: Date.now(), dist: Math.round(st.dist || S.dist || 0), src: 'android' });
+  localStorage.removeItem('openTrip');
+  const b = $('#recBtn'); b.classList.remove('on'); b.innerHTML = '시작<small>배달 기록</small>';
+  setPill('#pSen', '센서 꺼짐'); setPill('#pGps', 'GPS 대기');
+  toast('저장했어요. ' + ((st.dist || 0) / 1000).toFixed(1) + 'km');
+  renderToday();
+}
+
 async function startRec() {
+  if (NATIVE) return startNativeRec();
   await motionPermission();
   startGps();
   const t = Date.now();
@@ -136,6 +205,7 @@ async function startRec() {
   toast('기록을 시작했어요. 화면을 켜 둔 채로 다니세요.');
 }
 async function stopRec() {
+  if (NATIVE) return stopNativeRec();
   S.rec = false; clearInterval(S.timer); rawFlush(); await flush();
   await put('trips', { id: S.trip, t: S.t0, end: Date.now(), dist: Math.round(S.dist) });
   localStorage.removeItem('openTrip'); wakeOff();
@@ -146,6 +216,7 @@ async function stopRec() {
 $('#recBtn').onclick = async () => { if (S.rec) { if (await ask('기록을 끝낼까요?', '지금까지의 경로가 저장돼요.')) stopRec(); } else startRec().catch(e => toast('시작 실패: ' + e.message)); };
 
 document.addEventListener('visibilitychange', async () => {
+  if (NATIVE) { if (!document.hidden && S.rec) syncNative().catch(() => { }); return; }
   if (document.hidden) { S.hiddenAt = Date.now(); flush(); }
   else if (S.rec) {
     if (!S.wake) wakeOn();
@@ -350,7 +421,7 @@ $('#exMake').onclick = async () => {
     z.file('halts.csv', csv(A.halts.map(h => ({ from: iso(h.t), to: iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
     z.file('decels.csv', csv(A.decels.map(d => ({ time: iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
     if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } z.file('sensor_raw.csv', lines.join('\n')); }
-    z.file('trips.csv', csv(trips.map(t => ({ start: iso(t.t), end: t.end ? iso(t.end) : '', ...t })), ['id', 'start', 'end', 'dist']));
+    z.file('trips.csv', csv(trips.map(t => ({ start: iso(t.t), end: t.end ? iso(t.end) : '', ...t, src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
     z.file('income.csv', csv(inc.map(i => ({ ...i, kind: i.kind === 'cost' ? '비용' : '수입', promo: i.promo || 0 })), ['day', 'kind', 'plat', 'cnt', 'amt', 'promo', 'memo']));
     const S2 = stops.map(s => ({ time: iso(s.t), ...s, tags: s.tags.join('|'), photo_file: s.photo ? 'photos/stop_' + s.id + '.jpg' : '' }));
     z.file('stops.csv', csv(S2, ['id', 'time', 'trip', 'lat', 'lon', 'acc', 'tags', 'memo', 'photo_file']));
@@ -365,9 +436,16 @@ $('#exMake').onclick = async () => {
     z.file('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
     const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
     z.file('route.gpx', gpx);
-    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 큰 충격(방지턱·포트홀 추정). g=충격 세기(1g=9.81m/s²)', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
-    const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 큰 충격(방지턱·포트홀 추정). g=충격 세기(1g=9.81m/s²)', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
     const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
+    if (NATIVE) {
+      const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });
+      const where = Android.saveFile(name, b64, 'application/zip');
+      const nr = Number(Android.copyRaw()) || 0;
+      $('#exMsg').textContent = where.startsWith('ERR') ? '저장하지 못했어요: ' + where : '저장했어요: ' + where + (nr ? ' (흔들림 원시값 파일 ' + nr + '개도 같은 폴더에)' : '') + '. 내 파일 앱 → 다운로드 → 골목기록 폴더에서 찾을 수 있어요.';
+      return;
+    }
+    const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
     exFile = new File([blob], name, { type: 'application/zip' });
     $('#exMsg').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + 'MB · 위치 ' + pts.length + '개, 사진 ' + stops.filter(s => s.photo).length + '장. 아래 버튼을 누르고 ‘파일에 저장’을 고르세요.';
     $('#exShare').hidden = false;
@@ -400,8 +478,16 @@ $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.da
 
 /* ---------- 시작 ---------- */
 (async () => {
-  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (!standalone && !localStorage.getItem('tipDone')) $('#installTip').hidden = false;
+  if (NATIVE) {
+    $('#battBtn').onclick = () => Android.batteryOpt();
+    const st = nstat();
+    if (st.rec) { localStorage.removeItem('openTrip'); await restoreNative(st); }
+    else await syncNative(); // 앱이 꺼진 사이 쌓인 기록 가져오기
+    $('#wakeMsg').textContent = st.rec ? $('#wakeMsg').textContent : '시작을 누르면 화면을 꺼도, 배달앱을 써도 계속 기록돼요.';
+    if (st.version) $('#appVer').textContent = '앱 버전 ' + st.version;
+  }
   $('#hideTip').onclick = () => { $('#installTip').hidden = true; localStorage.setItem('tipDone', '1'); };
   // 갑자기 닫혀서 끝나지 않은 기록 정리
   const open = Number(localStorage.getItem('openTrip'));
@@ -411,6 +497,6 @@ $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.da
     localStorage.removeItem('openTrip');
   }
   renderToday(); renderIncome();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 })().catch(e => toast('시작 오류: ' + e.message, 6000));
 }
