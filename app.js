@@ -1,0 +1,416 @@
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const pad = n => String(n).padStart(2, '0');
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const today = () => dayKey(Date.now());
+const dayStart = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+const hms = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h + ':' + pad(m); };
+const won = n => Math.round(n).toLocaleString('ko-KR');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tstr = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const iso = t => { const d = new Date(t), o = -d.getTimezoneOffset(); return dayKey(t) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + String(d.getMilliseconds()).padStart(3, '0') + (o >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(o) / 60)) + ':' + pad(Math.abs(o) % 60); };
+function hav(a, b) { const R = 6371000, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+let toastT;
+function toast(m, ms = 2600) { const e = $('#toast'); e.textContent = m; e.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => e.style.display = 'none', ms); }
+function ask(title, body) { return new Promise(res => { $('#askT').textContent = title; $('#askB').textContent = body; $('#askSheet').classList.add('show'); const done = v => { $('#askSheet').classList.remove('show'); $('#askYes').onclick = $('#askNo').onclick = null; res(v); }; $('#askYes').onclick = () => done(true); $('#askNo').onclick = () => done(false); }); }
+
+/* ---------- 저장소 (IndexedDB, 휴대폰 안에만) ---------- */
+const STORES = { trips: 'id', points: 'id', bumps: 'id', stops: 'id', income: 'id', gaps: 'id', raw: 'id' };
+let dbp;
+function db() {
+  if (dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('golmok', 1);
+    r.onupgradeneeded = () => { const d = r.result; for (const [n, k] of Object.entries(STORES)) { const s = d.createObjectStore(n, { keyPath: k, autoIncrement: true }); s.createIndex('t', 't'); } };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function put(store, obj) { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction(store, 'readwrite'); const q = tx.objectStore(store).put(obj); q.onsuccess = () => res(q.result); tx.onerror = () => rej(tx.error); }); }
+async function del(store, id) { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction(store, 'readwrite'); tx.objectStore(store).delete(id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+async function range(store, from = 0, to = 9e15) { const d = await db(); return new Promise((res, rej) => { const q = d.transaction(store).objectStore(store).index('t').getAll(IDBKeyRange.bound(from, to)); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function clearAll() { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction(Object.keys(STORES), 'readwrite'); for (const n of Object.keys(STORES)) tx.objectStore(n).clear(); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+const dayRange = (store, k) => range(store, dayStart(k), dayStart(k) + 864e5 - 1);
+// 점 저장은 모아서 한 번에 (배터리·속도)
+let buf = [];
+async function flush() { if (!buf.length) return; const items = buf; buf = []; const d = await db(); await new Promise((res, rej) => { const tx = d.transaction('points', 'readwrite'); const s = tx.objectStore('points'); for (const p of items) s.put(p); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+setInterval(() => flush().catch(e => toast('저장 오류: ' + e.message)), 5000);
+
+/* ---------- 기록 상태 ---------- */
+const S = { rec: false, trip: null, watch: null, last: null, lastGood: null, dist: 0, bumps: 0, stops: 0, fix: null, wake: null, timer: null, hiddenAt: 0 };
+const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0 };
+let sens = Number(localStorage.getItem('sens') || 7);
+let rawOn = localStorage.getItem('rawOn') !== '0';
+const R = { k: 0, t: 0, x: [], y: [], z: [], gx: [], gy: [], gz: [] };
+function rawPush(a, g) {
+  if (!S.rec || !rawOn) return;
+  if (R.k++ % 3) return; // 아이폰 60회/초 → 20회/초
+  const now = Date.now(); if (!R.t) R.t = now;
+  R.x.push(+a.x.toFixed(3)); R.y.push(+a.y.toFixed(3)); R.z.push(+a.z.toFixed(3));
+  R.gx.push(g ? +g.x.toFixed(2) : null); R.gy.push(g ? +g.y.toFixed(2) : null); R.gz.push(g ? +g.z.toFixed(2) : null);
+  if (now - R.t >= 1000) rawFlush(now);
+}
+function rawFlush(now = Date.now()) { if (!R.x.length) return; const c = { t: R.t, end: now, trip: S.trip, x: R.x, y: R.y, z: R.z, gx: R.gx, gy: R.gy, gz: R.gz }; R.t = 0; R.x = []; R.y = []; R.z = []; R.gx = []; R.gy = []; R.gz = []; put('raw', c).catch(() => { }); }
+
+function onMotion(e) {
+  const a = e.acceleration, g = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  const m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+  M.n++; M.sq += m * m; if (m > M.max) M.max = m;
+  if (g && g.x != null) { M.gx += g.x; M.gy += g.y; M.gz += g.z; }
+  rawPush(a, g && g.x != null ? g : null);
+  if (!M.on) { M.on = true; setPill('#pSen', '센서 켜짐', 'on'); }
+  const now = Date.now();
+  if (S.rec && m > sens && now - M.lastBump > 1500) {
+    M.lastBump = now; S.bumps++; $('#nBump').textContent = S.bumps;
+    const f = S.fix;
+    put('bumps', { t: now, trip: S.trip, g: +(m / 9.81).toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null });
+  }
+}
+function takeMotion() { const n = M.n; const r = n ? { vib: +Math.sqrt(M.sq / n).toFixed(3), vmax: +M.max.toFixed(2), gx: +(M.gx / n).toFixed(2), gy: +(M.gy / n).toFixed(2), gz: +(M.gz / n).toFixed(2), ns: n } : { vib: null, vmax: null, gx: null, gy: null, gz: null, ns: 0 }; M.n = M.sq = M.max = M.gx = M.gy = M.gz = 0; return r; }
+
+function setPill(sel, text, cls) { const e = $(sel); e.textContent = text; e.className = 'pill' + (cls ? ' ' + cls : ''); }
+
+function onPos(p) {
+  const c = p.coords, t = p.timestamp || Date.now();
+  const f = { lat: c.latitude, lon: c.longitude, acc: Math.round(c.accuracy), alt: c.altitude, spd: c.speed, hdg: c.heading };
+  S.fix = { ...f, t };
+  setPill('#pGps', 'GPS ' + f.acc + 'm', f.acc <= 20 ? 'on' : f.acc <= 50 ? 'mid' : 'bad');
+  $('#nAcc').textContent = f.acc;
+  if (!S.rec) return;
+  // 화면이 꺼졌다 돌아온 경우: 빠진 구간 기록
+  if (S.last && t - S.last.t > 20000) addGap(S.last.t, t);
+  let spd = f.spd;
+  if (S.lastGood && f.acc <= 35) {
+    const d = hav(S.lastGood, f), dt = (t - S.lastGood.t) / 1000;
+    if ((spd == null || spd < 0) && dt >= 1) spd = d / dt;
+    if (d > Math.max(3, f.acc * 0.5) && d / dt < 45) { S.dist += d; S.lastGood = { ...f, t }; }
+  } else if (f.acc <= 35) S.lastGood = { ...f, t };
+  const pt = { t, trip: S.trip, lat: +f.lat.toFixed(7), lon: +f.lon.toFixed(7), acc: f.acc, alt: f.alt == null ? null : +f.alt.toFixed(1), spd: spd == null || spd < 0 ? null : +spd.toFixed(2), hdg: f.hdg == null || isNaN(f.hdg) ? null : Math.round(f.hdg), ...takeMotion() };
+  buf.push(pt); S.last = pt;
+  $('#nDist').textContent = (S.dist / 1000).toFixed(1);
+  $('#nSpd').textContent = pt.spd == null ? '–' : Math.round(pt.spd * 3.6);
+  if (live) live.addPoint(pt);
+}
+function onPosErr(e) {
+  if (e.code === 1) { setPill('#pGps', '위치 거절됨', 'bad'); toast('위치 허용이 필요해요. 자료 탭 > 사용법을 봐 주세요.', 5000); }
+  else setPill('#pGps', 'GPS 찾는 중', 'mid');
+}
+function startGps() { if (S.watch != null) return; if (!navigator.geolocation) { toast('이 브라우저는 위치를 지원하지 않아요.'); return; } S.watch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); }
+function stopGps() { if (S.watch != null) navigator.geolocation.clearWatch(S.watch); S.watch = null; }
+
+async function motionPermission() {
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') { setPill('#pSen', '센서 거절됨', 'bad'); toast('흔들림 센서를 허용하지 않아 경로만 기록해요.', 4000); return; }
+    }
+    window.addEventListener('devicemotion', onMotion);
+  } catch (e) { setPill('#pSen', '센서 안 됨', 'bad'); }
+}
+async function wakeOn() {
+  try { if ('wakeLock' in navigator) { S.wake = await navigator.wakeLock.request('screen'); S.wake.addEventListener('release', () => { S.wake = null; }); $('#wakeMsg').textContent = '기록 중에는 화면이 자동으로 꺼지지 않게 해 두었어요. 그래도 자동 잠금을 ‘안 함’으로 두면 더 안전해요.'; return; } } catch (e) { }
+  $('#wakeMsg').textContent = '화면이 꺼지지 않게 설정 → 디스플레이 및 밝기 → 자동 잠금 → ‘안 함’으로 바꿔 주세요.';
+}
+function wakeOff() { try { S.wake?.release(); } catch (e) { } S.wake = null; }
+
+async function addGap(from, to) { await put('gaps', { t: from, to, trip: S.trip, min: +((to - from) / 60000).toFixed(1) }); showGap(to - from); }
+function showGap(ms) { const e = $('#gapWarn'); e.hidden = false; e.innerHTML = '<b>약 ' + Math.max(1, Math.round(ms / 60000)) + '분 동안 기록이 빠졌어요.</b><p>화면이 꺼졌거나 다른 앱을 쓰는 동안 아이폰이 위치를 멈췄어요. 빠진 구간은 자료에 표시돼요. 자동 잠금을 ‘안 함’으로 바꾸면 줄일 수 있어요.</p>'; setTimeout(() => e.hidden = true, 15000); }
+
+async function startRec() {
+  await motionPermission();
+  startGps();
+  const t = Date.now();
+  S.trip = await put('trips', { t, end: null, dist: 0 });
+  Object.assign(S, { rec: true, last: null, lastGood: null, dist: 0, bumps: 0 });
+  takeMotion();
+  localStorage.setItem('openTrip', S.trip);
+  await wakeOn();
+  try { navigator.storage?.persist?.(); } catch (e) { }
+  const b = $('#recBtn'); b.classList.add('on'); b.innerHTML = '정지<small>기록 끝내기</small>';
+  $('#nDist').textContent = '0.0'; $('#nBump').textContent = '0';
+  S.timer = setInterval(() => { $('#nTime').textContent = hms(Date.now() - t); }, 1000);
+  S.t0 = t;
+  toast('기록을 시작했어요. 화면을 켜 둔 채로 다니세요.');
+}
+async function stopRec() {
+  S.rec = false; clearInterval(S.timer); rawFlush(); await flush();
+  await put('trips', { id: S.trip, t: S.t0, end: Date.now(), dist: Math.round(S.dist) });
+  localStorage.removeItem('openTrip'); wakeOff();
+  const b = $('#recBtn'); b.classList.remove('on'); b.innerHTML = '시작<small>배달 기록</small>';
+  toast('저장했어요. ' + (S.dist / 1000).toFixed(1) + 'km');
+  renderToday();
+}
+$('#recBtn').onclick = async () => { if (S.rec) { if (await ask('기록을 끝낼까요?', '지금까지의 경로가 저장돼요.')) stopRec(); } else startRec().catch(e => toast('시작 실패: ' + e.message)); };
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { S.hiddenAt = Date.now(); flush(); }
+  else if (S.rec) {
+    if (!S.wake) wakeOn();
+    stopGps(); startGps(); // 돌아오면 GPS 다시 연결
+    if (S.hiddenAt && Date.now() - S.hiddenAt > 20000 && S.last) { /* 다음 GPS 점에서 빠진 구간 기록 */ }
+  }
+});
+window.addEventListener('pagehide', () => flush());
+
+/* ---------- 도착 기록 ---------- */
+const TAGS = ['출입구', '주차 위치', '엘리베이터', '공동현관 비번 필요', '경비실', '계단만 있음', '오토바이 진입 불가', '골목 좁음', '경사 심함', '기타'];
+let selTags = new Set(), photoBlob = null, stopFix = null;
+$('#tags').innerHTML = TAGS.map(t => '<button class="chip" data-tag="' + esc(t) + '">' + esc(t) + '</button>').join('');
+$('#tags').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const t = b.dataset.tag; selTags.has(t) ? selTags.delete(t) : selTags.add(t); b.classList.toggle('sel'); };
+$('#stopBtn').onclick = () => {
+  selTags.clear(); photoBlob = null; $$('.chip').forEach(c => c.classList.remove('sel')); $('#sMemo').value = ''; $('#photoPrev').style.display = 'none';
+  stopFix = S.fix && Date.now() - S.fix.t < 30000 ? S.fix : null;
+  $('#stopLoc').textContent = stopFix ? '현재 위치로 저장해요 (오차 약 ' + stopFix.acc + 'm)' : '위치 확인 중…';
+  if (!stopFix && navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { stopFix = { lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy), t: Date.now() }; $('#stopLoc').textContent = '현재 위치로 저장해요 (오차 약 ' + stopFix.acc + 'm)'; }, () => { $('#stopLoc').textContent = '위치를 못 잡았어요. 사진과 메모만 저장돼요.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+  $('#stopSheet').classList.add('show');
+};
+$('#sCancel').onclick = () => $('#stopSheet').classList.remove('show');
+$('#photo').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { photoBlob = await shrink(f, 1600, 0.8); $('#photoPrev').src = URL.createObjectURL(photoBlob); $('#photoPrev').style.display = 'block'; }
+  catch (err) { toast('사진을 읽지 못했어요.'); }
+  e.target.value = '';
+};
+function shrink(file, max, q) {
+  return new Promise((res, rej) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/jpeg', q); };
+    img.onerror = rej; img.src = u;
+  });
+}
+$('#sSave').onclick = async () => {
+  if (!photoBlob && !selTags.size && !$('#sMemo').value.trim()) { toast('사진, 항목, 메모 중 하나는 넣어 주세요.'); return; }
+  const f = stopFix;
+  await put('stops', { t: Date.now(), trip: S.rec ? S.trip : null, lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, tags: [...selTags], memo: $('#sMemo').value.trim(), photo: photoBlob });
+  $('#stopSheet').classList.remove('show'); toast('도착 기록을 저장했어요.'); renderToday();
+};
+
+/* ---------- 오늘 요약 ---------- */
+async function renderToday() {
+  const k = today();
+  const [trips, inc, stops, bumps] = await Promise.all([dayRange('trips', k), dayRange('income', k), dayRange('stops', k), dayRange('bumps', k)]);
+  let dist = 0, ms = 0; for (const t of trips) { dist += t.dist || 0; ms += (t.end || Date.now()) - t.t; }
+  if (S.rec) dist += 0; // 진행 중 거리는 위 숫자판에
+  const sum = inc.filter(x => x.kind !== 'cost').reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), cnt = inc.reduce((a, b) => a + (b.cnt || 0), 0);
+  $('#dDist').textContent = (dist / 1000).toFixed(1); $('#dTime').textContent = hms(ms); $('#dInc').textContent = won(sum);
+  $('#nStop').textContent = stops.length;
+  $('#dMore').textContent = '기록 ' + trips.length + '번 · 도착 기록 ' + stops.length + '곳 · 충격 ' + bumps.length + '번' + (cnt ? ' · 배달 ' + cnt + '건' : '');
+}
+
+/* ---------- 정산 ---------- */
+const PLATS = ['배민', '쿠팡이츠', '요기요', '땡겨요', '기타'];
+let plat = localStorage.getItem('plat') || '배민', per = 'day';
+const D = () => ({ tax: num(localStorage.getItem('dTax'), 3.3), ins: num(localStorage.getItem('dIns'), 1), fee: num(localStorage.getItem('dFee'), 0), goal: num(localStorage.getItem('gMon'), 0) });
+function num(v, d) { const n = parseFloat(v); return isNaN(n) ? d : n; }
+$('#platChips').innerHTML = PLATS.map(p => '<button class="chip' + (p === plat ? ' sel' : '') + '" data-p="' + p + '">' + p + '</button>').join('');
+$('#platChips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; plat = b.dataset.p; localStorage.setItem('plat', plat); $$('#platChips .chip').forEach(c => c.classList.toggle('sel', c === b)); };
+for (const [id, d] of [['dTax', 3.3], ['dIns', 1], ['dFee', 0], ['gMon', '']]) { const el = $('#' + id); el.value = localStorage.getItem(id) ?? d; el.onchange = () => { localStorage.setItem(id, el.value); renderIncome(); }; }
+$('#iDate').value = today();
+const tOf = k => k === today() ? Date.now() : dayStart(k) + 12 * 36e5;
+$('#iSave').onclick = async () => {
+  const amt = Number($('#iAmt').value) || 0, promo = Number($('#iPromo').value) || 0, cnt = Number($('#iCnt').value) || 0;
+  if (!amt && !promo) { toast('배달료를 적어 주세요.'); return; }
+  const k = $('#iDate').value || today();
+  await put('income', { t: tOf(k), day: k, kind: 'inc', plat, cnt, amt, promo, memo: $('#iMemo').value.trim() });
+  $('#iAmt').value = $('#iPromo').value = $('#iMemo').value = ''; $('#iCnt').value = 1; toast(plat + ' ' + won(amt + promo) + '원 저장'); renderIncome();
+};
+$('#cSave').onclick = async () => {
+  const amt = Number($('#cAmt').value); if (!amt) { toast('금액을 적어 주세요.'); return; }
+  const k = $('#iDate').value || today();
+  await put('income', { t: tOf(k), day: k, kind: 'cost', plat: $('#cCat').value, cnt: 0, amt, promo: 0, memo: '' });
+  $('#cAmt').value = ''; toast('비용을 저장했어요.'); renderIncome();
+};
+$('#per').onclick = e => { const b = e.target.closest('button'); if (!b) return; per = b.dataset.p; $$('#per button').forEach(x => x.classList.toggle('sel', x === b)); renderIncome(); };
+function perRange(p) {
+  const s = dayStart(today()), d = new Date(s);
+  if (p === 'day') return [s, s + 864e5 - 1, '오늘 ' + today()];
+  if (p === 'week') { const w = (d.getDay() + 6) % 7, f = s - w * 864e5; return [f, f + 7 * 864e5 - 1, '이번 주 ' + dayKey(f).slice(5) + ' ~ ' + dayKey(f + 6 * 864e5).slice(5) + ' (월~일)']; }
+  const f = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), t = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() - 1; return [f, t, (d.getMonth() + 1) + '월 전체'];
+}
+async function renderIncome() {
+  const [from, to, lbl] = perRange(per), d = D();
+  const [rows, trips] = await Promise.all([range('income', from, to), range('trips', from, to)]);
+  const inc = rows.filter(r => r.kind !== 'cost'), cost = rows.filter(r => r.kind === 'cost');
+  const gross = inc.reduce((a, r) => a + r.amt + (r.promo || 0), 0), promo = inc.reduce((a, r) => a + (r.promo || 0), 0), cnt = inc.reduce((a, r) => a + (r.cnt || 0), 0);
+  const tax = Math.floor(gross * d.tax / 100 / 10) * 10, ins = Math.round(gross * d.ins / 100), fee = Math.round(gross * d.fee / 100);
+  const costs = cost.reduce((a, r) => a + r.amt, 0), pay = gross - tax - ins - fee, net = pay - costs;
+  let ms = 0, dist = 0; for (const t of trips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
+  if (S.rec && from <= S.t0) dist += 0;
+  const h = ms / 36e5, km = dist / 1000;
+  $('#perLbl').textContent = lbl;
+  $('#net').textContent = won(net) + '원';
+  $('#netSub').textContent = '받을 돈 ' + won(pay) + '원' + (costs ? ' − 비용 ' + won(costs) + '원' : '') + (cnt ? ' · ' + cnt + '건' : '');
+  $('#kHour').textContent = h > 0.05 && gross ? won(net / h) : '–';
+  $('#kKm').textContent = km > 0.2 && gross ? won(net / km) : '–';
+  $('#kCnt').textContent = cnt ? won(gross / cnt) : '–';
+  const byP = {}; for (const r of inc) { const o = byP[r.plat] ||= { c: 0, a: 0 }; o.c += r.cnt || 0; o.a += r.amt + (r.promo || 0); }
+  const tr = (l, v, c = '') => '<tr class="' + c + '"><td>' + l + '</td><td>' + v + '</td></tr>';
+  $('#brk').innerHTML = Object.entries(byP).map(([p, o]) => tr(esc(p) + ' · ' + o.c + '건', won(o.a) + '원')).join('') +
+    (promo ? tr('그중 프로모션·할증·팁', won(promo) + '원') : '') +
+    tr('총 배달 수입', won(gross) + '원', 'tot') +
+    tr('원천세 ' + d.tax + '%', '−' + won(tax) + '원', 'neg') + (d.ins ? tr('고용·산재보험 ' + d.ins + '%', '−' + won(ins) + '원', 'neg') : '') + (d.fee ? tr('기타 수수료 ' + d.fee + '%', '−' + won(fee) + '원', 'neg') : '') +
+    (costs ? tr('내 비용(기름값 등)', '−' + won(costs) + '원', 'neg') : '') + tr('실수령 예상', won(net) + '원', 'tot');
+  $('#autoTxt').textContent = trips.length ? '운행 시간 ' + hms(ms) + ', 거리 ' + km.toFixed(1) + 'km는 기록 탭의 GPS 기록에서 자동으로 가져왔어요.' : '기록 탭에서 시작을 누르고 다니면 운행 시간과 거리가 자동으로 들어가 시간당·km당 수입이 계산돼요.';
+  if (d.goal > 0) { const [mf, mt] = perRange('month'); const mrows = await range('income', mf, mt); const mg = mrows.filter(r => r.kind !== 'cost').reduce((a, r) => a + r.amt + (r.promo || 0), 0); const p = Math.min(100, mg / d.goal * 100); $('#goalBox').hidden = false; $('#goalBar').style.width = p + '%'; $('#goalTxt').textContent = '이번 달 목표 ' + won(d.goal) + '원 중 ' + won(mg) + '원 (' + p.toFixed(0) + '%) · 남은 금액 ' + won(Math.max(0, d.goal - mg)) + '원'; } else $('#goalBox').hidden = true;
+  const all = await range('income'); all.sort((a, b) => b.t - a.t);
+  $('#incList').innerHTML = all.length ? all.slice(0, 150).map(x => '<li><div><b>' + esc(x.day) + '</b> ' + esc(x.plat) + (x.kind === 'cost' ? ' <span class="mut">비용</span>' : (x.cnt ? ' · ' + esc(x.cnt) + '건' : '')) + (x.memo ? '<br><span class="mut">' + esc(x.memo) + '</span>' : '') + '</div><span class="amt' + (x.kind === 'cost' ? ' danger' : '') + '">' + (x.kind === 'cost' ? '−' : '') + won(x.amt + (x.promo || 0)) + '원</span><button class="x" data-del="' + x.id + '">지우기</button></li>').join('') : '<li class="mut">아직 적은 내역이 없어요. 위에서 첫 배달료를 적어 보세요.</li>';
+  renderToday();
+}
+$('#incList').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; if (await ask('이 내역을 지울까요?', '되돌릴 수 없어요.')) { await del('income', Number(b.dataset.del)); renderIncome(); } };
+
+/* ---------- 정차·급감속 분석 (위치 점에서 계산) ---------- */
+function analyze(pts) {
+  const halts = [], decels = []; let vmax = 0, run = null, lastDec = 0;
+  const end = () => { if (run && run.end - run.t >= 8000) halts.push({ t: run.t, end: run.end, sec: Math.round((run.end - run.t) / 1000), lat: run.la / run.n, lon: run.lo / run.n, trip: run.trip }); run = null; };
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[i - 1];
+    if (p.spd != null && p.acc <= 30 && p.spd < 42 && p.spd > vmax) vmax = p.spd; // 150km/h 넘는 값은 GPS 튐으로 보고 제외
+    if (q && (p.trip !== q.trip || p.t - q.t > 20000)) end();
+    if (p.spd != null && p.spd < 0.5) { if (!run) run = { t: p.t, end: p.t, la: 0, lo: 0, n: 0, trip: p.trip }; run.end = p.t; run.la += p.lat; run.lo += p.lon; run.n++; } else end();
+    // 3초 안에서 속도가 초당 3m/s 이상 줄면 급감속
+    for (let j = i - 1; j >= 0 && p.t - pts[j].t <= 3000; j--) {
+      const o = pts[j]; if (o.trip !== p.trip || o.spd == null || p.spd == null) continue;
+      const dt = (p.t - o.t) / 1000; if (dt < 0.8) continue;
+      const r = (o.spd - p.spd) / dt;
+      if (o.spd >= 4.2 && r >= 3 && p.t - lastDec > 5000) { decels.push({ t: p.t, lat: p.lat, lon: p.lon, from: +(o.spd * 3.6).toFixed(1), to: +(p.spd * 3.6).toFixed(1), rate: +r.toFixed(2), trip: p.trip }); lastDec = p.t; break; }
+    }
+  }
+  end();
+  return { halts, decels, vmax: +(vmax * 3.6).toFixed(1) };
+}
+
+/* ---------- 지도 ---------- */
+let map, layer, live = null, mapBounds = null;
+const vibCol = v => v == null ? '#888' : v < 1.2 ? '#12a150' : v < 2.5 ? '#f2a900' : '#e5383b';
+function ensureMap() {
+  if (map) return;
+  map = L.map('map', { zoomControl: true }).setView([37.5663, 126.9019], 14); // 마포구청 근처
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap 기여자' }).addTo(map);
+  layer = L.layerGroup().addTo(map);
+}
+async function renderMap() {
+  ensureMap(); setTimeout(() => map.invalidateSize(), 50);
+  const k = $('#mapDate').value || today();
+  const [pts, bumps, stops, gaps] = await Promise.all([dayRange('points', k), dayRange('bumps', k), dayRange('stops', k), dayRange('gaps', k)]);
+  if (k === today()) pts.push(...buf);
+  layer.clearLayers(); const ll = [];
+  let seg = [], col = null, prev = null;
+  const push = () => { if (seg.length > 1) L.polyline(seg, { color: col, weight: 6, opacity: .9 }).addTo(layer); };
+  for (const p of pts) {
+    if (p.acc > 50) continue;
+    const c = vibCol(p.vib), here = [p.lat, p.lon]; ll.push(here);
+    if (prev && (p.trip !== prev.trip || p.t - prev.t > 60000)) { push(); seg = []; col = null; }
+    if (c !== col) { push(); seg = seg.length ? [seg[seg.length - 1]] : []; col = c; }
+    seg.push(here); prev = p;
+  }
+  push();
+  live = k === today() ? { addPoint(p) { if (p.acc <= 50) L.circleMarker([p.lat, p.lon], { radius: 3, color: vibCol(p.vib), weight: 0, fillOpacity: .9 }).addTo(layer); } } : null;
+  for (const b of bumps) if (b.lat != null) { ll.push([b.lat, b.lon]); L.circleMarker([b.lat, b.lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#ff7a00', fillOpacity: 1 }).bindPopup('충격 ' + esc(b.g) + 'g · ' + tstr(b.t)).addTo(layer); }
+  for (const s of stops) if (s.lat != null) {
+    ll.push([s.lat, s.lon]);
+    const m = L.circleMarker([s.lat, s.lon], { radius: 10, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(layer);
+    m.bindPopup(() => { const d = document.createElement('div'); d.innerHTML = '<b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br>' + esc(s.memo) : ''); if (s.photo) { const i = document.createElement('img'); i.className = 'popimg'; i.src = URL.createObjectURL(s.photo); d.appendChild(i); } return d; });
+  }
+  const A = analyze(pts);
+  for (const h of A.halts) L.circleMarker([h.lat, h.lon], { radius: 6 + Math.min(8, h.sec / 15), color: '#fff', weight: 2, fillColor: '#7b2cbf', fillOpacity: .85 }).bindPopup('정차 ' + h.sec + '초 · ' + tstr(h.t) + '~' + tstr(h.end)).addTo(layer);
+  for (const d of A.decels) L.circleMarker([d.lat, d.lon], { radius: 7, color: '#111', weight: 3, fillColor: '#fff', fillOpacity: 1 }).bindPopup('급감속 ' + d.from + '→' + d.to + 'km/h · ' + tstr(d.t)).addTo(layer);
+  mapBounds = ll.length ? L.latLngBounds(ll) : null;
+  if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30], maxZoom: 17 }); else if (S.fix) map.setView([S.fix.lat, S.fix.lon], 16);
+  let dist = 0, last = null; for (const p of pts) { if (p.acc > 35) continue; if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500) dist += d; } last = p; }
+  const gm = gaps.reduce((a, g) => a + g.min, 0);
+  $('#mapTitle').textContent = k + ' 기록';
+  $('#mapSum').textContent = pts.length ? '약 ' + (dist / 1000).toFixed(1) + 'km · 위치 점 ' + pts.length + '개 · 최고 ' + A.vmax + 'km/h · 정차 ' + A.halts.length + '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분) · 급감속 ' + A.decels.length + '번 · 충격 ' + bumps.length + '번 · 도착 기록 ' + stops.length + '곳' + (gm ? ' · 빠진 시간 약 ' + Math.round(gm) + '분' : '') : '이날은 경로 기록이 없어요.';
+  $('#stopList').innerHTML = stops.map(s => '<li>' + (s.photo ? '<img class="thumb" data-sid="' + s.id + '" alt="">' : '<span class="thumb"></span>') + '<div><b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br><span class="mut">' + esc(s.memo) + '</span>' : '') + '</div><button class="x" data-sdel="' + s.id + '">지우기</button></li>').join('');
+  for (const s of stops) if (s.photo) { const i = $('[data-sid="' + s.id + '"]'); if (i) i.src = URL.createObjectURL(s.photo); }
+}
+$('#mapDate').value = today();
+$('#mapDate').onchange = renderMap;
+$('#mapFit').onclick = () => { if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30] }); };
+$('#stopList').onclick = async e => { const b = e.target.closest('[data-sdel]'); if (!b) return; if (await ask('이 도착 기록을 지울까요?', '사진과 메모가 지워져요.')) { await del('stops', Number(b.dataset.sdel)); renderMap(); renderToday(); } };
+
+/* ---------- 내보내기 ---------- */
+let exFile = null;
+const csv = (rows, cols) => '﻿' + cols.join(',') + '\n' + rows.map(r => cols.map(c => { const v = r[c]; if (v == null) return ''; const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
+$('#exMake').onclick = async () => {
+  $('#exMsg').textContent = '만드는 중…'; $('#exShare').hidden = true;
+  try {
+    await flush();
+    const all = $('#exRange').value === 'all'; const from = all ? 0 : dayStart(today()), to = all ? 9e15 : from + 864e5 - 1;
+    rawFlush();
+    const [trips, pts, bumps, stops, inc, gaps, raw] = await Promise.all(['trips', 'points', 'bumps', 'stops', 'income', 'gaps', 'raw'].map(s => range(s, from, to)));
+    const A = analyze(pts);
+    const z = new JSZip();
+    const P = pts.map(p => ({ time: iso(p.t), ...p, speed_kmh: p.spd == null ? null : +(p.spd * 3.6).toFixed(1) }));
+    z.file('points.csv', csv(P, ['time', 'trip', 'lat', 'lon', 'acc', 'alt', 'spd', 'speed_kmh', 'hdg', 'vib', 'vmax', 'gx', 'gy', 'gz', 'ns']));
+    z.file('bumps.csv', csv(bumps.map(b => ({ time: iso(b.t), ...b })), ['time', 'trip', 'lat', 'lon', 'acc', 'spd', 'g']));
+    z.file('gaps.csv', csv(gaps.map(g => ({ from: iso(g.t), to: iso(g.to), ...g })), ['from', 'to', 'trip', 'min']));
+    z.file('halts.csv', csv(A.halts.map(h => ({ from: iso(h.t), to: iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
+    z.file('decels.csv', csv(A.decels.map(d => ({ time: iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
+    if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } z.file('sensor_raw.csv', lines.join('\n')); }
+    z.file('trips.csv', csv(trips.map(t => ({ start: iso(t.t), end: t.end ? iso(t.end) : '', ...t })), ['id', 'start', 'end', 'dist']));
+    z.file('income.csv', csv(inc.map(i => ({ ...i, kind: i.kind === 'cost' ? '비용' : '수입', promo: i.promo || 0 })), ['day', 'kind', 'plat', 'cnt', 'amt', 'promo', 'memo']));
+    const S2 = stops.map(s => ({ time: iso(s.t), ...s, tags: s.tags.join('|'), photo_file: s.photo ? 'photos/stop_' + s.id + '.jpg' : '' }));
+    z.file('stops.csv', csv(S2, ['id', 'time', 'trip', 'lat', 'lon', 'acc', 'tags', 'memo', 'photo_file']));
+    for (const s of stops) if (s.photo) z.file('photos/stop_' + s.id + '.jpg', s.photo);
+    // GeoJSON (경로 + 충격 + 도착)
+    const byTrip = {}; for (const p of pts) if (p.acc <= 50) (byTrip[p.trip] ||= []).push(p);
+    const feats = Object.entries(byTrip).map(([id, a]) => ({ type: 'Feature', properties: { kind: 'route', trip: Number(id), start: iso(a[0].t), end: iso(a[a.length - 1].t) }, geometry: { type: 'LineString', coordinates: a.map(p => [p.lon, p.lat]) } }));
+    for (const h of A.halts) feats.push({ type: 'Feature', properties: { kind: 'halt', from: iso(h.t), to: iso(h.end), sec: h.sec }, geometry: { type: 'Point', coordinates: [h.lon, h.lat] } });
+    for (const d of A.decels) feats.push({ type: 'Feature', properties: { kind: 'decel', time: iso(d.t), from_kmh: d.from, to_kmh: d.to, rate: d.rate }, geometry: { type: 'Point', coordinates: [d.lon, d.lat] } });
+    for (const b of bumps) if (b.lat != null) feats.push({ type: 'Feature', properties: { kind: 'bump', time: iso(b.t), g: b.g }, geometry: { type: 'Point', coordinates: [b.lon, b.lat] } });
+    for (const s of S2) if (s.lat != null) feats.push({ type: 'Feature', properties: { kind: 'stop', time: s.time, tags: s.tags, memo: s.memo, photo: s.photo_file }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } });
+    z.file('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
+    const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
+    z.file('route.gpx', gpx);
+    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 큰 충격(방지턱·포트홀 추정). g=충격 세기(1g=9.81m/s²)', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
+    const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+    const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
+    exFile = new File([blob], name, { type: 'application/zip' });
+    $('#exMsg').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + 'MB · 위치 ' + pts.length + '개, 사진 ' + stops.filter(s => s.photo).length + '장. 아래 버튼을 누르고 ‘파일에 저장’을 고르세요.';
+    $('#exShare').hidden = false;
+  } catch (e) { $('#exMsg').textContent = '만들지 못했어요: ' + e.message; }
+};
+$('#exShare').onclick = async () => {
+  if (!exFile) return;
+  try { if (navigator.canShare && navigator.canShare({ files: [exFile] })) { await navigator.share({ files: [exFile], title: exFile.name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(exFile); a.download = exFile.name; document.body.appendChild(a); a.click(); a.remove();
+};
+
+async function renderStorage() {
+  try { const e = await navigator.storage.estimate(); const p = navigator.storage.persisted ? await navigator.storage.persisted() : false; $('#stoMsg').textContent = '사용 중 ' + (e.usage / 1048576).toFixed(1) + 'MB' + (e.quota ? ' / 쓸 수 있는 공간 약 ' + (e.quota / 1073741824).toFixed(1) + 'GB' : '') + (p ? ' · 자동 삭제 방지 켜짐' : ' · 홈 화면에 추가해 쓰면 더 안전해요'); }
+  catch (e) { $('#stoMsg').textContent = '저장 공간 정보를 볼 수 없어요.'; }
+}
+$('#sens').value = String(sens);
+$('#rawOn').checked = rawOn;
+$('#rawOn').onchange = e => { rawOn = e.target.checked; localStorage.setItem('rawOn', rawOn ? '1' : '0'); };
+$('#sens').onchange = e => { sens = Number(e.target.value); localStorage.setItem('sens', sens); };
+$('#wipe').onclick = async () => { if (await ask('모든 자료를 지울까요?', '경로, 사진, 수입이 전부 지워지고 되돌릴 수 없어요. 먼저 내보내기를 해 두세요.')) { await clearAll(); toast('모두 지웠어요.'); renderToday(); renderIncome(); } };
+
+/* ---------- 탭 ---------- */
+function show(t) {
+  $$('nav button').forEach(b => b.classList.toggle('sel', b.dataset.t === t));
+  $$('section.tab').forEach(s => s.classList.toggle('show', s.id === 't-' + t));
+  window.scrollTo(0, 0);
+  if (t === 'map') renderMap(); if (t === 'inc') renderIncome(); if (t === 'data') renderStorage();
+}
+$('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
+
+/* ---------- 시작 ---------- */
+(async () => {
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (!standalone && !localStorage.getItem('tipDone')) $('#installTip').hidden = false;
+  $('#hideTip').onclick = () => { $('#installTip').hidden = true; localStorage.setItem('tipDone', '1'); };
+  // 갑자기 닫혀서 끝나지 않은 기록 정리
+  const open = Number(localStorage.getItem('openTrip'));
+  if (open) {
+    const trips = await range('trips'); const tr = trips.find(x => x.id === open);
+    if (tr && !tr.end) { const pts = await range('points', tr.t); const mine = pts.filter(p => p.trip === open); let d = 0; for (let i = 1; i < mine.length; i++) { const x = hav(mine[i - 1], mine[i]); if (x < 500 && mine[i].acc <= 35) d += x; } await put('trips', { ...tr, end: mine.length ? mine[mine.length - 1].t : tr.t, dist: Math.round(d) }); toast('지난 기록이 중간에 끊겨서 거기까지 저장해 두었어요.', 4500); }
+    localStorage.removeItem('openTrip');
+  }
+  renderToday(); renderIncome();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+})().catch(e => toast('시작 오류: ' + e.message, 6000));
+}
