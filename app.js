@@ -41,7 +41,7 @@ setInterval(() => flush().catch(e => toast('저장 오류: ' + e.message)), 5000
 /* ---------- 기록 상태 ---------- */
 const S = { rec: false, trip: null, watch: null, last: null, lastGood: null, dist: 0, bumps: 0, stops: 0, fix: null, wake: null, timer: null, hiddenAt: 0 };
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0 };
-let sens = Number(localStorage.getItem('sens') || 7);
+let sens = Number(localStorage.getItem('sens2') || 12); // 12m/s²≈1.2g (첫 실주행에서 7은 너무 예민했음)
 let rawOn = localStorage.getItem('rawOn') !== '0';
 const NATIVE = !!window.Android; // 안드로이드 앱 안에서 열렸는지
 if (NATIVE) document.documentElement.classList.add('native');
@@ -332,6 +332,81 @@ async function renderIncome() {
 }
 $('#incList').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; if (await ask('이 내역을 지울까요?', '되돌릴 수 없어요.')) { await del('income', Number(b.dataset.del)); renderIncome(); } };
 
+
+/* ---------- 자랑용 기록 이미지 ---------- */
+const FF = '-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
+let bragK = null, bragD = null, bragFile = null, bragB64 = '';
+async function bragData(k) {
+  const [pts, trips, inc] = await Promise.all([dayRange('points', k), dayRange('trips', k), dayRange('income', k)]);
+  if (k === today()) pts.push(...buf);
+  const good = pts.filter(p => p.acc <= 35 && p.lat != null);
+  let dist = 0, last = null; for (const p of good) { if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500) dist += d; } last = p; }
+  let ms = 0; for (const t of trips) ms += (t.end || Date.now()) - t.t;
+  const ins = inc.filter(x => x.kind !== 'cost');
+  const d0 = new Date(dayStart(k)), mf = new Date(d0.getFullYear(), d0.getMonth(), 1).getTime();
+  const mt = await range('trips', mf, dayStart(k) + 864e5 - 1);
+  const segs = {}; for (const p of good) (segs[p.trip] ||= []).push(p);
+  const tdist = trips.reduce((a, t) => a + (t.dist || 0), 0);
+  return { k, dist: tdist || dist, ms, vmax: analyze(pts).vmax, cnt: ins.reduce((a, b) => a + (b.cnt || 0), 0), gross: ins.reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), month: mt.reduce((a, t) => a + (t.dist || 0), 0), segs: Object.values(segs), mon: d0.getMonth() + 1 };
+}
+function trimEnds(seg, m) {
+  const c = [0]; for (let i = 1; i < seg.length; i++) c.push(c[i - 1] + Math.min(500, hav(seg[i - 1], seg[i])));
+  const tot = c[c.length - 1]; return seg.filter((p, i) => c[i] >= m && tot - c[i] >= m);
+}
+function drawBrag(d, o) {
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  g.fillStyle = '#15171b'; g.fillRect(0, 0, W, H);
+  const dash = y => { g.fillStyle = '#f5c542'; for (let x = 0; x < W; x += 90) g.fillRect(x, y, 54, 14); };
+  dash(0); dash(H - 14);
+  const T = (txt, x, y, size, col, w = 700, al = 'left') => { g.font = w + ' ' + size + 'px ' + FF; g.fillStyle = col; g.textAlign = al; g.fillText(txt, x, y); return g.measureText(txt).width; };
+  const dt = new Date(dayStart(d.k)), wd = '일월화수목금토'[dt.getDay()];
+  T('골목기록', 72, 112, 44, '#f5c542', 900);
+  T((dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + wd + '요일', W - 72, 112, 40, '#cfd3da', 500, 'right');
+  let segs = o.route ? d.segs.map(s => o.hide ? trimEnds(s, 200) : s).filter(s => s.length > 1) : [];
+  const top = 160, bot = 680, up = segs.length ? 0 : -360;
+  if (segs.length) {
+    const all = segs.flat(), la0 = all.reduce((a, p) => a + p.lat, 0) / all.length, kx = Math.cos(la0 * Math.PI / 180);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of all) { const x = p.lon * kx, y = p.lat; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const bw = W - 200, bh = bot - top - 40, sc = Math.min(bw / Math.max(x1 - x0, 1e-6), bh / Math.max(y1 - y0, 1e-6));
+    const ox = (W - (x1 - x0) * sc) / 2, oy = top + 20 + (bh - (y1 - y0) * sc) / 2;
+    const P = p => [ox + (p.lon * kx - x0) * sc, oy + (y1 - p.lat) * sc];
+    g.lineCap = g.lineJoin = 'round';
+    for (const pass of [[26, 'rgba(245,197,66,.18)'], [11, '#f5c542']]) { g.lineWidth = pass[0]; g.strokeStyle = pass[1]; for (const s of segs) { g.beginPath(); s.forEach((p, i) => { const [x, y] = P(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); } }
+  }
+  T(d.k === today() ? '오늘 달린 거리' : '이날 달린 거리', 72, 750 + up, 38, '#a3a9b3', 500);
+  const km = (d.dist / 1000).toFixed(d.dist < 100000 ? 1 : 0), big = segs.length ? 220 : 300;
+  const w = T(km, 64, 950 + up + (segs.length ? 0 : 60), big, '#ffffff', 900); T('km', 64 + w + 18, 950 + up + (segs.length ? 0 : 60), 88, '#f5c542', 900);
+  if (o.money && d.gross) T('수입 ' + won(d.gross) + '원', 72, segs.length ? 1040 : 790, 56, '#f5c542', 800);
+  const stats = [[hms(d.ms), '운행 시간'], [d.cnt ? d.cnt + '건' : '–', '배달'], [d.vmax ? Math.round(d.vmax) + 'km/h' : '–', '최고 속도']];
+  const cw = (W - 144) / 3;
+  g.fillStyle = '#2a2e35'; g.fillRect(72, 1085, W - 144, 2);
+  stats.forEach(([v, l], i) => { T(v, 72 + cw * i, 1165, 60, '#ffffff', 800); T(l, 72 + cw * i, 1210, 30, '#a3a9b3', 500); });
+  T(d.mon + '월 누적 ' + (d.month / 1000).toFixed(1) + 'km', 72, H - 50, 28, '#7d838d', 500);
+  T('골목기록으로 기록함', W - 72, H - 50, 28, '#7d838d', 500, 'right');
+  return cv;
+}
+async function renderBrag() {
+  if (!bragD) return;
+  const cv = drawBrag(bragD, { route: $('#bgRoute').checked, hide: $('#bgHide').checked, money: $('#bgMoney').checked });
+  const url = cv.toDataURL('image/png'); $('#bragImg').src = url; bragB64 = url.split(',')[1];
+  bragFile = await new Promise(r => cv.toBlob(b => r(new File([b], 'golmok_' + bragK + '.png', { type: 'image/png' })), 'image/png'));
+}
+async function openBrag(k) {
+  bragK = k; $('#bragImg').removeAttribute('src'); $('#bragSheet').classList.add('show');
+  try { bragD = await bragData(k); if (!bragD.dist && !bragD.ms) toast('이날은 경로 기록이 없어요. 숫자만 넣어 만들었어요.'); await renderBrag(); } catch (e) { toast('이미지를 만들지 못했어요: ' + e.message); }
+}
+$('#brag1').onclick = () => openBrag(today());
+$('#brag2').onclick = () => openBrag($('#mapDate').value || today());
+for (const id of ['bgRoute', 'bgHide', 'bgMoney']) $('#' + id).onchange = () => renderBrag();
+$('#bgClose').onclick = () => $('#bragSheet').classList.remove('show');
+$('#bgSave').onclick = () => { if (!NATIVE || !bragB64) return; const r = Android.shareImage('golmok_' + bragK + '_' + Date.now() % 100000 + '.png', bragB64, false); toast(r === 'ok' ? '사진첩 ‘골목기록’ 앨범에 저장했어요.' : '저장 실패: ' + r); };
+$('#bgShare').onclick = async () => {
+  if (NATIVE) { if (!bragB64) return; const r = Android.shareImage('golmok_' + bragK + '_' + Date.now() % 100000 + '.png', bragB64, true); if (r !== 'ok') toast('공유 실패: ' + r); return; }
+  if (!bragFile) return;
+  try { if (navigator.canShare && navigator.canShare({ files: [bragFile] })) { await navigator.share({ files: [bragFile] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  toast('위 사진을 길게 눌러 ‘사진 앱에 저장’을 고르세요.', 4000);
+};
+
 /* ---------- 정차·급감속 분석 (위치 점에서 계산) ---------- */
 function analyze(pts) {
   const halts = [], decels = []; let vmax = 0, run = null, lastDec = 0;
@@ -464,7 +539,7 @@ async function renderStorage() {
 $('#sens').value = String(sens);
 $('#rawOn').checked = rawOn;
 $('#rawOn').onchange = e => { rawOn = e.target.checked; localStorage.setItem('rawOn', rawOn ? '1' : '0'); };
-$('#sens').onchange = e => { sens = Number(e.target.value); localStorage.setItem('sens', sens); };
+$('#sens').onchange = e => { sens = Number(e.target.value); localStorage.setItem('sens2', sens); };
 $('#wipe').onclick = async () => { if (await ask('모든 자료를 지울까요?', '경로, 사진, 수입이 전부 지워지고 되돌릴 수 없어요. 먼저 내보내기를 해 두세요.')) { await clearAll(); toast('모두 지웠어요.'); renderToday(); renderIncome(); } };
 
 /* ---------- 탭 ---------- */
