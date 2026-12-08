@@ -1,0 +1,21 @@
+name: 라이브러리 주소 확인
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  vendor-urls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 페이지·서비스워커·APK 가 같은 주소인지
+        run: node scripts/check-vendor-urls.mjs
+      - name: 주소가 어긋나면 실패하는지
+        run: node --test scripts/check-vendor-urls.test.mjs
