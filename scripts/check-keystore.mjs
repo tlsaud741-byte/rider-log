@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-// Phones already installed with this key cannot take an update from any other key.
-const PIN = 'e49a058f03353fcd6f4ea72c4a333f89875b41d5af2c8db31580ea305789716e';
-const MEMBER = 'android/app/golmok-pilot.keystore';
+export const PIN = 'e49a058f03353fcd6f4ea72c4a333f89875b41d5af2c8db31580ea305789716e';
+const KEY_FILE = 'android/app/golmok-pilot.keystore';
+const STORE_FILE = 'golmok-pilot.keystore';
+const KEY_ALIAS = 'golmok';
 
 const KEEP_KEY = [
   'android.tar.gz 안의 golmok-pilot.keystore 를 바꾸지 마세요.',
@@ -13,48 +16,239 @@ const KEEP_KEY = [
   'scripts/check-keystore.mjs 의 PIN 을 새 해시에 맞추지 마세요. PIN 은 이미 배포된 키입니다.'
 ].join(' ');
 
-function tarMember(tarPath, member) {
-  try {
-    return execFileSync('tar', ['-xOzf', tarPath, member], { maxBuffer: 20_000_000 });
-  } catch {
-    return null;
+function endOfString(src, i) {
+  const q = src[i];
+  i += 1;
+  while (i < src.length) {
+    if (src[i] === '\\') {
+      i += 2;
+      continue;
+    }
+    if (src[i] === q) return i + 1;
+    i += 1;
+  }
+  return src.length;
+}
+
+function stripComments(src) {
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    const n = src[i + 1];
+    if (c === "'" || c === '"') {
+      const end = endOfString(src, i);
+      out += src.slice(i, end);
+      i = end;
+      continue;
+    }
+    if (c === '/' && n === '/') {
+      i += 2;
+      while (i < src.length && src[i] !== '\n') i += 1;
+      continue;
+    }
+    if (c === '/' && n === '*') {
+      i += 2;
+      while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i += 1;
+      i = Math.min(src.length, i + 2);
+      out += ' ';
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return out;
+}
+
+function tokens(src) {
+  const out = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (/\s/.test(c)) {
+      i += 1;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      const end = endOfString(src, i);
+      out.push({ t: 'str', v: src.slice(i + 1, Math.max(i + 1, end - 1)) });
+      i = end;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i + 1;
+      while (j < src.length && /\w/.test(src[j])) j += 1;
+      out.push({ t: 'id', v: src.slice(i, j) });
+      i = j;
+      continue;
+    }
+    out.push({ t: 'op', v: c });
+    i += 1;
+  }
+  return out;
+}
+
+function afterEq(toks, i) {
+  let j = i + 1;
+  if (toks[j]?.t === 'op' && toks[j].v === '=') j += 1;
+  return j;
+}
+
+function lastProps(toks) {
+  const props = { storeFile: undefined, keyAlias: undefined, signingConfig: undefined };
+  for (let i = 0; i < toks.length; i += 1) {
+    const tok = toks[i];
+    if (tok.t !== 'id') continue;
+    if (tok.v === 'storeFile') {
+      const j = afterEq(toks, i);
+      const call = toks[j]?.t === 'id' && toks[j].v === 'file'
+        && toks[j + 1]?.v === '(' && toks[j + 2]?.t === 'str';
+      props.storeFile = call ? toks[j + 2].v : null;
+    } else if (tok.v === 'keyAlias') {
+      const j = afterEq(toks, i);
+      props.keyAlias = toks[j]?.t === 'str' ? toks[j].v : null;
+    } else if (tok.v === 'signingConfig') {
+      const j = afterEq(toks, i);
+      const ref = toks[j]?.t === 'id' && toks[j].v === 'signingConfigs'
+        && toks[j + 1]?.v === '.' && toks[j + 2]?.t === 'id';
+      props.signingConfig = ref ? toks[j + 2].v : null;
+    }
+  }
+  return props;
+}
+
+function matchBrace(src, open) {
+  let depth = 0;
+  let i = open;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "'" || c === '"') {
+      i = endOfString(src, i);
+      continue;
+    }
+    if (c === '{') depth += 1;
+    else if (c === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+    i += 1;
+  }
+  return -1;
+}
+
+function walk(src, parent, visit) {
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "'" || c === '"') {
+      i = endOfString(src, i);
+      continue;
+    }
+    const ident = i === 0 || !/[\w.]/.test(src[i - 1]);
+    if (ident && /[A-Za-z_]/.test(c)) {
+      let j = i + 1;
+      while (j < src.length && /\w/.test(src[j])) j += 1;
+      const name = src.slice(i, j);
+      let k = j;
+      while (k < src.length && /\s/.test(src[k])) k += 1;
+      if (src[k] === '{') {
+        const end = matchBrace(src, k);
+        if (end < 0) return;
+        const body = src.slice(k + 1, end);
+        visit(name, body, parent);
+        walk(body, name, visit);
+        i = end + 1;
+        continue;
+      }
+      i = j;
+      continue;
+    }
+    i += 1;
   }
 }
 
+function signingFailure(name, cfg) {
+  const store = cfg?.storeFile == null ? '(없음)' : cfg.storeFile;
+  const alias = cfg?.keyAlias == null ? '(없음)' : cfg.keyAlias;
+  return {
+    ok: false,
+    message: [
+      `assembleRelease 는 buildTypes.release 에 마지막으로 대입된 signingConfigs.${name} 을 씁니다.`,
+      `그 설정의 마지막 storeFile 은 '${store}', keyAlias 는 '${alias}' 입니다.`,
+      `storeFile 은 file('${STORE_FILE}'), keyAlias 는 '${KEY_ALIAS}' 여야 합니다.`,
+      '주석이나 그보다 앞선 대입에 같은 문자열이 남아 있어도 통과하지 않습니다.',
+      KEEP_KEY
+    ].join('\n')
+  };
+}
+
+export function releaseSigning(gradle) {
+  const configs = {};
+  const releaseToks = [];
+  walk(stripComments(gradle), null, (name, body, parent) => {
+    if (parent === 'signingConfigs') {
+      const props = lastProps(tokens(body));
+      const cfg = configs[name] || {};
+      if (props.storeFile !== undefined) cfg.storeFile = props.storeFile;
+      if (props.keyAlias !== undefined) cfg.keyAlias = props.keyAlias;
+      configs[name] = cfg;
+    }
+    if (parent === 'buildTypes' && name === 'release') {
+      releaseToks.push(...tokens(body));
+    }
+  });
+  const used = lastProps(releaseToks).signingConfig;
+  if (used === undefined) {
+    return {
+      ok: false,
+      message: [
+        'buildTypes.release 에 signingConfig 대입이 없습니다.',
+        `assembleRelease 는 storeFile file('${STORE_FILE}'), keyAlias '${KEY_ALIAS}' 인 설정을 써야 합니다.`,
+        '주석 속 signingConfigs.pilot 문자열은 설정이 아닙니다.',
+        KEEP_KEY
+      ].join('\n')
+    };
+  }
+  const cfg = configs[used];
+  if (!cfg || cfg.storeFile !== STORE_FILE || cfg.keyAlias !== KEY_ALIAS) return signingFailure(used, cfg);
+  return { ok: true, name: used, storeFile: cfg.storeFile, keyAlias: cfg.keyAlias };
+}
+
 export function checkKeystore(tarPath) {
-  const bytes = tarMember(tarPath, MEMBER);
-  if (!bytes || !bytes.length) {
-    return { ok: false, message: `${tarPath} 에 ${MEMBER} 가 없습니다. ${KEEP_KEY}` };
+  const dir = mkdtempSync(path.join(tmpdir(), 'golmok-ks-'));
+  try {
+    try {
+      execFileSync('tar', ['-xzf', tarPath, '-C', dir], { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch {
+      return { ok: false, message: `tar xzf 가 ${tarPath} 를 풀지 못했습니다. APK 잡은 tar xzf 로 푼 파일을 씁니다. ${KEEP_KEY}` };
+    }
+    const keyPath = path.join(dir, KEY_FILE);
+    if (!existsSync(keyPath)) {
+      return { ok: false, message: `tar xzf 가 ${KEY_FILE} 를 남기지 않았습니다. ${KEEP_KEY}` };
+    }
+    const hash = createHash('sha256').update(readFileSync(keyPath)).digest('hex');
+    if (hash !== PIN) {
+      return {
+        ok: false,
+        message: [
+          `tar xzf 가 풀어 쓰는 ${KEY_FILE} 의 sha256 이 핀과 다릅니다.`,
+          `지금: ${hash}`,
+          `핀:   ${PIN}`,
+          '정확한 이름만 tar -xO 로 해시하면, 같은 경로로 풀리는 ./android/app/golmok-pilot.keystore 가 덮어쓴 파일을 놓칩니다.',
+          KEEP_KEY
+        ].join('\n')
+      };
+    }
+    const gradlePath = path.join(dir, 'android/app/build.gradle');
+    if (!existsSync(gradlePath)) {
+      return { ok: false, message: `tar xzf 가 android/app/build.gradle 을 남기지 않았습니다. ${KEEP_KEY}` };
+    }
+    const signing = releaseSigning(readFileSync(gradlePath, 'utf8'));
+    if (!signing.ok) return { ok: false, message: signing.message };
+    return { ok: true, message: hash };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-  const hash = createHash('sha256').update(bytes).digest('hex');
-  if (hash !== PIN) {
-    return {
-      ok: false,
-      message: `${MEMBER} sha256 이 핀과 다릅니다.\n지금: ${hash}\n핀:   ${PIN}\n${KEEP_KEY}`
-    };
-  }
-  const gradle = tarMember(tarPath, 'android/app/build.gradle');
-  if (!gradle) {
-    return { ok: false, message: `${tarPath} 에 android/app/build.gradle 이 없습니다. ${KEEP_KEY}` };
-  }
-  const text = gradle.toString('utf8');
-  if (!text.includes("storeFile file('golmok-pilot.keystore')")) {
-    return {
-      ok: false,
-      message: "build.gradle 의 storeFile 은 file('golmok-pilot.keystore') 여야 합니다. " + KEEP_KEY
-    };
-  }
-  if (!text.includes("keyAlias 'golmok'")) {
-    return { ok: false, message: "build.gradle 의 keyAlias 는 'golmok' 여야 합니다. " + KEEP_KEY };
-  }
-  const uses = text.split('signingConfig signingConfigs.pilot').length - 1;
-  if (uses < 2) {
-    return {
-      ok: false,
-      message: 'release 와 debug 가 둘 다 signingConfigs.pilot 을 써야 합니다. 다른 서명 설정을 만들지 마세요. ' + KEEP_KEY
-    };
-  }
-  return { ok: true, message: hash };
 }
 
 function main() {

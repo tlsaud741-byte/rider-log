@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkKeystore } from './check-keystore.mjs';
+import { PIN, checkKeystore } from './check-keystore.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const realTar = path.join(root, 'android.tar.gz');
@@ -41,6 +42,43 @@ test('a flipped keystore byte fails and names the key file', () => {
   }
 });
 
+function aliasOverPin(payload) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ks-alias-'));
+  const out = path.join(dir, 'alias.tar.gz');
+  const blob = path.join(dir, 'payload.bin');
+  writeFileSync(blob, payload);
+  const py = `
+import io, sys, tarfile
+src, dst, blob = sys.argv[1:]
+payload = open(blob, 'rb').read()
+with tarfile.open(src, 'r:gz') as inn, tarfile.open(dst, 'w:gz') as out:
+    for member in inn.getmembers():
+        if member.isfile():
+            out.addfile(member, inn.extractfile(member))
+        else:
+            out.addfile(member)
+    info = tarfile.TarInfo('./android/app/golmok-pilot.keystore')
+    info.size = len(payload)
+    out.addfile(info, io.BytesIO(payload))
+`;
+  execFileSync('python3', ['-c', py, realTar, out, blob]);
+  return { dir, out };
+}
+
+test('a ./ member that tar xzf extracts over the pinned name fails', () => {
+  const { dir, out } = aliasOverPin(Buffer.from('not-the-release-key'));
+  try {
+    const exact = execFileSync('tar', ['-xOzf', out, 'android/app/golmok-pilot.keystore']);
+    assert.equal(createHash('sha256').update(exact).digest('hex'), PIN);
+    const result = checkKeystore(out);
+    assert.equal(result.ok, false);
+    assert.match(result.message, /tar xzf/);
+    assert.match(result.message, /PIN 을 새 해시에 맞추지 마세요/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('pointing storeFile at another key fails', () => {
   const { dir, out } = repack(dir => {
     const gradle = path.join(dir, 'android/app/build.gradle');
@@ -54,6 +92,44 @@ test('pointing storeFile at another key fails', () => {
     const result = checkKeystore(out);
     assert.equal(result.ok, false);
     assert.match(result.message, /storeFile/);
+    assert.match(result.message, /golmok-pilot\.keystore/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a later storeFile assignment beats a commented copy of the string', () => {
+  const { dir, out } = repack(dir => {
+    const gradle = path.join(dir, 'android/app/build.gradle');
+    const text = readFileSync(gradle, 'utf8').replace(
+      "storeFile file('golmok-pilot.keystore')",
+      "// storeFile file('golmok-pilot.keystore')\n            storeFile file('other.keystore')"
+    );
+    writeFileSync(gradle, text);
+  });
+  try {
+    const result = checkKeystore(out);
+    assert.equal(result.ok, false);
+    assert.match(result.message, /other\.keystore/);
+    assert.match(result.message, /golmok-pilot\.keystore/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('release uses the last signingConfig, not a string left in a comment', () => {
+  const { dir, out } = repack(dir => {
+    const gradle = path.join(dir, 'android/app/build.gradle');
+    const text = readFileSync(gradle, 'utf8').replace(
+      /release\s*\{[^}]*\}/,
+      'release { minifyEnabled false; /* signingConfig signingConfigs.pilot */ signingConfig signingConfigs.other }'
+    );
+    writeFileSync(gradle, text);
+  });
+  try {
+    const result = checkKeystore(out);
+    assert.equal(result.ok, false);
+    assert.match(result.message, /signingConfigs\.other/);
     assert.match(result.message, /golmok-pilot\.keystore/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
