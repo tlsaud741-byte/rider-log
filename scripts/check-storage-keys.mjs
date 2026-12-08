@@ -7,17 +7,122 @@ import { fileURLToPath } from 'node:url';
 const PIN = ['dFee', 'dIns', 'dTax', 'gMon', 'interT', 'openTrip', 'plat', 'rawOn', 'sens2', 'tipDone'];
 const STORES = ['bumps', 'gaps', 'income', 'points', 'raw', 'stops', 'trips'];
 
-function quoted(src) {
-  return new Set([...src.matchAll(/'([^']*)'/g)].map(match => match[1]));
+const KEYWORDS = new Set(['await', 'case', 'delete', 'do', 'else', 'in', 'instanceof', 'new', 'of', 'return', 'throw', 'typeof', 'void', 'yield']);
+
+function scanNumber(src, i) {
+  let j = i;
+  if (src[j] === '.') j += 1;
+  while (j < src.length && /[0-9_]/.test(src[j])) j += 1;
+  if (src[i] !== '.' && src[j] === '.' && /[0-9]/.test(src[j + 1] || '')) {
+    j += 1;
+    while (j < src.length && /[0-9_]/.test(src[j])) j += 1;
+  }
+  if (src[j] === 'e' || src[j] === 'E') {
+    let k = j + 1;
+    if (src[k] === '+' || src[k] === '-') k += 1;
+    if (/[0-9]/.test(src[k] || '')) {
+      j = k + 1;
+      while (j < src.length && /[0-9_]/.test(src[j])) j += 1;
+    }
+  }
+  return j;
 }
 
-function apiKeys(src) {
-  return [...src.matchAll(/localStorage\.(?:getItem|setItem|removeItem)\(\s*'([^']*)'/g)].map(match => match[1]);
+function jsStrings(src) {
+  const literals = new Set();
+  const tokens = [];
+  let i = 0;
+  let value = false;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === ' ' || c === '\n' || c === '\t' || c === '\r' || c === '\f') {
+      i += 1;
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '/') {
+      const nl = src.indexOf('\n', i + 2);
+      i = nl < 0 ? src.length : nl + 1;
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      i = end < 0 ? src.length : end + 2;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      const q = c;
+      i += 1;
+      let text = '';
+      while (i < src.length && src[i] !== '\n') {
+        if (src[i] === '\\') {
+          text += src[i + 1] ?? '';
+          i += 2;
+          continue;
+        }
+        if (src[i] === q) {
+          i += 1;
+          break;
+        }
+        text += src[i];
+        i += 1;
+      }
+      literals.add(text);
+      tokens.push({ t: 'str', v: text });
+      value = true;
+      continue;
+    }
+    if (c === '/' && !value) {
+      i += 1;
+      let inClass = false;
+      while (i < src.length && src[i] !== '\n') {
+        if (src[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (src[i] === '[' && !inClass) inClass = true;
+        else if (src[i] === ']' && inClass) inClass = false;
+        else if (src[i] === '/' && !inClass) {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      while (i < src.length && 'dgimsuvy'.includes(src[i])) i += 1;
+      value = true;
+      continue;
+    }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] || ''))) {
+      i = scanNumber(src, i);
+      value = true;
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(c)) {
+      const start = i;
+      i += 1;
+      while (i < src.length && /[A-Za-z0-9_$]/.test(src[i])) i += 1;
+      const word = src.slice(start, i);
+      tokens.push({ t: 'id', v: word });
+      value = !KEYWORDS.has(word);
+      continue;
+    }
+    tokens.push({ t: 'op', v: c });
+    value = c === ')' || c === ']';
+    i += 1;
+  }
+  const keys = [];
+  for (let n = 0; n < tokens.length; n += 1) {
+    const call = tokens[n].v === 'localStorage'
+      && tokens[n + 1]?.v === '.'
+      && (tokens[n + 2]?.v === 'getItem' || tokens[n + 2]?.v === 'setItem' || tokens[n + 2]?.v === 'removeItem')
+      && tokens[n + 3]?.v === '('
+      && tokens[n + 4]?.t === 'str';
+    if (call) keys.push(tokens[n + 4].v);
+  }
+  return { literals, keys };
 }
 
 export function checkStorage(src) {
-  const keys = apiKeys(src);
-  const literals = quoted(src);
+  const { literals, keys } = jsStrings(src);
   const added = [...new Set(keys.filter(key => !PIN.includes(key)))];
   const missing = PIN.filter(key => !literals.has(key));
   if (missing.length && added.length) {
