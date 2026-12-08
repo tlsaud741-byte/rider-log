@@ -418,7 +418,15 @@ async function patchTrip(extra) {
   let tr = trips.find(t => t.id === S.trip);
   if (!tr && trips.length) tr = trips.reduce((a, b) => a.t >= b.t ? a : b);
   if (!tr) return;
-  await put('trips', { ...tr, ...extra });
+  const next = { ...extra };
+  if (typeof next.bbAsked === 'string') next.bbAsked = GolmokHazard.markAsked(tr.bbAsked, next.bbAsked);
+  if (typeof next.bbFailDay === 'string') {
+    next.bbFailDays = next.bbFail ? GolmokHazard.markAsked(tr.bbFailDays, next.bbFailDay) : GolmokHazard.dropAsked(tr.bbFailDays, next.bbFailDay);
+    next.bbFail = !!next.bbFailDays;
+    next.bbDone = !next.bbFail;
+    delete next.bbFailDay;
+  }
+  await put('trips', { ...tr, ...next });
 }
 async function linkClips(events, saved, catalog) {
   for (const ev of events) {
@@ -457,7 +465,7 @@ function showBbSteps(p) {
     + (p.raw ? '<pre class="bbRaw">' + esc(p.raw) + '</pre>' : '')
     + '<p class="mut">블랙박스 주소는 실기기에서 아직 확인하지 않았어요. 이 테스트는 파일을 받거나 지우지 않아요.</p>';
 }
-async function withBlackbox(download, events) {
+async function withBlackbox(download, events, day) {
   if (S.rec || nstat().rec) { toast('기록 중에는 블랙박스에 연결하지 않아요.', 5000); return null; }
   show('data');
   const box = $('#bbSteps');
@@ -469,15 +477,16 @@ async function withBlackbox(download, events) {
   catch (e) { begun = { ok: false, steps: [{ id: 'connect', title: '연결', ok: false, detail: '연결을 시작하지 못했어요.' }], files: [], raw: '' }; }
   showBbSteps(begun);
   try {
+    const failDay = day || today();
     if (!begun.ok) {
-      if (download) await patchTrip({ bbFail: true, bbDone: false });
+      if (download) await patchTrip({ bbFail: true, bbDone: false, bbFailDay: failDay });
       return begun;
     }
     if (!download) return begun;
     const files = GolmokHazard.clipsForEvents(begun.files || [], events || [], bbSkewMem);
     if (!files.length) {
       toast('그 시각의 영상 파일이 목록에 없어요.', 5000);
-      await patchTrip({ bbFail: true, bbDone: false });
+      await patchTrip({ bbFail: true, bbDone: false, bbFailDay: failDay });
       return begun;
     }
     await new Promise(r => setTimeout(r, 30));
@@ -487,10 +496,10 @@ async function withBlackbox(download, events) {
     if (pulled.saved && pulled.saved.length) await linkClips(events, pulled.saved, begun.files || []);
     if (!pulled.ok) {
       toast(pulled.error || '영상을 받지 못했어요.', 6000);
-      await patchTrip({ bbFail: true, bbDone: false });
+      await patchTrip({ bbFail: true, bbDone: false, bbFailDay: failDay });
     } else {
       toast(pulled.saved.length + '개 영상을 이 휴대폰에 저장했어요.', 5000);
-      await patchTrip({ bbFail: false, bbDone: true });
+      await patchTrip({ bbFail: false, bbDone: true, bbFailDay: failDay });
     }
     return begun;
   } finally {
@@ -504,18 +513,18 @@ async function maybeOfferBlackbox(day) {
   const k = day || today();
   const [bumps, trips] = await Promise.all([dayRange('bumps', k), range('trips')]);
   if (!GolmokHazard.shouldOfferClips(true, S.rec, bumps.length, GolmokHazard.askedOnDay(trips, k))) return;
-  const yes = await ask('블랙박스', '오늘 위험 순간 ' + bumps.length + '개 블랙박스에서 가져올까요?', '가져올게요', '아니요');
+  const yes = await ask('블랙박스', GolmokHazard.offerLine(k, bumps.length, today()), '가져올게요', '아니요');
   await patchTrip({ bbAsked: k });
   if (!yes) return;
   if (S.rec || nstat().rec) { toast('기록 중에는 블랙박스에 연결하지 않아요.', 5000); return; }
-  await withBlackbox(true, bumps);
+  await withBlackbox(true, bumps, k);
 }
 async function paintBbExtra() {
   try {
     const btn = $('#bbRetry');
     if (!btn) return;
-    const trips = await dayRange('trips', today());
-    btn.hidden = !trips.some(t => t.bbFail && !t.bbDone);
+    const trips = await range('trips');
+    btn.hidden = GolmokHazard.failedRetryDays(trips).length === 0;
     paintSkew();
   } catch (e) { }
 }
@@ -959,10 +968,15 @@ if ($('#bbTest')) $('#bbTest').onclick = async () => {
   try { await withBlackbox(false); } finally { $('#bbTest').disabled = false; }
 };
 if ($('#bbRetry')) $('#bbRetry').onclick = async () => {
-  const bumps = await dayRange('bumps', today());
-  if (!bumps.length) { toast('오늘 위험 순간이 없어요.'); return; }
+  const days = GolmokHazard.failedRetryDays(await range('trips'));
+  if (!days.length) { toast('다시 가져올 위험 순간이 없어요.'); return; }
   $('#bbRetry').disabled = true;
-  try { await withBlackbox(true, bumps); } finally { $('#bbRetry').disabled = false; }
+  try {
+    for (const day of days) {
+      const bumps = await dayRange('bumps', day);
+      if (bumps.length) await withBlackbox(true, bumps, day);
+    }
+  } finally { $('#bbRetry').disabled = false; }
 };
 if ($('#bbFast')) $('#bbFast').onclick = () => nudgeSkew(1);
 if ($('#bbSlow')) $('#bbSlow').onclick = () => nudgeSkew(-1);
@@ -1048,7 +1062,7 @@ $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.da
   $('#hideTip').onclick = () => { $('#installTip').hidden = true; localStorage.setItem('tipDone', '1'); };
   // 갑자기 닫혀서 끝나지 않은 기록 정리
   const open = Number(localStorage.getItem('openTrip'));
-  let offerDay = null;
+  let offerDays = [];
   if (open) {
     const trips = await range('trips');
     const tr = trips.find(x => x.id === open);
@@ -1060,8 +1074,7 @@ $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.da
       const endT = mine.length ? mine[mine.length - 1].t : tr.t;
       await put('trips', { ...tr, end: endT, dist: Math.round(d) });
       const bumps = await range('bumps', tr.t);
-      const at = GolmokHazard.closeOfferAt(endT, bumps.filter(b => b.trip === open).map(b => b.t));
-      offerDay = at == null ? null : dayKey(at);
+      offerDays = GolmokHazard.closeOfferDays(bumps.filter(b => b.trip === open).map(b => b.t), dayKey);
       S.trip = open;
       toast('지난 기록이 중간에 끊겨서 거기까지 저장해 두었어요.', 4500);
     }
@@ -1069,7 +1082,10 @@ $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.da
   }
   await loadSkew();
   paintSkew();
-  if (offerDay) await maybeOfferBlackbox(offerDay);
+  for (const day of offerDays) {
+    if (S.rec) break;
+    await maybeOfferBlackbox(day);
+  }
   renderToday(); renderIncome();
   if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 })().catch(e => toast('시작 오류: ' + e.message, 6000));

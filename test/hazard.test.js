@@ -184,8 +184,49 @@ test('startup close of an open trip offers the clip prompt once', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const boot = app.slice(app.indexOf('갑자기 닫혀서 끝나지 않은 기록 정리'));
   assert.match(boot, /maybeOfferBlackbox\(/);
-  assert.match(boot, /closeOfferAt\(/);
+  assert.match(boot, /closeOfferDays\(/);
   const retry = app.slice(app.indexOf('async function paintBbExtra'), app.indexOf('async function nudgeSkew'));
-  assert.match(retry, /bbFail && !t\.bbDone/);
+  assert.match(retry, /failedRetryDays\(/);
+  assert.doesNotMatch(retry, /dayRange\('trips'/);
   assert.doesNotMatch(retry, /maybeOfferBlackbox\(/);
+});
+
+test('recovery prompt names the hazard day and a no marks only that day', () => {
+  assert.equal(H.offerLine('2026-12-07', 2, '2026-12-08'), '12월 7일 위험 순간 2개 블랙박스에서 가져올까요?');
+  assert.equal(H.offerLine('2026-12-08', 3, '2026-12-08').indexOf('오늘'), 0);
+  assert.equal(H.offerLine('2026-12-07', 2, '2026-12-08').indexOf('오늘'), -1);
+
+  const afterNo = H.markAsked(null, '2026-12-07');
+  assert.equal(H.askedOnDay([{ bbAsked: afterNo }], '2026-12-07'), true);
+  assert.equal(H.askedOnDay([{ bbAsked: afterNo }], '2026-12-08'), false);
+  const both = H.markAsked(afterNo, '2026-12-08');
+  assert.equal(H.askedOnDay([{ bbAsked: both }], '2026-12-07'), true);
+  assert.equal(H.askedOnDay([{ bbAsked: both }], '2026-12-08'), true);
+
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('async function maybeOfferBlackbox'), app.indexOf('async function paintBbExtra'));
+  assert.match(fn, /offerLine\(/);
+  assert.doesNotMatch(fn, /'오늘 위험 순간 '/);
+});
+
+test('overnight recovery offers every hazard day once', () => {
+  const dayOf = t => (t < 1_000_000 ? '2026-12-07' : '2026-12-08');
+  assert.deepEqual(Array.from(H.closeOfferDays([100, 2_000_000, 200, 2_000_100], dayOf)), ['2026-12-07', '2026-12-08']);
+  assert.deepEqual(Array.from(H.closeOfferDays([], dayOf)), []);
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const boot = app.slice(app.indexOf('갑자기 닫혀서 끝나지 않은 기록 정리'));
+  assert.match(boot, /closeOfferDays\(/);
+  assert.match(boot, /for \(const day of offerDays\)/);
+});
+
+test('failed download on an overnight trip still shows retry for that day', () => {
+  const overnight = { id: 9, t: Date.UTC(2026, 11, 7, 15, 0, 0), bbFail: true, bbDone: false, bbAsked: '2026-12-07' };
+  assert.deepEqual(Array.from(H.failedRetryDays([overnight])), ['2026-12-07']);
+  assert.deepEqual(Array.from(H.failedRetryDays([{ id: 9, t: overnight.t, bbFail: true, bbDone: true, bbAsked: '2026-12-07' }])), []);
+  assert.deepEqual(Array.from(H.failedRetryDays([{ id: 1, t: Date.UTC(2026, 11, 8, 1, 0, 0), bbFail: false, bbDone: false }])), []);
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const click = app.slice(app.indexOf("if ($('#bbRetry'))"), app.indexOf("if ($('#bbFast'))"));
+  assert.match(click, /failedRetryDays\(/);
+  assert.match(click, /dayRange\('bumps', day\)/);
+  assert.doesNotMatch(click, /dayRange\('bumps', today\(\)\)/);
 });
