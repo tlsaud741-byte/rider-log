@@ -70,8 +70,8 @@ textarea{min-height:84px}
 #map{height:58vh;min-height:320px;border-radius:16px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px;z-index:1}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--mut)}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:600;background:var(--road);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
-nav button{background:none;border:0;border-radius:0;color:#b9bec6;min-height:62px;font-size:15px;font-weight:700;border-top:4px solid transparent}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:600;background:var(--road);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;border:0;border-radius:0;color:#b9bec6;min-height:62px;font-size:15px;padding:10px 2px;font-weight:700;border-top:4px solid transparent}
 nav button.sel{color:#fff;border-top-color:var(--lane)}
 .sheet{position:fixed;inset:0;z-index:900;background:#000a;display:none;align-items:flex-end;justify-content:center}
 .sheet.show{display:flex}
@@ -92,6 +92,24 @@ ol,ul{padding-left:22px}li{margin:4px 0}
 table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 .brk td{padding:7px 0;border-top:1px solid var(--line)}.brk td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
 .brk tr.tot td{font-weight:800;font-size:16px}.brk .neg{color:var(--stop)}
+/* 광고 자리 · 용품 게시판 */
+.adslot{position:relative;border:1px dashed var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden;background:var(--card)}
+.adslot .adtag{position:absolute;top:6px;right:8px;font-size:11px;font-weight:800;color:var(--mut);background:var(--bg);border-radius:6px;padding:1px 6px}
+.adslot a{display:flex;gap:12px;align-items:center;padding:14px 16px;color:var(--ink);text-decoration:none;min-height:72px}
+.adslot a b{display:block;font-size:16px}.adslot a span{font-size:14px;color:var(--mut)}
+.adslot .ico{font-size:30px;flex:none}
+.disc{background:var(--warn);border:1px solid #e0b400;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;margin:0 0 12px}
+.goods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.good{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;color:var(--ink);text-decoration:none}
+.good .pic{aspect-ratio:1;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:52px}
+.good .pic img{width:100%;height:100%;object-fit:cover}
+.good .tx{padding:10px;display:flex;flex-direction:column;gap:4px;flex:1}
+.good .tx b{font-size:15px;line-height:1.35}
+.good .tx span{font-size:13px;color:var(--mut);line-height:1.4}
+.good .pr{font-weight:800;font-size:15px;margin-top:auto}
+.good .go{display:block;text-align:center;background:var(--lane);color:#1b1e23;font-weight:800;font-size:14px;padding:9px 6px}
+.good .go.off{background:var(--bg);color:var(--mut)}
+.good .ptag{font-size:11px;color:var(--mut)}
 @media(prefers-reduced-motion:reduce){#recBtn{transition:none}}
 </style>
 </head>
@@ -167,6 +185,7 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
   <p class="mut" id="autoTxt"></p>
   <button class="lane full" id="brag1" style="margin-top:10px">📸 오늘 기록 이미지 만들기</button>
  </div>
+ <div class="adslot web-only" data-slot="inc"></div>
  <div class="card">
   <h2>수입 적기</h2>
   <div class="chips" id="platChips"></div>
@@ -196,7 +215,19 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
  <div class="card"><h2>내역</h2><ul class="list" id="incList"></ul></div>
 </section>
 
+<section class="tab" id="t-shop">
+ <p class="disc">이 게시판은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+ <div class="card" style="padding:14px 16px">
+  <h2 style="margin:0">라이더 용품</h2>
+  <p class="mut" id="shopNote">배달하면서 직접 쓸 만한 것만 골랐어요. 누르면 쿠팡으로 이동해요.</p>
+  <div class="chips" id="shopCats" style="margin-top:8px"></div>
+ </div>
+ <div class="goods" id="shopList"><p class="mut">불러오는 중…</p></div>
+ <p class="mut" style="margin-top:12px;font-size:13px">가격과 재고는 쿠팡에서 바뀔 수 있어요. 구매·배송·환불은 쿠팡에서 처리돼요. 이 앱을 통해 사도 구매자가 내는 가격은 같아요.</p>
+</section>
+
 <section class="tab" id="t-data">
+ <div class="adslot web-only" data-slot="data"></div>
  <div class="card">
   <h2>자료 내보내기</h2>
   <p class="mut">경로·흔들림·도착 사진·수입을 한 파일(zip)로 묶어요. 하루 끝에 한 번씩 저장해 두세요.</p>
@@ -248,13 +279,14 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
   <details><summary>자료는 어디에 저장되나요</summary>
    <p>이 휴대폰 안에만 저장돼요. 어디로도 보내지 않아요. 앱을 지우면 함께 지워지니, 내보내기로 백업해 두세요. 내보낸 파일은 내 파일 앱 → 다운로드 → 골목기록 폴더에 저장돼요.</p></details>
   <p class="mut" style="margin-top:12px">지도 © OpenStreetMap 기여자 <span id="appVer"></span></p>
+  <p class="mut"><a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
  </div>
  <div class="card"><button class="full danger" id="wipe">모든 자료 지우기</button></div>
 </section>
 </main>
 
 <nav>
- <button data-t="inc" class="sel">정산</button><button data-t="rec">기록</button><button data-t="map">지도</button><button data-t="data">자료</button>
+ <button data-t="inc" class="sel">정산</button><button data-t="rec">기록</button><button data-t="map">지도</button><button data-t="shop">용품</button><button data-t="data">자료</button>
 </nav>
 
 <div class="sheet" id="stopSheet"><div class="in">
