@@ -71,6 +71,18 @@ test('bump threshold is 12 m/s², strict, with 1.5 s gap', () => {
   assert.equal(hits[0].lat, 37);
   assert.equal(hits[1].g, 3.06);
   assert.equal(hits[1].lat, null);
+  assert.equal(L.BUMP_COOLDOWN_MS, 1500);
+});
+
+test('distance counts only past the accuracy floor and under 45 m/s', () => {
+  const floor = acc => Math.max(3, acc * 0.5);
+  assert.equal(L.countsTowardDistance(floor(10), 1, 10), false);
+  assert.equal(L.countsTowardDistance(floor(10) + 0.01, 1, 10), true);
+  assert.equal(L.countsTowardDistance(floor(4) + 0.01, 1, 4), true);
+  assert.equal(L.countsTowardDistance(90, 2, 10), false);
+  assert.equal(L.countsTowardDistance(44.99, 1, 10), true);
+  assert.equal(L.countsTowardDistance(45, 1, 10), false);
+  assert.equal(L.countsTowardDistance(100, 0, 8), false);
 });
 
 test('halts need 8 s under 0.5 m/s, and a gap or trip change splits them', () => {

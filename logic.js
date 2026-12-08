@@ -7,6 +7,8 @@ var GolmokLogic = (function () {
   const STORES = { trips: 'id', points: 'id', bumps: 'id', stops: 'id', income: 'id', gaps: 'id', raw: 'id' };
   /** @type {number} 선형 가속도 기준 (m/s²). localStorage sens2 가 없을 때의 값. */
   const DEFAULT_BUMP_MS2 = 12;
+  /** @type {number} 같은 충격으로 다시 세지 않는 간격 (ms). */
+  const BUMP_COOLDOWN_MS = 1500;
 
   /**
    * @param {number} n
@@ -58,7 +60,19 @@ var GolmokLogic = (function () {
    * @returns {boolean}
    */
   function isBump(m, sens, now, lastBump, recording) {
-    return !!(recording && m > sens && now - lastBump > 1500);
+    return !!(recording && m > sens && now - lastBump > BUMP_COOLDOWN_MS);
+  }
+
+  /**
+   * GPS 점을 달린 거리에 더할지. 이동이 max(3m, 오차의 절반)보다 크고 초속이 45보다 작을 때.
+   * dt가 0이면 더하지 않는다. app.js의 식과 같다.
+   * @param {number} d
+   * @param {number} dt
+   * @param {number} acc
+   * @returns {boolean}
+   */
+  function countsTowardDistance(d, dt, acc) {
+    return d > Math.max(3, acc * 0.5) && d / dt < 45;
   }
 
   /**
@@ -217,8 +231,8 @@ var GolmokLogic = (function () {
   }
 
   return {
-    STORES, DEFAULT_BUMP_MS2, pad, dayKey, iso, hav, csv,
-    motionMagnitude, isBump, bumpRecord, analyze, findVisits,
+    STORES, DEFAULT_BUMP_MS2, BUMP_COOLDOWN_MS, pad, dayKey, iso, hav, csv,
+    motionMagnitude, isBump, countsTowardDistance, bumpRecord, analyze, findVisits,
     openDatabase, readRange, buildExport
   };
 })();

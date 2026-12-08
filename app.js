@@ -82,7 +82,7 @@ function onPos(p) {
   if (S.lastGood && f.acc <= 35) {
     const d = hav(S.lastGood, f), dt = (t - S.lastGood.t) / 1000;
     if ((spd == null || spd < 0) && dt >= 1) spd = d / dt;
-    if (d > Math.max(3, f.acc * 0.5) && d / dt < 45) { S.dist += d; S.lastGood = { ...f, t }; }
+    if (GolmokLogic.countsTowardDistance(d, dt, f.acc)) { S.dist += d; S.lastGood = { ...f, t }; }
   } else if (f.acc <= 35) S.lastGood = { ...f, t };
   const pt = { t, trip: S.trip, lat: +f.lat.toFixed(7), lon: +f.lon.toFixed(7), acc: f.acc, alt: f.alt == null ? null : +f.alt.toFixed(1), spd: spd == null || spd < 0 ? null : +spd.toFixed(2), hdg: f.hdg == null || isNaN(f.hdg) ? null : Math.round(f.hdg), ...takeMotion() };
   buf.push(pt); S.last = pt;

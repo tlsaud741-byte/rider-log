@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { test } = require('node:test');
+const { cacheName } = require('./cache-name');
 
 const root = path.join(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
@@ -10,15 +11,16 @@ test('the page, worker, and APK copy all load logic.js', () => {
   const html = read('index.html');
   const sw = read('sw.js');
   const yml = read('.github/workflows/apk.yml');
+  const expected = cacheName(root, sw);
   assert.match(html, /<script src="logic\.js"><\/script>\s*<script src="app\.js"><\/script>/);
   assert.match(sw, /logic\.js/);
-  assert.match(sw, /golmok-v7/);
+  assert.match(sw, new RegExp("const V = '" + expected + "';"), 'set const V to ' + expected);
   assert.match(yml, /logic\.js/);
 });
 
 test('app.js calls the shared recording functions', () => {
   const app = read('app.js');
-  for (const name of ['analyze', 'findVisits', 'isBump', 'bumpRecord', 'motionMagnitude', 'buildExport', 'openDatabase', 'readRange', 'hav', 'DEFAULT_BUMP_MS2', 'STORES']) {
+  for (const name of ['analyze', 'findVisits', 'isBump', 'countsTowardDistance', 'bumpRecord', 'motionMagnitude', 'buildExport', 'openDatabase', 'readRange', 'hav', 'DEFAULT_BUMP_MS2', 'STORES']) {
     assert.match(app, new RegExp('GolmokLogic\\.' + name));
   }
   assert.equal(app.includes('hiddenAt'), false);
