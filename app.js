@@ -398,10 +398,11 @@ async function openBrag(k) {
 $('#brag1').onclick = () => openBrag(today());
 $('#brag2').onclick = () => openBrag($('#mapDate').value || today());
 for (const id of ['bgRoute', 'bgHide', 'bgMoney']) $('#' + id).onchange = () => renderBrag();
-$('#bgClose').onclick = () => $('#bragSheet').classList.remove('show');
-$('#bgSave').onclick = () => { if (!NATIVE || !bragB64) return; const r = Android.shareImage('golmok_' + bragK + '_' + Date.now() % 100000 + '.png', bragB64, false); toast(r === 'ok' ? '사진첩 ‘골목기록’ 앨범에 저장했어요.' : '저장 실패: ' + r); };
+let bragDone = false;
+$('#bgClose').onclick = () => { $('#bragSheet').classList.remove('show'); if (bragDone) { bragDone = false; maybeInter(); } };
+$('#bgSave').onclick = () => { if (!NATIVE || !bragB64) return; const r = Android.shareImage('golmok_' + bragK + '_' + Date.now() % 100000 + '.png', bragB64, false); if (r === 'ok') bragDone = true; toast(r === 'ok' ? '사진첩 ‘골목기록’ 앨범에 저장했어요.' : '저장 실패: ' + r); };
 $('#bgShare').onclick = async () => {
-  if (NATIVE) { if (!bragB64) return; const r = Android.shareImage('golmok_' + bragK + '_' + Date.now() % 100000 + '.png', bragB64, true); if (r !== 'ok') toast('공유 실패: ' + r); return; }
+  if (NATIVE) { if (!bragB64) return; const r = Android.shareImage('golmok_' + bragK + '_' + Date.now() % 100000 + '.png', bragB64, true); if (r !== 'ok') toast('공유 실패: ' + r); else bragDone = true; return; }
   if (!bragFile) return;
   try { if (navigator.canShare && navigator.canShare({ files: [bragFile] })) { await navigator.share({ files: [bragFile] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   toast('위 사진을 길게 눌러 ‘사진 앱에 저장’을 고르세요.', 4000);
@@ -568,6 +569,7 @@ $('#exMake').onclick = async () => {
       const where = Android.saveFile(name, b64, 'application/zip');
       const nr = Number(Android.copyRaw()) || 0;
       $('#exMsg').textContent = where.startsWith('ERR') ? '저장하지 못했어요: ' + where : '저장했어요: ' + where + (nr ? ' (흔들림 원시값 파일 ' + nr + '개도 같은 폴더에)' : '') + '. 내 파일 앱 → 다운로드 → 골목기록 폴더에서 찾을 수 있어요.';
+      if (!where.startsWith('ERR')) setTimeout(maybeInter, 1500);
       return;
     }
     const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
@@ -592,12 +594,68 @@ $('#rawOn').onchange = e => { rawOn = e.target.checked; localStorage.setItem('ra
 $('#sens').onchange = e => { sens = Number(e.target.value); localStorage.setItem('sens2', sens); };
 $('#wipe').onclick = async () => { if (await ask('모든 자료를 지울까요?', '경로, 사진, 수입이 전부 지워지고 되돌릴 수 없어요. 먼저 내보내기를 해 두세요.')) { await clearAll(); toast('모두 지웠어요.'); renderToday(); renderIncome(); } };
 
+/* ---------- 광고 ----------
+   안드로이드 앱: 화면 맨 아래 배너는 앱(자바)이 직접 붙여요(구글 애드몹).
+   전면 광고는 '내보내기 저장'이나 '기록 이미지 저장·공유'를 끝낸 뒤에만, 3분에 한 번까지.
+   기록 중(운전 중)에는 절대 띄우지 않아요.
+   아이폰 웹앱: 애드몹을 쓸 수 없어서, 광고 자리에 용품 게시판 안내를 보여 줘요. */
+const INTER_GAP = 3 * 60 * 1000;
+function maybeInter() {
+  if (!NATIVE || S.rec || !Android.showInterstitial) return;
+  const last = Number(localStorage.getItem('interT')) || 0;
+  if (Date.now() - last < INTER_GAP) return;
+  try { if (Android.showInterstitial() === 'ok') localStorage.setItem('interT', Date.now()); } catch (e) { }
+}
+const HOUSE_ADS = [
+  { ico: '🧤', t: '겨울 라이더 용품 모아보기', d: '핸들 토시·방한 장갑·넥워머', go: 'shop' },
+  { ico: '🪖', t: '헬멧·안전 용품', d: '내 몸 지키는 기본 장비', go: 'shop' },
+  { ico: '🔋', t: '거치대·보조배터리', d: '하루 종일 기록해도 든든하게', go: 'shop' }
+];
+function fillAdSlots() {
+  $$('.adslot').forEach((el, i) => {
+    const a = HOUSE_ADS[(i + new Date().getDate()) % HOUSE_ADS.length];
+    el.innerHTML = '<span class="adtag">추천</span><a href="#" data-go="' + a.go + '"><span class="ico">' + a.ico + '</span><span><b>' + esc(a.t) + '</b><span>' + esc(a.d) + '</span></span></a>';
+    el.querySelector('a').onclick = e => { e.preventDefault(); show(a.go); };
+  });
+}
+fillAdSlots();
+
+/* ---------- 용품 게시판 (쿠팡 파트너스) ----------
+   상품 목록은 저장소의 shop.json 한 파일. 고치면 앱을 새로 깔지 않아도 바로 바뀌어요. */
+const SHOP_URL = NATIVE ? 'https://tlsaud741-byte.github.io/rider-log/shop.json' : 'shop.json';
+let shop = null, shopCat = '전체';
+async function loadShop() {
+  if (shop) return shop;
+  for (const u of [SHOP_URL + '?t=' + Math.floor(Date.now() / 600000), 'shop.json']) {
+    try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) { shop = await r.json(); break; } } catch (e) { }
+  }
+  return shop || { items: [] };
+}
+function safeUrl(u) { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : ''; } catch (e) { return ''; } }
+async function renderShop() {
+  const d = await loadShop();
+  const items = (d.items || []).filter(x => x && x.title && !x.hide);
+  if (d.note) $('#shopNote').textContent = d.note;
+  const cats = ['전체', ...new Set(items.map(x => x.cat).filter(Boolean))];
+  if (!cats.includes(shopCat)) shopCat = '전체';
+  $('#shopCats').innerHTML = cats.map(c => '<button class="chip' + (c === shopCat ? ' sel' : '') + '" data-c="' + esc(c) + '">' + esc(c) + '</button>').join('');
+  const list = items.filter(x => shopCat === '전체' || x.cat === shopCat);
+  $('#shopList').innerHTML = list.length ? list.map(x => {
+    const url = safeUrl(x.url), img = safeUrl(x.img);
+    const pic = '<div class="pic">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : esc(x.emoji || '🛵')) + '</div>';
+    const tx = '<div class="tx"><b>' + esc(x.title) + '</b>' + (x.desc ? '<span>' + esc(x.desc) + '</span>' : '') + (x.price ? '<div class="pr">' + esc(x.price) + '</div>' : '') + '<div class="ptag">쿠팡 파트너스 · 광고</div></div>';
+    return url ? '<a class="good" href="' + esc(url) + '" target="_blank" rel="sponsored nofollow noopener">' + pic + tx + '<span class="go">쿠팡에서 보기</span></a>'
+      : '<div class="good">' + pic + tx + '<span class="go off">링크 준비 중</span></div>';
+  }).join('') : '<p class="mut">아직 올린 상품이 없어요.</p>';
+}
+$('#shopCats').onclick = e => { const b = e.target.closest('button'); if (!b) return; shopCat = b.dataset.c; renderShop(); };
+
 /* ---------- 탭 ---------- */
 function show(t) {
   $$('nav button').forEach(b => b.classList.toggle('sel', b.dataset.t === t));
   $$('section.tab').forEach(s => s.classList.toggle('show', s.id === 't-' + t));
   window.scrollTo(0, 0);
-  if (t === 'map') renderMap(); if (t === 'inc') renderIncome(); if (t === 'data') renderStorage();
+  if (t === 'map') renderMap(); if (t === 'inc') renderIncome(); if (t === 'data') renderStorage(); if (t === 'shop') renderShop().catch(() => { $('#shopList').innerHTML = '<p class="mut">목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });
 }
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
 
