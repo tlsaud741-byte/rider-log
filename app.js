@@ -7,6 +7,7 @@ const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(
 const today = () => dayKey(Date.now());
 const dayStart = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
 const hms = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h + ':' + pad(m); };
+const hmsLive = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
 const won = n => Math.round(n).toLocaleString('ko-KR');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tstr = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -150,10 +151,24 @@ function battWarn(st) {
   const e = $('#battWarn'); if (!e) return;
   e.hidden = st.battOk !== false;
 }
+function setRecFace(on) {
+  const b = $('#recBtn');
+  b.classList.toggle('on', !!on);
+  b.classList.remove('holding');
+  b.style.setProperty('--p', '0');
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.setAttribute('aria-label', on ? '기록 중. 길게 누르면 정지' : '기록 시작');
+  const hint = $('#recHint');
+  if (hint) hint.textContent = on ? '정지하려면 길게 누르세요' : '눌러서 기록을 시작해요';
+  document.body.classList.toggle('is-rec', !!on);
+  const badge = $('#recBadge');
+  if (badge) badge.hidden = !on;
+}
 function nativeUiOn(t0) {
   S.rec = true; S.t0 = t0;
-  const b = $('#recBtn'); b.classList.add('on'); b.innerHTML = '정지<small>기록 끝내기</small>';
-  clearInterval(S.timer); S.timer = setInterval(() => { $('#nTime').textContent = hms(Date.now() - S.t0); }, 1000);
+  setRecFace(true);
+  $('#nTime').textContent = hmsLive(0);
+  clearInterval(S.timer); S.timer = setInterval(() => { $('#nTime').textContent = hmsLive(Date.now() - S.t0); }, 1000);
   clearInterval(syncT); syncT = setInterval(() => syncNative().catch(() => { }), 3000);
   $('#wakeMsg').textContent = '화면을 꺼도, 배달앱을 써도 계속 기록돼요. 위쪽 알림에 ‘골목기록 기록 중’이 보이면 정상이에요.';
 }
@@ -181,7 +196,7 @@ async function stopNativeRec() {
   const tr = (await range('trips')).find(x => x.id === S.trip);
   await put('trips', { ...(tr || { t: S.t0 }), id: S.trip, end: Date.now(), dist: Math.round(st.dist || S.dist || 0), src: 'android' });
   localStorage.removeItem('openTrip');
-  const b = $('#recBtn'); b.classList.remove('on'); b.innerHTML = '시작<small>배달 기록</small>';
+  setRecFace(false);
   setPill('#pSen', '센서 꺼짐'); setPill('#pGps', 'GPS 대기');
   toast('저장했어요. ' + ((st.dist || 0) / 1000).toFixed(1) + 'km');
   renderToday();
@@ -198,9 +213,9 @@ async function startRec() {
   localStorage.setItem('openTrip', S.trip);
   await wakeOn();
   try { navigator.storage?.persist?.(); } catch (e) { }
-  const b = $('#recBtn'); b.classList.add('on'); b.innerHTML = '정지<small>기록 끝내기</small>';
-  $('#nDist').textContent = '0.0'; $('#nBump').textContent = '0';
-  S.timer = setInterval(() => { $('#nTime').textContent = hms(Date.now() - t); }, 1000);
+  setRecFace(true);
+  $('#nDist').textContent = '0.0'; $('#nBump').textContent = '0'; $('#nTime').textContent = hmsLive(0);
+  S.timer = setInterval(() => { $('#nTime').textContent = hmsLive(Date.now() - t); }, 1000);
   S.t0 = t;
   toast('기록을 시작했어요. 화면을 켜 둔 채로 다니세요.');
 }
@@ -209,11 +224,60 @@ async function stopRec() {
   S.rec = false; clearInterval(S.timer); rawFlush(); await flush();
   await put('trips', { id: S.trip, t: S.t0, end: Date.now(), dist: Math.round(S.dist) });
   localStorage.removeItem('openTrip'); wakeOff();
-  const b = $('#recBtn'); b.classList.remove('on'); b.innerHTML = '시작<small>배달 기록</small>';
+  setRecFace(false);
   toast('저장했어요. ' + (S.dist / 1000).toFixed(1) + 'km');
   renderToday();
 }
-$('#recBtn').onclick = async () => { if (S.rec) { if (await ask('기록을 끝낼까요?', '지금까지의 경로가 저장돼요.')) stopRec(); } else startRec().catch(e => toast('시작 실패: ' + e.message)); };
+const HOLD_MS = 700;
+let holdRaf = 0, blockClick = 0, pressSeq = 0, fromKey = false;
+function holdStop() {
+  const b = $('#recBtn');
+  if (!S.rec) return;
+  b.classList.add('holding');
+  const t0 = performance.now();
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / HOLD_MS);
+    b.style.setProperty('--p', p.toFixed(3));
+    if (p >= 1) { holdRaf = 0; b.classList.remove('holding'); stopRec(); return; }
+    holdRaf = requestAnimationFrame(tick);
+  };
+  holdRaf = requestAnimationFrame(tick);
+}
+function holdEnd() {
+  if (holdRaf) {
+    cancelAnimationFrame(holdRaf); holdRaf = 0;
+    const b = $('#recBtn');
+    const p = parseFloat(b.style.getPropertyValue('--p')) || 0;
+    b.classList.remove('holding');
+    b.style.setProperty('--p', '0');
+    if (S.rec && p < 1) toast('조금만 더 길게 누르면 기록이 멈춰요');
+  }
+  const mine = blockClick;
+  if (!mine) return;
+  setTimeout(() => { if (blockClick === mine) blockClick = 0; }, 450);
+}
+$('#recBtn').addEventListener('pointerdown', e => {
+  if (e.button != null && e.button !== 0) return;
+  if (!S.rec) return;
+  blockClick = ++pressSeq;
+  e.preventDefault();
+  try { $('#recBtn').setPointerCapture(e.pointerId); } catch (err) { }
+  holdStop();
+});
+$('#recBtn').addEventListener('pointerup', holdEnd);
+$('#recBtn').addEventListener('pointercancel', holdEnd);
+$('#recBtn').addEventListener('contextmenu', e => e.preventDefault());
+$('#recBtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') fromKey = true; });
+$('#recBtn').onclick = async () => {
+  if (blockClick) return;
+  const key = fromKey; fromKey = false;
+  if (S.rec) {
+    if (key) { if (await ask('기록을 끝낼까요?', '지금까지의 경로가 저장돼요.')) stopRec(); }
+    else toast('정지하려면 버튼을 길게 누르세요');
+    return;
+  }
+  startRec().catch(e => toast('시작 실패: ' + e.message));
+};
 
 document.addEventListener('visibilitychange', async () => {
   if (NATIVE) { if (!document.hidden && S.rec) syncNative().catch(() => { }); return; }
@@ -324,17 +388,58 @@ async function renderIncome() {
     tr('총 배달 수입', won(gross) + '원', 'tot') +
     tr('원천세 ' + d.tax + '%', '−' + won(tax) + '원', 'neg') + (d.ins ? tr('고용·산재보험 ' + d.ins + '%', '−' + won(ins) + '원', 'neg') : '') + (d.fee ? tr('기타 수수료 ' + d.fee + '%', '−' + won(fee) + '원', 'neg') : '') +
     (costs ? tr('내 비용(기름값 등)', '−' + won(costs) + '원', 'neg') : '') + tr('실수령 예상', won(net) + '원', 'tot');
-  $('#autoTxt').textContent = trips.length ? '운행 시간 ' + hms(ms) + ', 거리 ' + km.toFixed(1) + 'km는 기록 탭의 GPS 기록에서 자동으로 가져왔어요.' : '기록 탭에서 시작을 누르고 다니면 운행 시간과 거리가 자동으로 들어가 시간당·km당 수입이 계산돼요.';
+  $('#autoTxt').textContent = trips.length ? '운행 시간 ' + hms(ms) + ', 거리 ' + km.toFixed(1) + 'km는 기록 탭의 GPS에서 가져왔어요.' : '기록 탭에서 REC를 누르고 다니면 시간과 거리가 들어와 시간당·km당 수입이 계산돼요.';
   if (d.goal > 0) { const [mf, mt] = perRange('month'); const mrows = await range('income', mf, mt); const mg = mrows.filter(r => r.kind !== 'cost').reduce((a, r) => a + r.amt + (r.promo || 0), 0); const p = Math.min(100, mg / d.goal * 100); $('#goalBox').hidden = false; $('#goalBar').style.width = p + '%'; $('#goalTxt').textContent = '이번 달 목표 ' + won(d.goal) + '원 중 ' + won(mg) + '원 (' + p.toFixed(0) + '%) · 남은 금액 ' + won(Math.max(0, d.goal - mg)) + '원'; } else $('#goalBox').hidden = true;
   const all = await range('income'); all.sort((a, b) => b.t - a.t);
-  $('#incList').innerHTML = all.length ? all.slice(0, 150).map(x => '<li><div><b>' + esc(x.day) + '</b> ' + esc(x.plat) + (x.kind === 'cost' ? ' <span class="mut">비용</span>' : (x.cnt ? ' · ' + esc(x.cnt) + '건' : '')) + (x.memo ? '<br><span class="mut">' + esc(x.memo) + '</span>' : '') + '</div><span class="amt' + (x.kind === 'cost' ? ' danger' : '') + '">' + (x.kind === 'cost' ? '−' : '') + won(x.amt + (x.promo || 0)) + '원</span><button class="x" data-del="' + x.id + '">지우기</button></li>').join('') : '<li class="mut">아직 적은 내역이 없어요. 위에서 첫 배달료를 적어 보세요.</li>';
+  $('#incList').innerHTML = all.length ? all.slice(0, 150).map(x => '<li><div><b>' + esc(x.day) + '</b> ' + esc(x.plat) + (x.kind === 'cost' ? ' <span class="mut">비용</span>' : (x.cnt ? ' · ' + esc(x.cnt) + '건' : '')) + (x.memo ? '<br><span class="mut">' + esc(x.memo) + '</span>' : '') + '</div><span class="amt' + (x.kind === 'cost' ? ' danger' : '') + '">' + (x.kind === 'cost' ? '−' : '') + won(x.amt + (x.promo || 0)) + '원</span><button class="x" data-del="' + x.id + '">지우기</button></li>').join('') : '<li class="empty">아직 내역이 없어요. 위에서 오늘 번 돈을 적어 보세요.</li>';
+  await renderDash();
   renderToday();
 }
+function grossOf(rows) { return rows.filter(r => r.kind !== 'cost').reduce((a, r) => a + (r.amt || 0) + (r.promo || 0), 0); }
+async function renderDash() {
+  const [df, dt] = perRange('day');
+  const [dRows, dTrips] = await Promise.all([range('income', df, dt), range('trips', df, dt)]);
+  const gross = grossOf(dRows);
+  let ms = 0, dist = 0; for (const t of dTrips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
+  const h = ms / 36e5;
+  $('#todayEarn').textContent = won(gross) + '원';
+  $('#todayDist').textContent = (dist / 1000).toFixed(1);
+  $('#todayTime').textContent = hms(ms);
+  $('#todayHour').textContent = h > 0.05 && gross ? won(Math.round(gross / h)) : '–';
+  $('#todayRoutes').textContent = dTrips.length ? '기록한 경로 ' + dTrips.length + '개' : '오늘 기록한 경로가 없어요';
+  const [wf] = perRange('week');
+  const [wRows, pRows] = await Promise.all([range('income', wf, wf + 7 * 864e5 - 1), range('income', wf - 7 * 864e5, wf - 1)]);
+  const byDay = [0, 0, 0, 0, 0, 0, 0];
+  for (const r of wRows) {
+    if (r.kind === 'cost') continue;
+    const idx = Math.round((dayStart(r.day || dayKey(r.t)) - wf) / 864e5);
+    if (idx >= 0 && idx < 7) byDay[idx] += (r.amt || 0) + (r.promo || 0);
+  }
+  const weekGross = byDay.reduce((a, b) => a + b, 0), prevGross = grossOf(pRows);
+  $('#weekEarn').textContent = won(weekGross) + '원';
+  const delta = $('#weekDelta');
+  if (prevGross > 0) {
+    const pct = Math.round((weekGross - prevGross) / prevGross * 100);
+    delta.hidden = false;
+    delta.textContent = (pct > 0 ? '↑ ' : pct < 0 ? '↓ ' : '') + Math.abs(pct) + '% 지난주';
+    delta.classList.toggle('down', pct < 0);
+  } else delta.hidden = true;
+  const max = Math.max(...byDay, 0), labels = ['월', '화', '수', '목', '금', '토', '일'];
+  const todayIdx = (new Date().getDay() + 6) % 7, peak = byDay.indexOf(max);
+  $('#weekBars').innerHTML = byDay.map((v, i) => {
+    const ht = max > 0 ? Math.max(v ? 14 : 6, Math.round(v / max * 92)) : 6;
+    const badge = i === peak && v > 0 ? (v >= 10000 ? (v / 10000).toFixed(v % 10000 ? 1 : 0) + '만' : won(v)) : '';
+    return '<div class="barCol' + (i === todayIdx ? ' now' : '') + '"><em>' + badge + '</em><i style="height:' + ht + 'px"></i><span>' + labels[i] + '</span></div>';
+  }).join('');
+  $('#weekBars').setAttribute('aria-label', labels.map((l, i) => l + ' ' + won(byDay[i]) + '원').join(', '));
+  $('#weekNote').hidden = weekGross > 0;
+}
+$('#todayRec').onclick = () => { $('#mapDate').value = today(); show('map'); };
 $('#incList').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; if (await ask('이 내역을 지울까요?', '되돌릴 수 없어요.')) { await del('income', Number(b.dataset.del)); renderIncome(); } };
 
 
 /* ---------- 자랑용 기록 이미지 ---------- */
-const FF = '-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
+const FF = 'Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
 let bragK = null, bragD = null, bragFile = null, bragB64 = '';
 async function bragData(k) {
   const [pts, trips, inc] = await Promise.all([dayRange('points', k), dayRange('trips', k), dayRange('income', k)]);
@@ -355,15 +460,14 @@ function trimEnds(seg, m) {
 }
 function drawBrag(d, o) {
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-  g.fillStyle = '#15171b'; g.fillRect(0, 0, W, H);
-  const dash = y => { g.fillStyle = '#f5c542'; for (let x = 0; x < W; x += 90) g.fillRect(x, y, 54, 14); };
-  dash(0); dash(H - 14);
+  g.fillStyle = '#0E0F12'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#C6FF3D'; g.fillRect(0, 0, W, 10);
   const T = (txt, x, y, size, col, w = 700, al = 'left') => { g.font = w + ' ' + size + 'px ' + FF; g.fillStyle = col; g.textAlign = al; g.fillText(txt, x, y); return g.measureText(txt).width; };
   const dt = new Date(dayStart(d.k)), wd = '일월화수목금토'[dt.getDay()];
-  T('골목기록', 72, 112, 44, '#f5c542', 900);
-  T((dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + wd + '요일', W - 72, 112, 40, '#cfd3da', 500, 'right');
+  T('골목기록', 72, 118, 44, '#C6FF3D', 800);
+  T((dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + wd + '요일', W - 72, 118, 36, '#9AA0A8', 600, 'right');
   let segs = o.route ? d.segs.map(s => o.hide ? trimEnds(s, 200) : s).filter(s => s.length > 1) : [];
-  const top = 160, bot = 680, up = segs.length ? 0 : -360;
+  const top = 170, bot = 680, up = segs.length ? 0 : -360;
   if (segs.length) {
     const all = segs.flat(), la0 = all.reduce((a, p) => a + p.lat, 0) / all.length, kx = Math.cos(la0 * Math.PI / 180);
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of all) { const x = p.lon * kx, y = p.lat; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -371,22 +475,29 @@ function drawBrag(d, o) {
     const ox = (W - (x1 - x0) * sc) / 2, oy = top + 20 + (bh - (y1 - y0) * sc) / 2;
     const P = p => [ox + (p.lon * kx - x0) * sc, oy + (y1 - p.lat) * sc];
     g.lineCap = g.lineJoin = 'round';
-    for (const pass of [[26, 'rgba(245,197,66,.18)'], [11, '#f5c542']]) { g.lineWidth = pass[0]; g.strokeStyle = pass[1]; for (const s of segs) { g.beginPath(); s.forEach((p, i) => { const [x, y] = P(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); } }
+    for (const pass of [[28, 'rgba(198,255,61,.22)'], [10, '#C6FF3D']]) { g.lineWidth = pass[0]; g.strokeStyle = pass[1]; for (const s of segs) { g.beginPath(); s.forEach((p, i) => { const [x, y] = P(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); } }
   }
-  T(d.k === today() ? '오늘 달린 거리' : '이날 달린 거리', 72, 750 + up, 38, '#a3a9b3', 500);
-  const km = (d.dist / 1000).toFixed(d.dist < 100000 ? 1 : 0), big = segs.length ? 220 : 300;
-  const w = T(km, 64, 950 + up + (segs.length ? 0 : 60), big, '#ffffff', 900); T('km', 64 + w + 18, 950 + up + (segs.length ? 0 : 60), 88, '#f5c542', 900);
-  if (o.money && d.gross) T('수입 ' + won(d.gross) + '원', 72, segs.length ? 1040 : 790, 56, '#f5c542', 800);
+  T(d.k === today() ? '오늘 달린 거리' : '이날 달린 거리', 72, 750 + up, 34, '#9AA0A8', 600);
+  const km = (d.dist / 1000).toFixed(d.dist < 100000 ? 1 : 0), big = segs.length ? 200 : 280;
+  const w = T(km, 64, 940 + up + (segs.length ? 0 : 50), big, '#F4F5F7', 800); T('km', 64 + w + 16, 940 + up + (segs.length ? 0 : 50), 72, '#C6FF3D', 800);
+  if (o.money && d.gross) T('수입 ' + won(d.gross) + '원', 72, segs.length ? 1030 : 780, 52, '#C6FF3D', 800);
   const stats = [[hms(d.ms), '운행 시간'], [d.cnt ? d.cnt + '건' : '–', '배달'], [d.vmax ? Math.round(d.vmax) + 'km/h' : '–', '최고 속도']];
   const cw = (W - 144) / 3;
-  g.fillStyle = '#2a2e35'; g.fillRect(72, 1085, W - 144, 2);
-  stats.forEach(([v, l], i) => { T(v, 72 + cw * i, 1165, 60, '#ffffff', 800); T(l, 72 + cw * i, 1210, 30, '#a3a9b3', 500); });
-  T(d.mon + '월 누적 ' + (d.month / 1000).toFixed(1) + 'km', 72, H - 50, 28, '#7d838d', 500);
-  T('골목기록으로 기록함', W - 72, H - 50, 28, '#7d838d', 500, 'right');
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  stats.forEach(([v, l], i) => {
+    const x = 72 + cw * i;
+    g.fillStyle = '#17191E';
+    rr(x, 1088, cw - 16, 150, 24); g.fill();
+    T(v, x + 22, 1168, 48, '#F4F5F7', 800);
+    T(l, x + 22, 1212, 26, '#9AA0A8', 600);
+  });
+  T(d.mon + '월 누적 ' + (d.month / 1000).toFixed(1) + 'km', 72, H - 48, 26, '#6E747C', 600);
+  T('골목기록', W - 72, H - 48, 26, '#6E747C', 700, 'right');
   return cv;
 }
 async function renderBrag() {
   if (!bragD) return;
+  try { await document.fonts.load('800 64px Pretendard'); } catch (e) { }
   const cv = drawBrag(bragD, { route: $('#bgRoute').checked, hide: $('#bgHide').checked, money: $('#bgMoney').checked });
   const url = cv.toDataURL('image/png'); $('#bragImg').src = url; bragB64 = url.split(',')[1];
   bragFile = await new Promise(r => cv.toBlob(b => r(new File([b], 'golmok_' + bragK + '.png', { type: 'image/png' })), 'image/png'));
@@ -472,11 +583,16 @@ function findVisits(pts, gaps = []) {
 
 /* ---------- 지도 ---------- */
 let map, layer, live = null, mapBounds = null;
-const vibCol = v => v == null ? '#888' : v < 1.2 ? '#12a150' : v < 2.5 ? '#f2a900' : '#e5383b';
 function ensureMap() {
   if (map) return;
-  map = L.map('map', { zoomControl: true }).setView([37.5663, 126.9019], 14); // 마포구청 근처
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap 기여자' }).addTo(map);
+  map = L.map('map', { zoomControl: false }).setView([37.5663, 126.9019], 14); // 마포구청 근처
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+  const tiles = L.tileLayer('https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 20,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>'
+  }).addTo(map);
+  let tileFail = false;
+  tiles.on('tileerror', () => { if (tileFail) return; tileFail = true; toast('어두운 지도를 불러오지 못했어요. 인터넷을 확인해 주세요.', 5000); });
   layer = L.layerGroup().addTo(map);
 }
 async function renderMap() {
@@ -485,17 +601,20 @@ async function renderMap() {
   const [pts, bumps, stops, gaps] = await Promise.all([dayRange('points', k), dayRange('bumps', k), dayRange('stops', k), dayRange('gaps', k)]);
   if (k === today()) pts.push(...buf);
   layer.clearLayers(); const ll = [];
-  let seg = [], col = null, prev = null;
-  const push = () => { if (seg.length > 1) L.polyline(seg, { color: col, weight: 6, opacity: .9 }).addTo(layer); };
+  let seg = [], prev = null;
+  const push = () => {
+    if (seg.length < 2) return;
+    L.polyline(seg, { color: '#C6FF3D', weight: 14, opacity: .28, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+    L.polyline(seg, { color: '#C6FF3D', weight: 5, opacity: .95, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+  };
   for (const p of pts) {
     if (p.acc > 50) continue;
-    const c = vibCol(p.vib), here = [p.lat, p.lon]; ll.push(here);
-    if (prev && (p.trip !== prev.trip || p.t - prev.t > 60000)) { push(); seg = []; col = null; }
-    if (c !== col) { push(); seg = seg.length ? [seg[seg.length - 1]] : []; col = c; }
+    const here = [p.lat, p.lon]; ll.push(here);
+    if (prev && (p.trip !== prev.trip || p.t - prev.t > 60000)) { push(); seg = []; }
     seg.push(here); prev = p;
   }
   push();
-  live = k === today() ? { addPoint(p) { if (p.acc <= 50) L.circleMarker([p.lat, p.lon], { radius: 3, color: vibCol(p.vib), weight: 0, fillOpacity: .9 }).addTo(layer); } } : null;
+  live = k === today() ? { addPoint(p) { if (p.acc <= 50) L.circleMarker([p.lat, p.lon], { radius: 4, color: '#C6FF3D', weight: 6, fillColor: '#C6FF3D', fillOpacity: .95, opacity: .35 }).addTo(layer); } } : null;
   for (const b of bumps) if (b.lat != null) { ll.push([b.lat, b.lon]); L.circleMarker([b.lat, b.lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#ff7a00', fillOpacity: 1 }).bindPopup('충격 ' + esc(b.g) + 'g · ' + tstr(b.t)).addTo(layer); }
   for (const s of stops) if (s.lat != null) {
     ll.push([s.lat, s.lon]);
@@ -509,7 +628,7 @@ async function renderMap() {
   for (const v of V) {
     ll.push([v.plat, v.plon]);
     const pop = '배달 방문 추정 · ' + tstr(v.t) + ' (' + Math.round(v.sec / 6) / 10 + '분)<br>근거: ' + esc(v.why) + ' · 확실도 ' + v.sure;
-    if (v.walk) { L.polyline([[v.plat, v.plon], [v.elat, v.elon]], { color: '#111', weight: 3, dashArray: '4 6' }).addTo(layer); L.marker([v.elat, v.elon], { icon: L.divIcon({ className: 'vIco', html: '🚪', iconSize: [26, 26] }) }).bindPopup('입구 추정<br>' + pop).addTo(layer); }
+    if (v.walk) { L.polyline([[v.plat, v.plon], [v.elat, v.elon]], { color: '#C6FF3D', weight: 2, opacity: .75, dashArray: '2 7' }).addTo(layer); L.marker([v.elat, v.elon], { icon: L.divIcon({ className: 'vIco', html: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#C6FF3D" d="M7 3h8a2 2 0 0 1 2 2v16H7V3zm6.2 9.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>', iconSize: [22, 22] }) }).bindPopup('입구 추정<br>' + pop).addTo(layer); }
     L.marker([v.plat, v.plon], { icon: L.divIcon({ className: 'vIco vP', html: 'P', iconSize: [24, 24] }) }).bindPopup('오토바이 세운 곳 추정<br>' + pop).addTo(layer);
   }
   mapBounds = ll.length ? L.latLngBounds(ll) : null;
@@ -518,7 +637,7 @@ async function renderMap() {
   const gm = gaps.reduce((a, g) => a + g.min, 0);
   $('#mapTitle').textContent = k + ' 기록';
   $('#mapSum').textContent = pts.length ? '약 ' + (dist / 1000).toFixed(1) + 'km · 위치 점 ' + pts.length + '개 · 최고 ' + A.vmax + 'km/h · 정차 ' + A.halts.length + '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분) · 급감속 ' + A.decels.length + '번 · 충격 ' + bumps.length + '번 · 배달 방문 추정 ' + V.length + '곳 · 도착 기록 ' + stops.length + '곳' + (gm ? ' · 빠진 시간 약 ' + Math.round(gm) + '분' : '') : '이날은 경로 기록이 없어요.';
-  $('#stopList').innerHTML = stops.map(s => '<li>' + (s.photo ? '<img class="thumb" data-sid="' + s.id + '" alt="">' : '<span class="thumb"></span>') + '<div><b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br><span class="mut">' + esc(s.memo) + '</span>' : '') + '</div><button class="x" data-sdel="' + s.id + '">지우기</button></li>').join('');
+  $('#stopList').innerHTML = stops.length ? stops.map(s => '<li>' + (s.photo ? '<img class="thumb" data-sid="' + s.id + '" alt="">' : '<span class="thumb"></span>') + '<div><b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br><span class="mut">' + esc(s.memo) + '</span>' : '') + '</div><button class="x" data-sdel="' + s.id + '">지우기</button></li>').join('') : '<li class="empty">이날 도착 기록이 없어요.</li>';
   for (const s of stops) if (s.photo) { const i = $('[data-sid="' + s.id + '"]'); if (i) i.src = URL.createObjectURL(s.photo); }
 }
 $('#mapDate').value = today();
@@ -606,10 +725,11 @@ function maybeInter() {
   if (Date.now() - last < INTER_GAP) return;
   try { if (Android.showInterstitial() === 'ok') localStorage.setItem('interT', Date.now()); } catch (e) { }
 }
+const ICO = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
 const HOUSE_ADS = [
-  { ico: '🧤', t: '겨울 라이더 용품 모아보기', d: '핸들 토시·방한 장갑·넥워머', go: 'shop' },
-  { ico: '🪖', t: '헬멧·안전 용품', d: '내 몸 지키는 기본 장비', go: 'shop' },
-  { ico: '🔋', t: '거치대·보조배터리', d: '하루 종일 기록해도 든든하게', go: 'shop' }
+  { ico: ICO('<path d="M4 14c2-6 4-8 8-8s6 2 8 8"/><path d="M4 14h16v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3z"/>'), t: '겨울 라이더 용품', d: '핸들 토시 · 방한 장갑 · 넥워머', go: 'shop' },
+  { ico: ICO('<path d="M12 3 5 7v5c0 5 3.2 7.6 7 9 3.8-1.4 7-4 7-9V7l-7-4z"/>'), t: '헬멧 · 안전 용품', d: '몸을 지키는 기본 장비', go: 'shop' },
+  { ico: ICO('<rect x="7" y="7" width="10" height="14" rx="2"/><path d="M10 7V5a2 2 0 0 1 4 0v2"/><path d="M12 11v4"/>'), t: '거치대 · 보조배터리', d: '하루 종일 기록해도 든든하게', go: 'shop' }
 ];
 function fillAdSlots() {
   $$('.adslot').forEach((el, i) => {
@@ -652,7 +772,7 @@ $('#shopCats').onclick = e => { const b = e.target.closest('button'); if (!b) re
 
 /* ---------- 탭 ---------- */
 function show(t) {
-  $$('nav button').forEach(b => b.classList.toggle('sel', b.dataset.t === t));
+  $$('nav button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('sel', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $$('section.tab').forEach(s => s.classList.toggle('show', s.id === 't-' + t));
   window.scrollTo(0, 0);
   if (t === 'map') renderMap(); if (t === 'inc') renderIncome(); if (t === 'data') renderStorage(); if (t === 'shop') renderShop().catch(() => { $('#shopList').innerHTML = '<p class="mut">목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });

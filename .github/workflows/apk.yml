@@ -2,11 +2,12 @@ name: 안드로이드 앱 만들기
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: apk
+  group: apk-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -34,7 +35,15 @@ jobs:
       - name: 설치 파일 만들기
         working-directory: build-src/android
         run: gradle --no-daemon assembleRelease
+      - name: 테스트 APK 올리기
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: golmok-test-apk
+          path: build-src/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
       - name: 다운로드 페이지에 올리기
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

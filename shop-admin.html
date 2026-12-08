@@ -3,26 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0E0F12">
 <meta name="robots" content="noindex">
 <title>골목기록 · 용품 게시판 관리</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f3f3f0,#121417);--card:light-dark(#fff,#1d2025);--ink:light-dark(#15171a,#f1f1ee);--mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dcdcd6,#2d3138);--lane:#ffc400;--road:#1b1e23;--stop:#e5383b}
+:root{color-scheme:dark;--bg:#0E0F12;--card:#17191E;--ink:#F4F5F7;--mut:#9AA0A8;--line:rgba(255,255,255,.08);--lime:#C6FF3D;--stop:#FF5D63}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
-header{background:var(--road);color:#fff;padding:14px 16px;border-bottom:4px dashed var(--lane)}
-header h1{margin:0;font-size:19px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
+header{background:#0E0F12;color:#fff;padding:16px;border-bottom:2px solid var(--lime)}
+header h1{margin:0;font-size:19px;letter-spacing:-.03em}
 main{max-width:720px;margin:0 auto;padding:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
-h2{font-size:18px;margin:0 0 8px}
-label{display:block;font-size:14px;color:var(--mut);margin:8px 0 3px}
-input,select,textarea{font:inherit;width:100%;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.card{background:linear-gradient(180deg,#1E2128,#17191E);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+h2{font-size:18px;margin:0 0 8px;letter-spacing:-.02em}
+label{display:block;font-size:14px;color:var(--mut);margin:8px 0 3px;font-weight:600}
+input,select,textarea{font:inherit;width:100%;min-height:48px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:#12141A;color:var(--ink)}
 .row{display:flex;gap:8px}.row>*{flex:1 1 0;min-width:0}
-button{font:inherit;font-weight:700;min-height:46px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-.pri{background:var(--road);color:#fff;border-color:var(--road)}.lane{background:var(--lane);color:#1b1e23;border-color:#d9a600}.danger{color:var(--stop)}
+button{font:inherit;font-weight:700;min-height:48px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:#1E2128;color:var(--ink);cursor:pointer}
+.pri{background:var(--lime);color:#14180A;border-color:transparent}.lane{background:transparent;color:var(--lime);border-color:rgba(198,255,61,.45)}.danger{color:var(--stop)}
 .mut{color:var(--mut);font-size:14px}
 .bad{border-color:var(--stop)}
-.tools{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}.tools button{min-height:40px;padding:4px 10px;font-size:14px}
+.tools{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}.tools button{min-height:48px;padding:8px 12px;font-size:14px}
 ol{padding-left:22px}li{margin:4px 0}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 </style>
 </head>
 <body>
