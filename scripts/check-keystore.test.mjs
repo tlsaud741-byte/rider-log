@@ -136,6 +136,81 @@ test('release uses the last signingConfig, not a string left in a comment', () =
   }
 });
 
+function appendGradle(extra) {
+  return repack(dir => {
+    const gradle = path.join(dir, 'android/app/build.gradle');
+    writeFileSync(gradle, `${readFileSync(gradle, 'utf8')}\n${extra}\n`);
+  });
+}
+
+test('a storeFile call must end at the closing parenthesis', () => {
+  const cases = [
+    "storeFile file('golmok-pilot.keystore').replace('golmok-pilot', 'other')",
+    "storeFile file('golmok-pilot.keystore') + '.bak'",
+    "storeFile file('golmok-pilot.keystore' + '.bak')"
+  ];
+  for (const line of cases) {
+    const { dir, out } = repack(dir => {
+      const gradle = path.join(dir, 'android/app/build.gradle');
+      const text = readFileSync(gradle, 'utf8').replace("storeFile file('golmok-pilot.keystore')", line);
+      writeFileSync(gradle, text);
+    });
+    try {
+      const result = checkKeystore(out);
+      assert.equal(result.ok, false, line);
+      assert.match(result.message, /file\('golmok-pilot\.keystore'\)/);
+      assert.match(result.message, /\.replace|\+/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('a dotted storeFile assignment after the block fails', () => {
+  const { dir, out } = appendGradle("android.signingConfigs.pilot.storeFile = file('other.keystore')");
+  try {
+    const result = checkKeystore(out);
+    assert.equal(result.ok, false);
+    assert.match(result.message, /블록 밖 storeFile/);
+    assert.match(result.message, /golmok-pilot\.keystore/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('getByName signing assignment fails', () => {
+  const { dir, out } = appendGradle("android.signingConfigs.getByName('pilot').storeFile = file('other.keystore')");
+  try {
+    const result = checkKeystore(out);
+    assert.equal(result.ok, false);
+    assert.match(result.message, /getByName/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('apply from fails because the imported script can retarget release signing', () => {
+  const { dir, out } = appendGradle("apply from: 'other-signing.gradle'");
+  try {
+    const result = checkKeystore(out);
+    assert.equal(result.ok, false);
+    assert.match(result.message, /apply from/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a signingConfig assignment outside the release block fails', () => {
+  const { dir, out } = appendGradle('android.buildTypes.release.signingConfig = android.signingConfigs.other');
+  try {
+    const result = checkKeystore(out);
+    assert.equal(result.ok, false);
+    assert.match(result.message, /블록 밖 signingConfig/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('every historical tarball still has this key', () => {
   const commits = execFileSync('git', ['rev-list', '--reverse', 'HEAD'], { cwd: root, encoding: 'utf8' })
     .trim().split('\n').filter(Boolean);

@@ -94,16 +94,25 @@ function afterEq(toks, i) {
   return j;
 }
 
+function fileCall(toks, at) {
+  const call = toks[at]?.t === 'id' && toks[at].v === 'file'
+    && toks[at + 1]?.v === '(' && toks[at + 2]?.t === 'str' && toks[at + 3]?.v === ')';
+  if (!call) return { exact: false, value: null };
+  const next = toks[at + 4];
+  const ends = !next || next.t === 'id' || (next.t === 'op' && (next.v === '}' || next.v === ';'));
+  if (!ends) return { exact: false, value: null };
+  return { exact: true, value: toks[at + 2].v };
+}
+
 function lastProps(toks) {
-  const props = { storeFile: undefined, keyAlias: undefined, signingConfig: undefined };
+  const props = { storeFile: undefined, keyAlias: undefined, signingConfig: undefined, exactStoreFile: undefined };
   for (let i = 0; i < toks.length; i += 1) {
     const tok = toks[i];
     if (tok.t !== 'id') continue;
     if (tok.v === 'storeFile') {
-      const j = afterEq(toks, i);
-      const call = toks[j]?.t === 'id' && toks[j].v === 'file'
-        && toks[j + 1]?.v === '(' && toks[j + 2]?.t === 'str';
-      props.storeFile = call ? toks[j + 2].v : null;
+      const call = fileCall(toks, afterEq(toks, i));
+      props.storeFile = call.exact ? call.value : null;
+      props.exactStoreFile = call.exact;
     } else if (tok.v === 'keyAlias') {
       const j = afterEq(toks, i);
       props.keyAlias = toks[j]?.t === 'str' ? toks[j].v : null;
@@ -167,6 +176,56 @@ function walk(src, parent, visit) {
   }
 }
 
+function upcomingFrom(toks, index) {
+  const end = Math.min(toks.length, index + 8);
+  for (let j = index + 1; j < end; j += 1) {
+    const tok = toks[j];
+    if (tok.t === 'id' && tok.v === 'from') return true;
+    if (tok.t === 'op' && (tok.v === '{' || tok.v === ';')) return false;
+  }
+  return false;
+}
+
+function unknownSigning(kind) {
+  return {
+    ok: false,
+    message: [
+      `이 검사가 이해하지 못하는 서명 대입이 있습니다 (${kind}).`,
+      '중괄호 블록 안의 storeFile, keyAlias, signingConfig 만 확인합니다.',
+      '점 대입, getByName, apply from, 블록 밖의 signingConfig 대입이 있으면 assembleRelease 가 타르볼 안 다른 키로 서명할 수 있어 실패합니다.',
+      `release 의 storeFile 은 file('${STORE_FILE}'), keyAlias 는 '${KEY_ALIAS}' 여야 합니다.`,
+      KEEP_KEY
+    ].join('\n')
+  };
+}
+
+function unhandledSigning(toks) {
+  const stack = [];
+  for (let i = 0; i < toks.length; i += 1) {
+    const tok = toks[i];
+    if (tok.t === 'op' && tok.v === '{') {
+      const prev = toks[i - 1];
+      stack.push(prev?.t === 'id' ? prev.v : null);
+      continue;
+    }
+    if (tok.t === 'op' && tok.v === '}') {
+      stack.pop();
+      continue;
+    }
+    if (tok.t !== 'id') continue;
+    if (tok.v === 'apply' && upcomingFrom(toks, i)) return unknownSigning('apply from');
+    if (tok.v === 'getByName') return unknownSigning('getByName');
+    const parent = stack.length >= 2 ? stack[stack.length - 2] : null;
+    if ((tok.v === 'storeFile' || tok.v === 'keyAlias') && parent !== 'signingConfigs') {
+      return unknownSigning(`블록 밖 ${tok.v}`);
+    }
+    if (tok.v === 'signingConfig' && parent !== 'buildTypes') {
+      return unknownSigning('블록 밖 signingConfig');
+    }
+  }
+  return null;
+}
+
 function signingFailure(name, cfg) {
   const store = cfg?.storeFile == null ? '(없음)' : cfg.storeFile;
   const alias = cfg?.keyAlias == null ? '(없음)' : cfg.keyAlias;
@@ -183,13 +242,19 @@ function signingFailure(name, cfg) {
 }
 
 export function releaseSigning(gradle) {
+  const src = stripComments(gradle);
+  const unknown = unhandledSigning(tokens(src));
+  if (unknown) return unknown;
   const configs = {};
   const releaseToks = [];
-  walk(stripComments(gradle), null, (name, body, parent) => {
+  walk(src, null, (name, body, parent) => {
     if (parent === 'signingConfigs') {
       const props = lastProps(tokens(body));
       const cfg = configs[name] || {};
-      if (props.storeFile !== undefined) cfg.storeFile = props.storeFile;
+      if (props.exactStoreFile !== undefined) {
+        cfg.storeFile = props.storeFile;
+        cfg.exactStoreFile = props.exactStoreFile;
+      }
       if (props.keyAlias !== undefined) cfg.keyAlias = props.keyAlias;
       configs[name] = cfg;
     }
@@ -210,6 +275,16 @@ export function releaseSigning(gradle) {
     };
   }
   const cfg = configs[used];
+  if (cfg?.exactStoreFile === false) {
+    return {
+      ok: false,
+      message: [
+        `storeFile 은 file('${STORE_FILE}') 이고, 닫는 괄호 뒤에서 식이 끝나야 합니다.`,
+        'file(...) 안의 첫 문자열만 핀 이름과 같고 그 뒤에 .replace(...) 나 + 가 붙으면 Gradle 은 다른 파일을 엽니다.',
+        KEEP_KEY
+      ].join('\n')
+    };
+  }
   if (!cfg || cfg.storeFile !== STORE_FILE || cfg.keyAlias !== KEY_ALIAS) return signingFailure(used, cfg);
   return { ok: true, name: used, storeFile: cfg.storeFile, keyAlias: cfg.keyAlias };
 }
