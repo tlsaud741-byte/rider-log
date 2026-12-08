@@ -1,0 +1,21 @@
+name: 저장 키 확인
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  storage-keys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 휴대폰에 남은 키 이름
+        run: node scripts/check-storage-keys.mjs
+      - name: 키를 바꾸면 실패하는지
+        run: node --test scripts/check-storage-keys.test.mjs
