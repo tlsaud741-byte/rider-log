@@ -135,13 +135,86 @@
     return picked;
   }
 
+  function askedDays(value) {
+    if (Array.isArray(value)) {
+      var out = [];
+      for (var i = 0; i < value.length; i++) if (typeof value[i] === 'string' && value[i]) out.push(value[i]);
+      return out;
+    }
+    if (typeof value !== 'string' || !value) return [];
+    return value.split(',').filter(function (d) { return !!d; });
+  }
+
   function askedOnDay(trips, day) {
     if (typeof day !== 'string' || !day) return false;
     var list = trips || [];
     for (var i = 0; i < list.length; i++) {
-      if (list[i] && list[i].bbAsked === day) return true;
+      if (list[i] && askedDays(list[i].bbAsked).indexOf(day) >= 0) return true;
     }
     return false;
+  }
+
+  function markAsked(prev, day) {
+    if (typeof day !== 'string' || !day) return prev || '';
+    var days = askedDays(prev);
+    if (days.indexOf(day) < 0) days.push(day);
+    return days.length === 1 ? days[0] : days.join(',');
+  }
+
+  function dropAsked(prev, day) {
+    if (typeof day !== 'string' || !day) return askedDays(prev).join(',');
+    return askedDays(prev).filter(function (d) { return d !== day; }).join(',');
+  }
+
+  function offerLine(day, count, todayKey) {
+    var when = '오늘';
+    if (day && day !== todayKey) {
+      var p = String(day).split('-');
+      when = p.length === 3 ? (Number(p[1]) + '월 ' + Number(p[2]) + '일') : String(day);
+    }
+    return when + ' 위험 순간 ' + count + '개 블랙박스에서 가져올까요?';
+  }
+
+  function closeOfferDays(hazardTimes, dayOf) {
+    if (typeof dayOf !== 'function') return [];
+    var seen = {};
+    var days = [];
+    var list = hazardTimes || [];
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (typeof t !== 'number' || t !== t) continue;
+      var day = dayOf(t);
+      if (typeof day !== 'string' || !day || seen[day]) continue;
+      seen[day] = true;
+      days.push(day);
+    }
+    days.sort();
+    return days;
+  }
+
+  function failedRetryDays(trips) {
+    var days = [];
+    var seen = {};
+    var list = trips || [];
+    function add(day) {
+      if (!day || seen[day]) return;
+      seen[day] = true;
+      days.push(day);
+    }
+    for (var i = 0; i < list.length; i++) {
+      var trip = list[i];
+      if (!trip) continue;
+      var listed = askedDays(trip.bbFailDays);
+      if (listed.length) {
+        for (var j = 0; j < listed.length; j++) add(listed[j]);
+        continue;
+      }
+      if (trip.bbFail && !trip.bbDone) {
+        var asked = askedDays(trip.bbAsked);
+        if (asked.length) add(asked[asked.length - 1]);
+      }
+    }
+    return days;
   }
 
   function trackSpeed(gpsSpd, fallback) {
@@ -203,9 +276,14 @@
     clipRanges: clipRanges,
     clipsForEvents: clipsForEvents,
     askedOnDay: askedOnDay,
+    markAsked: markAsked,
+    dropAsked: dropAsked,
+    offerLine: offerLine,
     trackSpeed: trackSpeed,
     shouldOfferClips: shouldOfferClips,
     closeOfferAt: closeOfferAt,
+    closeOfferDays: closeOfferDays,
+    failedRetryDays: failedRetryDays,
     cameraClock: cameraClock
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
