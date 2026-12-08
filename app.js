@@ -587,12 +587,12 @@ function ensureMap() {
   if (map) return;
   map = L.map('map', { zoomControl: false }).setView([37.5663, 126.9019], 14); // 마포구청 근처
   L.control.zoom({ position: 'bottomright' }).addTo(map);
-  const tiles = L.tileLayer('https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    maxZoom: 20,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>'
+  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자'
   }).addTo(map);
   let tileFail = false;
-  tiles.on('tileerror', () => { if (tileFail) return; tileFail = true; toast('어두운 지도를 불러오지 못했어요. 인터넷을 확인해 주세요.', 5000); });
+  tiles.on('tileerror', () => { if (tileFail) return; tileFail = true; toast('지도를 불러오지 못했어요. 인터넷을 확인해 주세요.', 5000); });
   layer = L.layerGroup().addTo(map);
 }
 async function renderMap() {

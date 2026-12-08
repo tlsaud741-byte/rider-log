@@ -168,6 +168,8 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 .good .go{display:block;text-align:center;background:var(--lime);color:var(--ink-on);font-weight:800;font-size:14px;padding:12px 6px;min-height:48px}
 .good .go.off{background:#12141A;color:var(--mut)}
 .good .ptag{font-size:11px;color:var(--dim)}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(1.08)}
+.leaflet-overlay-pane,.leaflet-marker-pane,.leaflet-shadow-pane,.leaflet-popup-pane,.leaflet-tooltip-pane{filter:none}
 .leaflet-control-attribution{background:rgba(14,15,18,.86)!important;color:#C8CDD4!important;font-size:11px!important;max-width:78%}
 .leaflet-control-attribution a{color:var(--lime)!important}
 .leaflet-bar{border:0!important;box-shadow:none!important}
@@ -400,7 +402,7 @@ a{color:var(--lime)}
    <p>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → 앱을 사용하는 동안. 동작 센서는 페이지를 다시 열고 REC를 누르면 다시 물어요.</p></details>
   <details><summary>자료는 어디에 저장되나요</summary>
    <p>이 휴대폰 안에만 저장돼요. 서버로 보내지 않아요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 골목기록 폴더에 있어요.</p></details>
-  <p class="mut" style="margin-top:12px">지도 © OpenStreetMap 기여자 · © CARTO <span id="appVer"></span></p>
+  <p class="mut" style="margin-top:12px">지도 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 <span id="appVer"></span></p>
   <p class="mut"><a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
  </div>
  <div class="card"><button class="full danger" id="wipe" type="button">모든 자료 지우기</button></div>
