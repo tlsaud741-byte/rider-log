@@ -122,4 +122,14 @@ test('storage names and the signing key stay put', () => {
   assert.match(box, /MotoDV_/);
   assert.match(box, /RecService\.running/);
   assert.match(box, /action=dir&property=Normal&format=all&count=\.\.&from=\.\./);
+
+  const manifest = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/AndroidManifest.xml'], { encoding: 'utf8' });
+  assert.equal(manifest.includes('usesCleartextTraffic'), false);
+  assert.match(manifest, /android:networkSecurityConfig="@xml\/network_security_config"/);
+  const nsc = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/res/xml/network_security_config.xml'], { encoding: 'utf8' });
+  assert.match(nsc, /<base-config cleartextTrafficPermitted="false">/);
+  assert.match(nsc, /<domain includeSubdomains="false">192\.72\.1\.1<\/domain>/);
+  assert.equal((nsc.match(/cleartextTrafficPermitted="true"/g) || []).length, 1);
+  const hosts = [...nsc.matchAll(/<domain[^>]*>([^<]+)<\/domain>/g)].map(m => m[1]);
+  assert.deepEqual(hosts, ['192.72.1.1']);
 });
