@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: 감지 기준 테스트
+        run: node --test test/hazard.test.js
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -26,7 +28,7 @@ jobs:
           rm -rf build-src && mkdir build-src && tar xzf android.tar.gz -C build-src
           A=build-src/android/app/src/main/assets/www
           mkdir -p $A/lib
-          cp index.html app.js shop.json $A/
+          cp index.html app.js hazard.js shop.json $A/
           curl -sfL -o $A/lib/leaflet.js https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js
           curl -sfL -o $A/lib/leaflet.css https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css
           curl -sfL -o $A/lib/jszip.min.js https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js

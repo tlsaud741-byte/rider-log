@@ -1,6 +1,6 @@
-const V = 'golmok-v11';
-// 품질 게이트 PR을 합칠 때는 아래 목록에 'logic.js'만 넣으면 됩니다. 타일 처리와 캐시 이름은 이 파일을 유지하세요.
-const FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
+const V = 'golmok-v12';
+// 품질 게이트 PR을 합칠 때는 아래 목록에 'logic.js'를 더하면 됩니다. hazard.js, 타일 처리, response.ok·CORS 조건은 이 파일을 유지하세요.
+const FILES = ['./', 'index.html', 'app.js', 'hazard.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
 async function putOk(cache, req, res) {
   if (!res || !res.ok) return;

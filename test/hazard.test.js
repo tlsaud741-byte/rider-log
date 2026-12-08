@@ -1,0 +1,125 @@
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { test } = require('node:test');
+
+const root = path.join(__dirname, '..');
+const sandbox = {};
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(path.join(root, 'hazard.js'), 'utf8'), sandbox);
+const H = sandbox.GolmokHazard;
+
+function fix(t, spd, acc) {
+  return { t: t, spd: spd, acc: acc == null ? 5 : acc, lat: 37.5, lon: 126.9 };
+}
+
+test('bump stays strictly above 12 m/s² and keeps the 1500 ms quiet period', () => {
+  assert.equal(H.BUMP_MS2, 12);
+  assert.equal(H.BUMP_QUIET_MS, 1500);
+  assert.equal(H.isBump(12, 12), false);
+  assert.equal(H.isBump(12.01, 12), true);
+  assert.equal(H.isBump(7, 12), false);
+  assert.equal(H.isBump(16, 16), false);
+  assert.equal(H.isBump(16.1, 16), true);
+  assert.equal(H.isBump(9, null), false);
+  assert.equal(H.quietOpen(10000, 8500, 1500), false);
+  assert.equal(H.quietOpen(10000, 8500, H.BUMP_QUIET_MS), false);
+  assert.equal(H.quietOpen(10001, 8500, 1500), true);
+  assert.equal(H.quietOpen(5000, null, 1500), true);
+});
+
+test('hard brake needs at least 10 km/h and deceleration strictly above 6 m/s²', () => {
+  assert.equal(H.BRAKE_MIN_KMH, 10);
+  assert.equal(H.BRAKE_DECEL_MS2, 6);
+  assert.equal(H.isHardBrake(10, 6), false);
+  assert.equal(H.isHardBrake(10, 6.01), true);
+  assert.equal(H.isHardBrake(9.99, 9), false);
+  assert.equal(H.isHardBrake(36, 6.1), true);
+
+  const hit = H.brakeFromFixes(fix(1_000, 10), fix(2_000, 3.9));
+  assert.equal(hit.kind, 'brake');
+  assert.equal(hit.decel, 6.1);
+  assert.equal(hit.speedKmh, 36);
+  assert.equal(hit.lat, 37.5);
+
+  assert.equal(H.brakeFromFixes(fix(1_000, 10), fix(2_000, 4)), null);
+  assert.equal(H.brakeFromFixes(fix(1_000, 2.77), fix(1_400, 0)), null);
+  assert.equal(H.brakeFromFixes(fix(1_000, 2.78), fix(1_460, 0)).kind, 'brake');
+  assert.equal(H.brakeFromFixes(fix(1_000, 10, 36), fix(2_000, 3)), null);
+  assert.equal(H.brakeFromFixes(fix(1_000, 10, 35), fix(1_399, 3)), null);
+  assert.equal(H.brakeFromFixes(fix(1_000, 10), fix(1_400, 7.5)).decel, 6.25);
+  assert.equal(H.brakeFromFixes(fix(1_000, 20), fix(4_000, 1)).kind, 'brake');
+  assert.equal(H.brakeFromFixes(fix(1_000, 20), fix(4_001, 1)), null);
+  assert.equal(H.brakeFromFixes(fix(1_000, null), fix(2_000, 0)), null);
+});
+
+test('hard swerve is rotation rate strictly above 80 °/s', () => {
+  assert.equal(H.SWERVE_DPS, 80);
+  assert.equal(H.rotationDps(0, 0, 80), 80);
+  assert.equal(H.isHardSwerve(80), false);
+  assert.equal(H.isHardSwerve(80.01), true);
+  assert.equal(H.isHardSwerve(H.rotationDps(0, 0, 79.9)), false);
+  assert.ok(H.rotationDps(60, 60, 0) > 80);
+  assert.equal(H.isHardSwerve(H.rotationDps(60, 60, 0)), true);
+  assert.equal(H.rotationDps(80, null, 0), null);
+  assert.equal(H.rotationDps(Number.NaN, 0, 0), null);
+});
+
+test('clip match uses filename time in Korea and the phone-to-camera skew', () => {
+  const start = H.seoulMs(2026, 12, 8, 12, 0, 0);
+  const files = [
+    { name: 'REC_261208-120000F.TS', folder: 'Normal' },
+    { name: 'REC_261208-120000R.TS', folder: 'Normal' },
+    { name: 'REC_261208-120100F.TS', folder: 'Normal' },
+    { name: 'GSR_261208-120000F.TS', folder: 'GSR' },
+    { name: 'note.txt', folder: 'Normal' }
+  ];
+  const names = rows => Array.from(rows, c => c.folder + '/' + c.name).sort();
+  const at = [{ t: start }];
+  assert.deepEqual(names(H.clipsForEvents(files, at, 0)), ['GSR/GSR_261208-120000F.TS', 'Normal/REC_261208-120000F.TS', 'Normal/REC_261208-120000R.TS']);
+
+  assert.deepEqual(Array.from(H.clipsForEvents(files, [{ t: start + 60000 }], 0), c => c.name), ['REC_261208-120100F.TS']);
+
+  assert.deepEqual(Array.from(H.clipsForEvents(files, [{ t: start - 60000 }], 60000), c => c.name).sort(), ['GSR_261208-120000F.TS', 'REC_261208-120000F.TS', 'REC_261208-120000R.TS']);
+  assert.equal(H.clipsForEvents(files, [{ t: start + 30000 }], -120000).length, 0);
+
+  const raw = '<LIST><time>2026-12-08 12:00:30</time></LIST>';
+  const clock = H.cameraClock(raw, files);
+  assert.equal(clock.camera, start + 30000);
+  assert.equal(clock.source, '목록의 시각');
+  const fromName = H.cameraClock('no clock', [{ name: 'REC_261208-120100F.TS', folder: 'Normal' }]);
+  assert.equal(fromName.camera, start + 60000);
+  assert.match(fromName.source, /REC_261208-120100F\.TS/);
+});
+
+test('storage names and the signing key stay put', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const keys = [...app.matchAll(/localStorage\.(?:getItem|setItem|removeItem)\(\s*'([^']*)'/g)].map(m => m[1]);
+  const pin = ['dFee', 'dIns', 'dTax', 'gMon', 'interT', 'openTrip', 'plat', 'rawOn', 'sens2', 'tipDone'];
+  for (const key of keys) assert.ok(pin.includes(key), key);
+  for (const key of pin) assert.ok(app.includes("'" + key + "'"), key);
+  assert.match(app, /indexedDB\.open\('golmok', 1\)/);
+  assert.equal([...app.matchAll(/indexedDB\.open\(/g)].length, 1);
+  assert.match(app, /const STORES = \{ trips: 'id', points: 'id', bumps: 'id', stops: 'id', income: 'id', gaps: 'id', raw: 'id' \}/);
+  assert.match(app, /createIndex\('t', 't'\)/);
+
+  const keystore = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/golmok-pilot.keystore']);
+  const crypto = require('node:crypto');
+  assert.equal(crypto.createHash('sha256').update(keystore).digest('hex'), 'e49a058f03353fcd6f4ea72c4a333f89875b41d5af2c8db31580ea305789716e');
+  const gradle = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/build.gradle'], { encoding: 'utf8' });
+  assert.match(gradle, /storeFile file\('golmok-pilot\.keystore'\)/);
+  assert.match(gradle, /keyAlias 'golmok'/);
+  assert.equal(gradle.split('signingConfig signingConfigs.pilot').length - 1, 2);
+
+  const watch = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/HazardWatch.java'], { encoding: 'utf8' });
+  assert.match(watch, /SWERVE_DPS = 80/);
+  assert.match(watch, /QUIET_MS = 1500/);
+  const box = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/Blackbox.java'], { encoding: 'utf8' });
+  assert.match(box, /192\.72\.1\.1/);
+  assert.match(box, /MotoDV_/);
+  assert.match(box, /RecService\.running/);
+  assert.match(box, /action=dir&property=Normal&format=all&count=\.\.&from=\.\./);
+});
