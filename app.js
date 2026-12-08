@@ -229,43 +229,58 @@ async function stopRec() {
   renderToday();
 }
 const HOLD_MS = 700;
-let holdRaf = 0, blockClick = 0, pressSeq = 0, fromKey = false;
-function holdStop() {
-  const b = $('#recBtn');
-  if (!S.rec) return;
-  b.classList.add('holding');
-  const t0 = performance.now();
-  const tick = (now) => {
-    const p = Math.min(1, (now - t0) / HOLD_MS);
-    b.style.setProperty('--p', p.toFixed(3));
-    if (p >= 1) { holdRaf = 0; b.classList.remove('holding'); stopRec(); return; }
-    holdRaf = requestAnimationFrame(tick);
-  };
-  holdRaf = requestAnimationFrame(tick);
-}
-function holdEnd() {
-  if (holdRaf) {
-    cancelAnimationFrame(holdRaf); holdRaf = 0;
-    const b = $('#recBtn');
-    const p = parseFloat(b.style.getPropertyValue('--p')) || 0;
-    b.classList.remove('holding');
-    b.style.setProperty('--p', '0');
-    if (S.rec && p < 1) toast('조금만 더 길게 누르면 기록이 멈춰요');
-  }
+let holdRaf = 0, blockClick = 0, pressSeq = 0, fromKey = false, holdPointer = null;
+function armClickBlock() {
   const mine = blockClick;
   if (!mine) return;
   setTimeout(() => { if (blockClick === mine) blockClick = 0; }, 450);
 }
+function endHold(pointerId, toastIfEarly) {
+  if (pointerId != null && holdPointer != null && pointerId !== holdPointer) return;
+  const b = $('#recBtn');
+  const p = parseFloat(b.style.getPropertyValue('--p')) || 0;
+  const active = holdPointer != null || holdRaf;
+  if (holdRaf) { cancelAnimationFrame(holdRaf); holdRaf = 0; }
+  holdPointer = null;
+  b.classList.remove('holding');
+  b.style.setProperty('--p', '0');
+  if (toastIfEarly && active && S.rec && p < 1) toast('조금만 더 길게 누르면 기록이 멈춰요');
+  armClickBlock();
+}
 $('#recBtn').addEventListener('pointerdown', e => {
   if (e.button != null && e.button !== 0) return;
   if (!S.rec) return;
+  if (holdRaf) { cancelAnimationFrame(holdRaf); holdRaf = 0; }
   blockClick = ++pressSeq;
+  holdPointer = e.pointerId;
   e.preventDefault();
   try { $('#recBtn').setPointerCapture(e.pointerId); } catch (err) { }
-  holdStop();
+  const b = $('#recBtn');
+  b.classList.add('holding');
+  b.style.setProperty('--p', '0');
+  const t0 = performance.now();
+  const seq = pressSeq;
+  const pointerId = e.pointerId;
+  const tick = (now) => {
+    if (seq !== pressSeq || holdPointer !== pointerId) return;
+    const p = Math.min(1, (now - t0) / HOLD_MS);
+    b.style.setProperty('--p', p.toFixed(3));
+    if (p >= 1) {
+      holdRaf = 0;
+      holdPointer = null;
+      b.classList.remove('holding');
+      b.style.setProperty('--p', '0');
+      armClickBlock();
+      stopRec();
+      return;
+    }
+    holdRaf = requestAnimationFrame(tick);
+  };
+  holdRaf = requestAnimationFrame(tick);
 });
-$('#recBtn').addEventListener('pointerup', holdEnd);
-$('#recBtn').addEventListener('pointercancel', holdEnd);
+$('#recBtn').addEventListener('pointerup', e => endHold(e.pointerId, true));
+$('#recBtn').addEventListener('pointercancel', e => endHold(e.pointerId, true));
+$('#recBtn').addEventListener('pointerleave', e => endHold(e.pointerId, true));
 $('#recBtn').addEventListener('contextmenu', e => e.preventDefault());
 $('#recBtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') fromKey = true; });
 $('#recBtn').onclick = async () => {
@@ -589,6 +604,7 @@ function ensureMap() {
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
+    crossOrigin: 'anonymous',
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자'
   }).addTo(map);
   let tileFail = false;
