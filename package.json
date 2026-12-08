@@ -1,0 +1,17 @@
+{
+  "name": "rider-log",
+  "private": true,
+  "description": "골목기록 quality gates. Recording math is checked here before an APK is built.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --pretty false",
+    "lint": "eslint logic.js app.js sw.js test",
+    "test": "TZ=Asia/Seoul node --test --test-reporter=spec"
+  },
+  "devDependencies": {
+    "eslint": "^9.16.0",
+    "fake-indexeddb": "^6.2.5",
+    "globals": "^15.14.0",
+    "jszip": "^3.10.1",
+    "typescript": "^5.7.2"
+  }
+}

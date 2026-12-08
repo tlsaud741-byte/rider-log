@@ -2,35 +2,30 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-const pad = n => String(n).padStart(2, '0');
-const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const pad = n => GolmokLogic.pad(n);
+const dayKey = t => GolmokLogic.dayKey(t);
 const today = () => dayKey(Date.now());
 const dayStart = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
 const hms = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h + ':' + pad(m); };
 const won = n => Math.round(n).toLocaleString('ko-KR');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tstr = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-const iso = t => { const d = new Date(t), o = -d.getTimezoneOffset(); return dayKey(t) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + String(d.getMilliseconds()).padStart(3, '0') + (o >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(o) / 60)) + ':' + pad(Math.abs(o) % 60); };
-function hav(a, b) { const R = 6371000, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+function hav(a, b) { return GolmokLogic.hav(a, b); }
 let toastT;
 function toast(m, ms = 2600) { const e = $('#toast'); e.textContent = m; e.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => e.style.display = 'none', ms); }
 function ask(title, body) { return new Promise(res => { $('#askT').textContent = title; $('#askB').textContent = body; $('#askSheet').classList.add('show'); const done = v => { $('#askSheet').classList.remove('show'); $('#askYes').onclick = $('#askNo').onclick = null; res(v); }; $('#askYes').onclick = () => done(true); $('#askNo').onclick = () => done(false); }); }
 
 /* ---------- 저장소 (IndexedDB, 휴대폰 안에만) ---------- */
-const STORES = { trips: 'id', points: 'id', bumps: 'id', stops: 'id', income: 'id', gaps: 'id', raw: 'id' };
+const STORES = GolmokLogic.STORES;
 let dbp;
 function db() {
   if (dbp) return dbp;
-  dbp = new Promise((res, rej) => {
-    const r = indexedDB.open('golmok', 1);
-    r.onupgradeneeded = () => { const d = r.result; for (const [n, k] of Object.entries(STORES)) { const s = d.createObjectStore(n, { keyPath: k, autoIncrement: true }); s.createIndex('t', 't'); } };
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
+  dbp = GolmokLogic.openDatabase(indexedDB);
   return dbp;
 }
 async function put(store, obj) { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction(store, 'readwrite'); const q = tx.objectStore(store).put(obj); q.onsuccess = () => res(q.result); tx.onerror = () => rej(tx.error); }); }
 async function del(store, id) { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction(store, 'readwrite'); tx.objectStore(store).delete(id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
-async function range(store, from = 0, to = 9e15) { const d = await db(); return new Promise((res, rej) => { const q = d.transaction(store).objectStore(store).index('t').getAll(IDBKeyRange.bound(from, to)); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function range(store, from = 0, to = 9e15) { const d = await db(); return GolmokLogic.readRange(d, store, from, to); }
 async function clearAll() { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction(Object.keys(STORES), 'readwrite'); for (const n of Object.keys(STORES)) tx.objectStore(n).clear(); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
 const dayRange = (store, k) => range(store, dayStart(k), dayStart(k) + 864e5 - 1);
 // 점 저장은 모아서 한 번에 (배터리·속도)
@@ -39,9 +34,9 @@ async function flush() { if (!buf.length) return; const items = buf; buf = []; c
 setInterval(() => flush().catch(e => toast('저장 오류: ' + e.message)), 5000);
 
 /* ---------- 기록 상태 ---------- */
-const S = { rec: false, trip: null, watch: null, last: null, lastGood: null, dist: 0, bumps: 0, stops: 0, fix: null, wake: null, timer: null, hiddenAt: 0 };
+const S = { rec: false, trip: null, watch: null, last: null, lastGood: null, dist: 0, bumps: 0, fix: null, wake: null, timer: null };
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0 };
-let sens = Number(localStorage.getItem('sens2') || 12); // 12m/s²≈1.2g (첫 실주행에서 7은 너무 예민했음)
+let sens = Number(localStorage.getItem('sens2') || GolmokLogic.DEFAULT_BUMP_MS2); // 12m/s²≈1.2g (첫 실주행에서 7은 너무 예민했음)
 let rawOn = localStorage.getItem('rawOn') !== '0';
 const NATIVE = !!window.Android; // 안드로이드 앱 안에서 열렸는지
 if (NATIVE) document.documentElement.classList.add('native');
@@ -59,16 +54,15 @@ function rawFlush(now = Date.now()) { if (!R.x.length) return; const c = { t: R.
 function onMotion(e) {
   const a = e.acceleration, g = e.accelerationIncludingGravity;
   if (!a || a.x == null) return;
-  const m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+  const m = GolmokLogic.motionMagnitude(a);
   M.n++; M.sq += m * m; if (m > M.max) M.max = m;
   if (g && g.x != null) { M.gx += g.x; M.gy += g.y; M.gz += g.z; }
   rawPush(a, g && g.x != null ? g : null);
   if (!M.on) { M.on = true; setPill('#pSen', '센서 켜짐', 'on'); }
   const now = Date.now();
-  if (S.rec && m > sens && now - M.lastBump > 1500) {
+  if (GolmokLogic.isBump(m, sens, now, M.lastBump, S.rec)) {
     M.lastBump = now; S.bumps++; $('#nBump').textContent = S.bumps;
-    const f = S.fix;
-    put('bumps', { t: now, trip: S.trip, g: +(m / 9.81).toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null });
+    put('bumps', GolmokLogic.bumpRecord(m, now, S.trip, S.fix));
   }
 }
 function takeMotion() { const n = M.n; const r = n ? { vib: +Math.sqrt(M.sq / n).toFixed(3), vmax: +M.max.toFixed(2), gx: +(M.gx / n).toFixed(2), gy: +(M.gy / n).toFixed(2), gz: +(M.gz / n).toFixed(2), ns: n } : { vib: null, vmax: null, gx: null, gy: null, gz: null, ns: 0 }; M.n = M.sq = M.max = M.gx = M.gy = M.gz = 0; return r; }
@@ -217,11 +211,10 @@ $('#recBtn').onclick = async () => { if (S.rec) { if (await ask('기록을 끝�
 
 document.addEventListener('visibilitychange', async () => {
   if (NATIVE) { if (!document.hidden && S.rec) syncNative().catch(() => { }); return; }
-  if (document.hidden) { S.hiddenAt = Date.now(); flush(); }
+  if (document.hidden) flush();
   else if (S.rec) {
     if (!S.wake) wakeOn();
     stopGps(); startGps(); // 돌아오면 GPS 다시 연결
-    if (S.hiddenAt && Date.now() - S.hiddenAt > 20000 && S.last) { /* 다음 GPS 점에서 빠진 구간 기록 */ }
   }
 });
 window.addEventListener('pagehide', () => flush());
@@ -409,66 +402,11 @@ $('#bgShare').onclick = async () => {
 };
 
 /* ---------- 정차·급감속 분석 (위치 점에서 계산) ---------- */
-function analyze(pts) {
-  const halts = [], decels = []; let vmax = 0, run = null, lastDec = 0;
-  const end = () => { if (run && run.end - run.t >= 8000) halts.push({ t: run.t, end: run.end, sec: Math.round((run.end - run.t) / 1000), lat: run.la / run.n, lon: run.lo / run.n, trip: run.trip }); run = null; };
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], q = pts[i - 1];
-    if (p.spd != null && p.acc <= 30 && p.spd < 42 && p.spd > vmax) vmax = p.spd; // 150km/h 넘는 값은 GPS 튐으로 보고 제외
-    if (q && (p.trip !== q.trip || p.t - q.t > 20000)) end();
-    if (p.spd != null && p.spd < 0.5) { if (!run) run = { t: p.t, end: p.t, la: 0, lo: 0, n: 0, trip: p.trip }; run.end = p.t; run.la += p.lat; run.lo += p.lon; run.n++; } else end();
-    // 3초 안에서 속도가 초당 3m/s 이상 줄면 급감속
-    for (let j = i - 1; j >= 0 && p.t - pts[j].t <= 3000; j--) {
-      const o = pts[j]; if (o.trip !== p.trip || o.spd == null || p.spd == null) continue;
-      const dt = (p.t - o.t) / 1000; if (dt < 0.8) continue;
-      const r = (o.spd - p.spd) / dt;
-      if (o.spd >= 4.2 && r >= 3 && p.t - lastDec > 5000) { decels.push({ t: p.t, lat: p.lat, lon: p.lon, from: +(o.spd * 3.6).toFixed(1), to: +(p.spd * 3.6).toFixed(1), rate: +r.toFixed(2), trip: p.trip }); lastDec = p.t; break; }
-    }
-  }
-  end();
-  return { halts, decels, vmax: +(vmax * 3.6).toFixed(1) };
-}
+function analyze(pts) { return GolmokLogic.analyze(pts); }
 
 /* ---------- 배달 방문 자동 추정 (주차 위치·입구) ---------- */
 // 달리다가 멈춘 곳 = 주차 위치, 그 뒤 걸어서 가장 멀리 간 곳 = 입구 추정. 버튼 없이 위치 점만으로 계산.
-function findVisits(pts, gaps = []) {
-  const out = []; const D = (a, b) => hav(a, b);
-  const byTrip = {}; for (const p of pts) if (p.acc == null || p.acc <= 60) (byTrip[p.trip] ||= []).push(p);
-  for (const a of Object.values(byTrip)) {
-    let lastRide = -1e15, i = 0;
-    while (i < a.length) {
-      const p = a[i];
-      if (p.spd != null && p.spd >= 4) lastRide = p.t;
-      if (!(p.spd != null && p.spd < 1 && p.t - lastRide < 60000)) { i++; continue; }
-      // 방문 시작
-      // 다시 출발 = 3번 연속 시속 11km 이상 + 30초 안에 멈춘 곳에서 60m 넘게 멀어짐 (건물 옆 GPS 튐은 출발로 안 봄)
-      const P0 = a[i]; let j = i + 1, run = 0;
-      for (; j < a.length; j++) {
-        if (a[j].spd != null && a[j].spd >= 3) run++; else { run = 0; continue; }
-        if (run < 3) continue;
-        let far = false; for (let k = j; k < a.length && a[k].t - a[j].t <= 30000; k++) if (D(P0, a[k]) >= 60) { far = true; break; }
-        if (far) { j -= 2; break; }
-      }
-      const endIdx = Math.min(j, a.length) - 1, ep = a.slice(i, endIdx + 1), last = ep[ep.length - 1];
-      const tripEnd = j >= a.length;
-      const t0 = p.t, t1 = tripEnd ? last.t : a[Math.min(j, a.length - 1)].t, sec = Math.round((t1 - t0) / 1000);
-      const head = ep.filter(q => q.t - t0 <= 5000);
-      const P = { lat: head.reduce((s, q) => s + q.lat, 0) / head.length, lon: head.reduce((s, q) => s + q.lon, 0) / head.length, acc: p.acc };
-      let E = null, dE = 0; for (const q of ep) if (q.acc == null || q.acc <= 20) { const d = D(P, q); if (d > dE) { dE = d; E = q; } }
-      const accs = ep.map(q => q.acc).filter(x => x != null).sort((x, y) => x - y), medAcc = accs.length ? accs[accs.length >> 1] : null;
-      const why = [];
-      if (dE >= 12) why.push('걸어서 ' + Math.round(dE) + 'm 이동');
-      if (medAcc != null && p.acc != null && medAcc >= Math.max(15, p.acc * 1.8)) why.push('GPS 약해짐(건물 근처)');
-      if (gaps.some(g => g.t < t1 && (g.to || g.t) > t0)) why.push('앱이 잠시 꺼짐');
-      if (sec >= 180) why.push(Math.round(sec / 60) + '분 머묾');
-      if (tripEnd) why.push('운행 끝');
-      const ok = (sec >= 60 && why.length) || (sec >= 45 && why.length >= 2) || (tripEnd && sec >= 15);
-      if (ok) out.push({ t: t0, end: t1, sec, trip: p.trip, plat: +P.lat.toFixed(7), plon: +P.lon.toFixed(7), elat: +(dE >= 12 ? E.lat : P.lat).toFixed(7), elon: +(dE >= 12 ? E.lon : P.lon).toFixed(7), walk: Math.round(dE >= 12 ? dE : 0), sure: why.filter(w => w !== '운행 끝').length >= 2 ? '높음' : '보통', why: why.join(', ') });
-      i = Math.max(endIdx + 1, i + 1); lastRide = -1e15;
-    }
-  }
-  return out;
-}
+function findVisits(pts, gaps = []) { return GolmokLogic.findVisits(pts, gaps); }
 
 /* ---------- 지도 ---------- */
 let map, layer, live = null, mapBounds = null;
@@ -528,7 +466,6 @@ $('#stopList').onclick = async e => { const b = e.target.closest('[data-sdel]');
 
 /* ---------- 내보내기 ---------- */
 let exFile = null;
-const csv = (rows, cols) => '﻿' + cols.join(',') + '\n' + rows.map(r => cols.map(c => { const v = r[c]; if (v == null) return ''; const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
 $('#exMake').onclick = async () => {
   $('#exMsg').textContent = '만드는 중…'; $('#exShare').hidden = true;
   try {
@@ -536,33 +473,9 @@ $('#exMake').onclick = async () => {
     const all = $('#exRange').value === 'all'; const from = all ? 0 : dayStart(today()), to = all ? 9e15 : from + 864e5 - 1;
     rawFlush();
     const [trips, pts, bumps, stops, inc, gaps, raw] = await Promise.all(['trips', 'points', 'bumps', 'stops', 'income', 'gaps', 'raw'].map(s => range(s, from, to)));
-    const A = analyze(pts), V = findVisits(pts, gaps);
+    const built = GolmokLogic.buildExport({ trips, pts, bumps, stops, inc, gaps, raw, now: Date.now() });
     const z = new JSZip();
-    const P = pts.map(p => ({ time: iso(p.t), ...p, speed_kmh: p.spd == null ? null : +(p.spd * 3.6).toFixed(1) }));
-    z.file('points.csv', csv(P, ['time', 'trip', 'lat', 'lon', 'acc', 'alt', 'spd', 'speed_kmh', 'hdg', 'vib', 'vmax', 'gx', 'gy', 'gz', 'ns']));
-    z.file('bumps.csv', csv(bumps.map(b => ({ time: iso(b.t), ...b })), ['time', 'trip', 'lat', 'lon', 'acc', 'spd', 'g']));
-    z.file('gaps.csv', csv(gaps.map(g => ({ from: iso(g.t), to: iso(g.to), ...g })), ['from', 'to', 'trip', 'min']));
-    z.file('halts.csv', csv(A.halts.map(h => ({ from: iso(h.t), to: iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
-    z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'sure', 'why']));
-    z.file('decels.csv', csv(A.decels.map(d => ({ time: iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
-    if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } z.file('sensor_raw.csv', lines.join('\n')); }
-    z.file('trips.csv', csv(trips.map(t => ({ start: iso(t.t), end: t.end ? iso(t.end) : '', ...t, src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
-    z.file('income.csv', csv(inc.map(i => ({ ...i, kind: i.kind === 'cost' ? '비용' : '수입', promo: i.promo || 0 })), ['day', 'kind', 'plat', 'cnt', 'amt', 'promo', 'memo']));
-    const S2 = stops.map(s => ({ time: iso(s.t), ...s, tags: s.tags.join('|'), photo_file: s.photo ? 'photos/stop_' + s.id + '.jpg' : '' }));
-    z.file('stops.csv', csv(S2, ['id', 'time', 'trip', 'lat', 'lon', 'acc', 'tags', 'memo', 'photo_file']));
-    for (const s of stops) if (s.photo) z.file('photos/stop_' + s.id + '.jpg', s.photo);
-    // GeoJSON (경로 + 충격 + 도착)
-    const byTrip = {}; for (const p of pts) if (p.acc <= 50) (byTrip[p.trip] ||= []).push(p);
-    const feats = Object.entries(byTrip).map(([id, a]) => ({ type: 'Feature', properties: { kind: 'route', trip: Number(id), start: iso(a[0].t), end: iso(a[a.length - 1].t) }, geometry: { type: 'LineString', coordinates: a.map(p => [p.lon, p.lat]) } }));
-    for (const h of A.halts) feats.push({ type: 'Feature', properties: { kind: 'halt', from: iso(h.t), to: iso(h.end), sec: h.sec }, geometry: { type: 'Point', coordinates: [h.lon, h.lat] } });
-    for (const v of V) { feats.push({ type: 'Feature', properties: { kind: 'parking_est', from: iso(v.t), sec: v.sec, sure: v.sure, why: v.why }, geometry: { type: 'Point', coordinates: [v.plon, v.plat] } }); if (v.walk) feats.push({ type: 'Feature', properties: { kind: 'entrance_est', from: iso(v.t), walk_m: v.walk, sure: v.sure }, geometry: { type: 'Point', coordinates: [v.elon, v.elat] } }); }
-    for (const d of A.decels) feats.push({ type: 'Feature', properties: { kind: 'decel', time: iso(d.t), from_kmh: d.from, to_kmh: d.to, rate: d.rate }, geometry: { type: 'Point', coordinates: [d.lon, d.lat] } });
-    for (const b of bumps) if (b.lat != null) feats.push({ type: 'Feature', properties: { kind: 'bump', time: iso(b.t), g: b.g }, geometry: { type: 'Point', coordinates: [b.lon, b.lat] } });
-    for (const s of S2) if (s.lat != null) feats.push({ type: 'Feature', properties: { kind: 'stop', time: s.time, tags: s.tags, memo: s.memo, photo: s.photo_file }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } });
-    z.file('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
-    const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
-    z.file('route.gpx', gpx);
-    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 큰 충격(방지턱·포트홀 추정). g=충격 세기(1g=9.81m/s²)', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝(입구 추정), walk=걸은 거리(m), sure=확실도, why=근거', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
+    for (const f of built.files) z.file(f.name, f.data);
     const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
     if (NATIVE) {
       const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });

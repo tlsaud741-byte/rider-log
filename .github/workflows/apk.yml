@@ -2,14 +2,36 @@ name: 안드로이드 앱 만들기
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: apk
+  group: apk-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  check:
+    name: 타입·린트·테스트
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: 의존성 설치
+        run: npm ci
+      - name: 타입 검사
+        run: npm run typecheck
+      - name: 린트
+        run: npm run lint
+      - name: 테스트
+        env:
+          TZ: Asia/Seoul
+        run: npm test
   build:
+    name: 설치 파일
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,16 +47,25 @@ jobs:
           rm -rf build-src && mkdir build-src && tar xzf android.tar.gz -C build-src
           A=build-src/android/app/src/main/assets/www
           mkdir -p $A/lib
-          cp index.html app.js shop.json $A/
+          cp index.html app.js logic.js shop.json $A/
           curl -sfL -o $A/lib/leaflet.js https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js
           curl -sfL -o $A/lib/leaflet.css https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css
           curl -sfL -o $A/lib/jszip.min.js https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js
           sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css#lib/leaflet.css#; s#https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js#lib/leaflet.js#; s#https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js#lib/jszip.min.js#' $A/index.html
           grep -c 'lib/' $A/index.html
+          test -f $A/logic.js
       - name: 설치 파일 만들기
         working-directory: build-src/android
         run: gradle --no-daemon assembleRelease
+      - name: 테스트 APK 올리기
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: golmok-test-apk
+          path: build-src/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
       - name: 다운로드 페이지에 올리기
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
