@@ -126,13 +126,15 @@ function onPos(p) {
   if (!S.rec) return;
   // 화면이 꺼졌다 돌아온 경우: 빠진 구간 기록
   if (S.last && t - S.last.t > 20000) addGap(S.last.t, t);
-  let spd = f.spd;
+  let fallback = null;
+  const gpsSpd = f.spd;
   if (S.lastGood && f.acc <= 35) {
     const d = hav(S.lastGood, f), dt = (t - S.lastGood.t) / 1000;
-    if ((spd == null || spd < 0) && dt >= 1) spd = d / dt;
+    if ((gpsSpd == null || gpsSpd < 0 || !isFinite(gpsSpd)) && dt >= 1) fallback = d / dt;
     if (d > Math.max(3, f.acc * 0.5) && d / dt < 45) { S.dist += d; S.lastGood = { ...f, t }; }
   } else if (f.acc <= 35) S.lastGood = { ...f, t };
-  const pt = { t, trip: S.trip, lat: +f.lat.toFixed(7), lon: +f.lon.toFixed(7), acc: f.acc, alt: f.alt == null ? null : +f.alt.toFixed(1), spd: spd == null || spd < 0 ? null : +spd.toFixed(2), hdg: f.hdg == null || isNaN(f.hdg) ? null : Math.round(f.hdg), ...takeMotion() };
+  const tracked = GolmokHazard.trackSpeed(gpsSpd, fallback);
+  const pt = { t, trip: S.trip, lat: +f.lat.toFixed(7), lon: +f.lon.toFixed(7), acc: f.acc, alt: f.alt == null ? null : +f.alt.toFixed(1), spd: tracked.spd == null ? null : +tracked.spd.toFixed(2), hdg: f.hdg == null || isNaN(f.hdg) ? null : Math.round(f.hdg), ...(tracked.gps ? {} : { gps: false }), ...takeMotion() };
   buf.push(pt); S.last = pt; noteFix(pt);
   $('#nDist').textContent = (S.dist / 1000).toFixed(1);
   $('#nSpd').textContent = pt.spd == null ? '–' : Math.round(pt.spd * 3.6);
@@ -375,9 +377,10 @@ function showLiveHz(b) {
 }
 function noteFix(pt) {
   if (!pt || typeof pt.t !== 'number') return;
+  if (pt.gps === false) return;
   const prev = HZ.prev;
-  if (typeof pt.spd !== 'number' || !isFinite(pt.spd)) { HZ.prev = null; return; }
-  const cur = { t: pt.t, spd: pt.spd, acc: pt.acc, lat: pt.lat, lon: pt.lon, trip: pt.trip };
+  if (typeof pt.spd !== 'number' || !isFinite(pt.spd) || pt.spd < 0) { HZ.prev = null; return; }
+  const cur = { t: pt.t, spd: pt.spd, acc: pt.acc, lat: pt.lat, lon: pt.lon, trip: pt.trip, gps: true };
   HZ.prev = cur;
   if (!prev || prev.trip !== pt.trip) return;
   const ev = GolmokHazard.brakeFromFixes(prev, cur);
@@ -495,13 +498,12 @@ async function withBlackbox(download, events) {
     paintBbExtra();
   }
 }
-async function maybeOfferBlackbox() {
+async function maybeOfferBlackbox(day) {
   if (!NATIVE || !window.Android || !Android.blackboxBegin) return;
   if (S.rec) return;
-  const k = today();
-  const [bumps, trips] = await Promise.all([dayRange('bumps', k), dayRange('trips', k)]);
-  if (!bumps.length) return;
-  if (trips.some(t => t.bbAsked === k)) return;
+  const k = day || today();
+  const [bumps, trips] = await Promise.all([dayRange('bumps', k), range('trips')]);
+  if (!GolmokHazard.shouldOfferClips(true, S.rec, bumps.length, GolmokHazard.askedOnDay(trips, k))) return;
   const yes = await ask('블랙박스', '오늘 위험 순간 ' + bumps.length + '개 블랙박스에서 가져올까요?', '가져올게요', '아니요');
   await patchTrip({ bbAsked: k });
   if (!yes) return;
@@ -1046,13 +1048,28 @@ $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.da
   $('#hideTip').onclick = () => { $('#installTip').hidden = true; localStorage.setItem('tipDone', '1'); };
   // 갑자기 닫혀서 끝나지 않은 기록 정리
   const open = Number(localStorage.getItem('openTrip'));
+  let offerDay = null;
   if (open) {
-    const trips = await range('trips'); const tr = trips.find(x => x.id === open);
-    if (tr && !tr.end) { const pts = await range('points', tr.t); const mine = pts.filter(p => p.trip === open); let d = 0; for (let i = 1; i < mine.length; i++) { const x = hav(mine[i - 1], mine[i]); if (x < 500 && mine[i].acc <= 35) d += x; } await put('trips', { ...tr, end: mine.length ? mine[mine.length - 1].t : tr.t, dist: Math.round(d) }); toast('지난 기록이 중간에 끊겨서 거기까지 저장해 두었어요.', 4500); }
+    const trips = await range('trips');
+    const tr = trips.find(x => x.id === open);
+    if (tr && !tr.end) {
+      const pts = await range('points', tr.t);
+      const mine = pts.filter(p => p.trip === open);
+      let d = 0;
+      for (let i = 1; i < mine.length; i++) { const x = hav(mine[i - 1], mine[i]); if (x < 500 && mine[i].acc <= 35) d += x; }
+      const endT = mine.length ? mine[mine.length - 1].t : tr.t;
+      await put('trips', { ...tr, end: endT, dist: Math.round(d) });
+      const bumps = await range('bumps', tr.t);
+      const at = GolmokHazard.closeOfferAt(endT, bumps.filter(b => b.trip === open).map(b => b.t));
+      offerDay = at == null ? null : dayKey(at);
+      S.trip = open;
+      toast('지난 기록이 중간에 끊겨서 거기까지 저장해 두었어요.', 4500);
+    }
     localStorage.removeItem('openTrip');
   }
   await loadSkew();
   paintSkew();
+  if (offerDay) await maybeOfferBlackbox(offerDay);
   renderToday(); renderIncome();
   if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 })().catch(e => toast('시작 오류: ' + e.message, 6000));

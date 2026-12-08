@@ -46,6 +46,7 @@
     if (typeof prev.spd !== 'number' || typeof next.spd !== 'number') return null;
     if (typeof prev.t !== 'number' || typeof next.t !== 'number') return null;
     if (!isFinite(prev.spd) || !isFinite(next.spd) || prev.spd < 0 || next.spd < 0) return null;
+    if (prev.gps === false || next.gps === false) return null;
     if (typeof prev.acc === 'number' && prev.acc > GPS_ACC_MAX) return null;
     if (typeof next.acc === 'number' && next.acc > GPS_ACC_MAX) return null;
     var dt = (next.t - prev.t) / 1000;
@@ -134,6 +135,40 @@
     return picked;
   }
 
+  function askedOnDay(trips, day) {
+    if (typeof day !== 'string' || !day) return false;
+    var list = trips || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].bbAsked === day) return true;
+    }
+    return false;
+  }
+
+  function trackSpeed(gpsSpd, fallback) {
+    if (typeof gpsSpd === 'number' && gpsSpd === gpsSpd && gpsSpd >= 0) return { spd: gpsSpd, gps: true };
+    if (typeof fallback === 'number' && fallback === fallback && fallback >= 0) return { spd: fallback, gps: false };
+    return { spd: null, gps: true };
+  }
+
+  function shouldOfferClips(native, recording, hazardCount, asked) {
+    if (!native || recording) return false;
+    if (!(typeof hazardCount === 'number' && hazardCount > 0)) return false;
+    if (asked) return false;
+    return true;
+  }
+
+  function closeOfferAt(endT, hazardTimes) {
+    var latest = null;
+    var list = hazardTimes || [];
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (typeof t === 'number' && t === t && (latest == null || t > latest)) latest = t;
+    }
+    if (latest != null) return latest;
+    if (typeof endT === 'number' && endT === endT) return endT;
+    return null;
+  }
+
   function cameraClock(raw, files) {
     var xml = null;
     var text = raw == null ? '' : String(raw);
@@ -167,6 +202,10 @@
     parseClipName: parseClipName,
     clipRanges: clipRanges,
     clipsForEvents: clipsForEvents,
+    askedOnDay: askedOnDay,
+    trackSpeed: trackSpeed,
+    shouldOfferClips: shouldOfferClips,
+    closeOfferAt: closeOfferAt,
     cameraClock: cameraClock
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

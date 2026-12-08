@@ -133,3 +133,59 @@ test('storage names and the signing key stay put', () => {
   const hosts = [...nsc.matchAll(/<domain[^>]*>([^<]+)<\/domain>/g)].map(m => m[1]);
   assert.deepEqual(hosts, ['192.72.1.1']);
 });
+
+test('daily prompt counts an overnight trip that was already asked', () => {
+  const day = '2026-12-08';
+  const overnight = { id: 3, t: Date.UTC(2026, 11, 7, 14, 0, 0), bbAsked: day };
+  const later = { id: 4, t: Date.UTC(2026, 11, 7, 16, 30, 0) };
+  assert.equal(H.askedOnDay([overnight, later], day), true);
+  assert.equal(H.askedOnDay([later], day), false);
+  assert.equal(H.askedOnDay([{ id: 5, t: Date.UTC(2026, 11, 8, 0, 10, 0), bbAsked: '2026-12-07' }], day), false);
+
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('async function maybeOfferBlackbox'), app.indexOf('async function paintBbExtra'));
+  assert.match(fn, /askedOnDay\(/);
+  assert.match(fn, /range\('trips'\)/);
+  assert.doesNotMatch(fn, /dayRange\('trips'/);
+});
+
+test('distance-over-time speed is not stored as a hard brake', () => {
+  const prev = { t: 1_000, spd: 10, acc: 5, lat: 37.5, lon: 126.9, gps: true };
+  const tracked = H.trackSpeed(null, 0);
+  assert.equal(tracked.gps, false);
+  assert.equal(tracked.spd, 0);
+  assert.equal(H.brakeFromFixes(prev, { t: 2_000, spd: tracked.spd, acc: 5, lat: 37.5, lon: 126.9, gps: tracked.gps }), null);
+  assert.equal(H.brakeFromFixes(prev, { t: 2_000, spd: 3.9, acc: 5, lat: 37.5, lon: 126.9, gps: true }).kind, 'brake');
+  assert.equal(H.trackSpeed(10, 0).gps, true);
+  assert.equal(H.trackSpeed(10, 0).spd, 10);
+
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const note = app.slice(app.indexOf('function noteFix'), app.indexOf('function seoulClock'));
+  assert.match(note, /gps === false/);
+  const pos = app.slice(app.indexOf('function onPos'), app.indexOf('function onPosErr'));
+  assert.match(pos, /trackSpeed\(/);
+  assert.match(pos, /gps: false/);
+
+  const rec = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/RecService.java'], { encoding: 'utf8' });
+  assert.match(rec, /if \(!fromGps && spd >= 0\) b\.append\(",\\"gps\\":false"\)/);
+  assert.match(rec, /sens = 7f/);
+  assert.match(rec, /getFloatExtra\("sens", 7f\)/);
+});
+
+test('startup close of an open trip offers the clip prompt once', () => {
+  assert.equal(H.shouldOfferClips(true, false, 2, false), true);
+  assert.equal(H.shouldOfferClips(true, false, 2, true), false);
+  assert.equal(H.shouldOfferClips(true, false, 0, false), false);
+  assert.equal(H.shouldOfferClips(true, true, 2, false), false);
+  const end = Date.UTC(2026, 11, 8, 1, 0, 0);
+  assert.equal(H.closeOfferAt(end, [end - 60000]), end - 60000);
+  assert.equal(H.closeOfferAt(end, []), end);
+
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const boot = app.slice(app.indexOf('갑자기 닫혀서 끝나지 않은 기록 정리'));
+  assert.match(boot, /maybeOfferBlackbox\(/);
+  assert.match(boot, /closeOfferAt\(/);
+  const retry = app.slice(app.indexOf('async function paintBbExtra'), app.indexOf('async function nudgeSkew'));
+  assert.match(retry, /bbFail && !t\.bbDone/);
+  assert.doesNotMatch(retry, /maybeOfferBlackbox\(/);
+});
