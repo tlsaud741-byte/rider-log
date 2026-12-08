@@ -1,4 +1,4 @@
-const V = 'golmok-v10';
+const V = 'golmok-v11';
 // 품질 게이트 PR을 합칠 때는 아래 목록에 'logic.js'만 넣으면 됩니다. 타일 처리와 캐시 이름은 이 파일을 유지하세요.
 const FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
@@ -12,12 +12,15 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
   if (u.hostname === 'cdnjs.cloudflare.com') {
+    // 설치 때 넣어 둔 CORS 복사본은 그대로 쓴다. 다시 받을 때는 cors로 요청해 ok만 저장한다.
+    // no-cors의 opaque는 성공과 실패가 안 갈리므로 저장하지 않는다.
     e.respondWith((async () => {
       const cache = await caches.open(V);
       const hit = await cache.match(e.request);
       if (hit && hit.ok) return hit;
-      const res = await fetch(e.request);
-      await putOk(cache, e.request, res);
+      const req = new Request(e.request.url, { mode: 'cors', credentials: 'omit' });
+      const res = await fetch(req);
+      await putOk(cache, req, res);
       return res;
     })());
     return;
