@@ -9,6 +9,18 @@
   var BRAKE_MIN_KMH = 10;
   var BRAKE_DECEL_MS2 = 6;
   var SWERVE_DPS = 80;
+  var SWERVE_MIN_KMH = 15;
+  var SWERVE_HEADING_DEG = 10;
+  var SWERVE_HEADING_MS = 2000;
+  var SWERVE_COHERENCE = 0.55;
+  var SWERVE_COOLDOWN_MS = 8000;
+  var BUMP_MIN_KMH = 8;
+  var HANDLE_DEG = 35;
+  var HANDLE_HOLD_MS = 4000;
+  var HANDLE_GAP_MS = 400;
+  var BUMP_CONFIRM_MS = 1000;
+  var WALK_MIN_M = 12;
+  var PICKUP_DWELL_SEC = 240;
   var BRAKE_DT_MIN = 0.4;
   var BRAKE_DT_MAX = 3;
   var GPS_ACC_MAX = 35;
@@ -33,6 +45,99 @@
 
   function isHardSwerve(dps) {
     return dps > SWERVE_DPS;
+  }
+
+  function headingDelta(from, to) {
+    var d = to - from;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    return d;
+  }
+
+  /* 직전 2초 진행 방향. 같은 방향으로 쌓인 각이 흔들림을 이긴다. */
+  function headingTurn(samples, t, windowMs) {
+    var win = windowMs == null ? SWERVE_HEADING_MS : windowMs;
+    var a = t - win;
+    var seg = [];
+    var list = samples || [];
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!p || typeof p.t !== 'number' || p.t < a || p.t > t) continue;
+      if (typeof p.hdg !== 'number' || !isFinite(p.hdg)) continue;
+      if (typeof p.acc === 'number' && p.acc > GPS_ACC_MAX) continue;
+      seg.push(p);
+    }
+    seg.sort(function (p, q) { return p.t - q.t; });
+    var net = 0, mag = 0, n = 0;
+    for (var j = 1; j < seg.length; j++) {
+      var dt = (seg[j].t - seg[j - 1].t) / 1000;
+      if (!(dt > 0 && dt <= 2.5)) continue;
+      var d = headingDelta(seg[j - 1].hdg, seg[j].hdg);
+      net += d;
+      mag += Math.abs(d);
+      n++;
+    }
+    return { net: net, mag: mag, n: n };
+  }
+
+  /* 시속 15km 초과, 자이로 80°/s 초과, 직전 2초에 진행 방향이 한쪽으로 10° 이상, 8초 잠잠. */
+  function keepSwerve(dps, speedMps, heading, sinceMs) {
+    if (!(typeof dps === 'number' && dps > SWERVE_DPS)) return false;
+    if (!(typeof speedMps === 'number' && isFinite(speedMps) && speedMps * 3.6 > SWERVE_MIN_KMH)) return false;
+    if (!heading || !(heading.n >= 1) || !(heading.mag > 0)) return false;
+    if (!(Math.abs(heading.net) >= SWERVE_HEADING_DEG)) return false;
+    if (!(Math.abs(heading.net) / heading.mag >= SWERVE_COHERENCE)) return false;
+    if (!(sinceMs > SWERVE_COOLDOWN_MS)) return false;
+    return true;
+  }
+
+  function noteSwerve(state, sample, bearings) {
+    var head = headingTurn(bearings || [], sample.t, SWERVE_HEADING_MS);
+    var since = state && state.last ? sample.t - state.last : 1e15;
+    if (!keepSwerve(sample.dps, sample.speedMps, head, since)) return null;
+    state.last = sample.t;
+    return { t: sample.t, dps: sample.dps, net: +head.net.toFixed(1), kind: 'swerve' };
+  }
+
+  function gravAngle(a, b) {
+    var na = Math.hypot(a.gx, a.gy, a.gz), nb = Math.hypot(b.gx, b.gy, b.gz);
+    if (!(na > 1 && nb > 1)) return 0;
+    var d = (a.gx * b.gx + a.gy * b.gy + a.gz * b.gz) / (na * nb);
+    if (d > 1) d = 1;
+    if (d < -1) d = -1;
+    return Math.acos(d) * 180 / Math.PI;
+  }
+
+  /* 시속 8km 미만은 뺀다. 중력이 35° 이상 돌면 그 직전 1초의 충격도 거치로 보고, 이후 4초는 잠잠하다. */
+  function noteBump(state, sample, sens) {
+    var handling = false;
+    if (!state.prev) state.prev = { t: sample.t, gx: sample.gx, gy: sample.gy, gz: sample.gz };
+    else if (sample.t - state.prev.t >= HANDLE_GAP_MS) {
+      if (sample.t - state.prev.t <= 1500 && sample.gx != null && state.prev.gx != null) {
+        if (gravAngle(state.prev, sample) >= HANDLE_DEG) handling = true;
+      }
+      state.prev = { t: sample.t, gx: sample.gx, gy: sample.gy, gz: sample.gz };
+    }
+    if (handling) {
+      state.holdUntil = sample.t + HANDLE_HOLD_MS;
+      state.pending = null;
+    }
+    var ready = null;
+    if (state.pending && sample.t - state.pending.t >= BUMP_CONFIRM_MS) {
+      if (!(state.holdUntil && state.pending.t < state.holdUntil)) {
+        ready = state.pending;
+        state.last = state.pending.t;
+      }
+      state.pending = null;
+    }
+    var limit = sens == null || sens !== sens ? BUMP_MS2 : sens;
+    var fast = typeof sample.speedMps === 'number' && isFinite(sample.speedMps) && sample.speedMps * 3.6 >= BUMP_MIN_KMH;
+    var quiet = !state.last || sample.t - state.last > BUMP_QUIET_MS;
+    var held = state.holdUntil && sample.t < state.holdUntil;
+    if (!state.pending && sample.ms2 > limit && fast && !held && quiet) {
+      state.pending = { t: sample.t, ms2: sample.ms2, g: +(sample.ms2 / 9.81).toFixed(2), spd: sample.speedMps, kind: 'bump' };
+    }
+    return ready;
   }
 
   function rotationDps(alpha, beta, gamma) {
@@ -242,6 +347,109 @@
     return null;
   }
 
+  function hav(a, b) {
+    var R = 6371000, r = Math.PI / 180;
+    var dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r;
+    var x = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) * Math.sin(dn / 2);
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+
+  /* 오토바이를 세운 뒤 12m 이상 걸어 나가야 방문이다. 4분 이상 머문 방문은 픽업, 그 뒤 방문은 그 픽업의 배달. */
+  function findVisits(pts, gaps) {
+    var out = [];
+    var gapList = gaps || [];
+    var byTrip = {};
+    for (var n = 0; n < (pts || []).length; n++) {
+      var pt = pts[n];
+      if (pt.acc != null && pt.acc > 60) continue;
+      var key = pt.trip == null ? '' : String(pt.trip);
+      (byTrip[key] || (byTrip[key] = [])).push(pt);
+    }
+    var trips = Object.keys(byTrip);
+    for (var ti = 0; ti < trips.length; ti++) {
+      var a = byTrip[trips[ti]];
+      var lastRide = -1e15, i = 0;
+      while (i < a.length) {
+        var p = a[i];
+        if (p.spd != null && p.spd >= 4) lastRide = p.t;
+        if (!(p.spd != null && p.spd < 1 && p.t - lastRide < 60000)) { i++; continue; }
+        var P0 = a[i], j = i + 1, run = 0, left = false;
+        for (; j < a.length; j++) {
+          if (a[j].spd != null && a[j].spd >= 3) run++; else { run = 0; continue; }
+          if (run < 3) continue;
+          var far = false;
+          for (var k = j; k < a.length && a[k].t - a[j].t <= 30000; k++) if (hav(P0, a[k]) >= 60) { far = true; break; }
+          if (far) { j -= 2; left = true; break; }
+        }
+        var endIdx = Math.min(j, a.length) - 1;
+        var ep = a.slice(i, endIdx + 1);
+        var last = ep[ep.length - 1];
+        var tripEnd = !left && j >= a.length;
+        var t0 = p.t;
+        var t1 = tripEnd ? last.t : a[Math.min(j, a.length - 1)].t;
+        var sec = Math.round((t1 - t0) / 1000);
+        var head = [];
+        for (var h = 0; h < ep.length; h++) if (ep[h].t - t0 <= 5000) head.push(ep[h]);
+        if (!head.length) head = [p];
+        var slat = 0, slon = 0;
+        for (var hs = 0; hs < head.length; hs++) { slat += head[hs].lat; slon += head[hs].lon; }
+        var P = { lat: slat / head.length, lon: slon / head.length };
+        var E = null, dE = 0;
+        for (var qn = 0; qn < ep.length; qn++) {
+          var q = ep[qn];
+          if (!(q.acc == null || q.acc <= 20)) continue;
+          var d = hav(P, q);
+          if (d > dE) { dE = d; E = q; }
+        }
+        var accs = [];
+        for (var an = 0; an < ep.length; an++) if (ep[an].acc != null) accs.push(ep[an].acc);
+        accs.sort(function (x, y) { return x - y; });
+        var medAcc = accs.length ? accs[accs.length >> 1] : null;
+        var why = [];
+        if (dE >= WALK_MIN_M) why.push('걸어서 ' + Math.round(dE) + 'm 이동');
+        if (medAcc != null && p.acc != null && medAcc >= Math.max(15, p.acc * 1.8)) why.push('GPS 약해짐(건물 근처)');
+        for (var gn = 0; gn < gapList.length; gn++) {
+          var g = gapList[gn];
+          if (g.t < t1 && (g.to || g.t) > t0) { why.push('앱이 잠시 꺼짐'); break; }
+        }
+        if (sec >= 180) why.push(Math.round(sec / 60) + '분 머묾');
+        if (tripEnd) why.push('운행 끝');
+        var walked = dE >= WALK_MIN_M;
+        var ok = walked && ((sec >= 60 && why.length) || (sec >= 45 && why.length >= 2) || (tripEnd && sec >= 15));
+        if (ok) out.push({
+          t: t0, end: t1, sec: sec, trip: p.trip,
+          plat: +P.lat.toFixed(7), plon: +P.lon.toFixed(7),
+          elat: +(E ? E.lat : P.lat).toFixed(7), elon: +(E ? E.lon : P.lon).toFixed(7),
+          walk: Math.round(dE),
+          sure: why.filter(function (w) { return w !== '운행 끝'; }).length >= 2 ? '높음' : '보통',
+          why: why.join(', ')
+        });
+        i = Math.max(endIdx + 1, i + 1);
+        lastRide = -1e15;
+      }
+    }
+    return labelVisits(out);
+  }
+
+  function labelVisits(visits) {
+    var pair = 0;
+    var list = visits || [];
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      if (!(v.walk >= WALK_MIN_M)) { v.kind = ''; v.pair = null; continue; }
+      if (v.sec >= PICKUP_DWELL_SEC) { pair++; v.kind = 'pickup'; v.pair = pair; }
+      else { v.kind = 'delivery'; v.pair = pair || null; }
+    }
+    return list;
+  }
+
+  function deliveryCount(visits) {
+    var n = 0;
+    var list = visits || [];
+    for (var i = 0; i < list.length; i++) if (list[i].kind === 'delivery') n++;
+    return n;
+  }
+
   function cameraClock(raw, files) {
     var xml = null;
     var text = raw == null ? '' : String(raw);
@@ -262,6 +470,17 @@
     BRAKE_MIN_KMH: BRAKE_MIN_KMH,
     BRAKE_DECEL_MS2: BRAKE_DECEL_MS2,
     SWERVE_DPS: SWERVE_DPS,
+    SWERVE_MIN_KMH: SWERVE_MIN_KMH,
+    SWERVE_HEADING_DEG: SWERVE_HEADING_DEG,
+    SWERVE_HEADING_MS: SWERVE_HEADING_MS,
+    SWERVE_COHERENCE: SWERVE_COHERENCE,
+    SWERVE_COOLDOWN_MS: SWERVE_COOLDOWN_MS,
+    BUMP_MIN_KMH: BUMP_MIN_KMH,
+    HANDLE_DEG: HANDLE_DEG,
+    HANDLE_HOLD_MS: HANDLE_HOLD_MS,
+    BUMP_CONFIRM_MS: BUMP_CONFIRM_MS,
+    WALK_MIN_M: WALK_MIN_M,
+    PICKUP_DWELL_SEC: PICKUP_DWELL_SEC,
     BRAKE_DT_MIN: BRAKE_DT_MIN,
     BRAKE_DT_MAX: BRAKE_DT_MAX,
     GPS_ACC_MAX: GPS_ACC_MAX,
@@ -269,6 +488,13 @@
     quietOpen: quietOpen,
     isHardBrake: isHardBrake,
     isHardSwerve: isHardSwerve,
+    headingTurn: headingTurn,
+    keepSwerve: keepSwerve,
+    noteSwerve: noteSwerve,
+    noteBump: noteBump,
+    findVisits: findVisits,
+    labelVisits: labelVisits,
+    deliveryCount: deliveryCount,
     rotationDps: rotationDps,
     brakeFromFixes: brakeFromFixes,
     seoulMs: seoulMs,
