@@ -708,11 +708,297 @@ async function bragData(k) {
   const tdist = trips.reduce((a, t) => a + (t.dist || 0), 0);
   return { k, dist: tdist || dist, ms, vmax: analyze(pts).vmax, cnt: typed || GolmokHazard.deliveryCount(findVisits(pts, gaps)), gross: ins.reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), month: mt.reduce((a, t) => a + (t.dist || 0), 0), segs: Object.values(segs), mon: d0.getMonth() + 1 };
 }
-function trimEnds(seg, m) {
-  const c = [0]; for (let i = 1; i < seg.length; i++) c.push(c[i - 1] + Math.min(500, hav(seg[i - 1], seg[i])));
-  const tot = c[c.length - 1]; return seg.filter((p, i) => c[i] >= m && tot - c[i] >= m);
+function pathCum(seg) {
+  const c = [0];
+  for (let i = 1; i < seg.length; i++) c.push(c[i - 1] + Math.min(500, hav(seg[i - 1], seg[i])));
+  return c;
 }
-function drawBrag(d, o) {
+function trimEnds(seg, m) {
+  if (!m) return seg;
+  const c = pathCum(seg), tot = c[c.length - 1];
+  return seg.filter((p, i) => c[i] >= m && tot - c[i] >= m);
+}
+// 기록 카드 지도. 본지도와 같은 어두운 타일 필터를 캔버스에 그리고, 출발·도착 200m는 흐리게.
+const BRAG_MAP = { top: 156, bot: 708, fitTop: 170, fitBot: 680, op: 0.3 };
+const TILE_FILTER = 'invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.08)';
+const tileMemo = new Map();
+function mercPx(lat, lon, z) {
+  const n = 2 ** z * 256;
+  const x = (lon + 180) / 360 * n;
+  const s = Math.min(0.9999, Math.max(-0.9999, Math.sin(lat * Math.PI / 180)));
+  const y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+  return [x, y];
+}
+function framePts(segs, hide) {
+  const out = [];
+  for (const s of segs) {
+    const core = hide ? trimEnds(s, 200) : s;
+    if (core.length >= 2) out.push(...core);
+    else if (s.length) out.push(s[Math.floor(s.length / 2)]);
+  }
+  return out.length ? out : segs.flat();
+}
+function fitRoute(pts) {
+  const W = 1080, bw = W - 200, bh = BRAG_MAP.fitBot - BRAG_MAP.fitTop - 40;
+  let z = 14, minX = 0, minY = 0, dx = 1, dy = 1;
+  for (let tryZ = 16; tryZ >= 13; tryZ--) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of pts) {
+      const [x, y] = mercPx(p.lat, p.lon, tryZ);
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    z = tryZ; minX = x0; minY = y0; dx = Math.max(x1 - x0, 48); dy = Math.max(y1 - y0, 48);
+    if (x1 - x0 <= bw && y1 - y0 <= bh) break;
+  }
+  const sc = Math.min(bw / dx, bh / dy);
+  const view = {
+    z, sc,
+    ox: (W - dx * sc) / 2 - minX * sc,
+    oy: BRAG_MAP.fitTop + 20 + (bh - dy * sc) / 2 - minY * sc
+  };
+  view.project = p => {
+    const [x, y] = mercPx(p.lat, p.lon, view.z);
+    return [view.ox + x * view.sc, view.oy + y * view.sc];
+  };
+  return view;
+}
+// 지도 중심이 출발점(또는 도착점)과 겹치지 않게 화면을 민다.
+function shiftOffEnds(view, anchors) {
+  const cx = 540, cy = (BRAG_MAP.fitTop + BRAG_MAP.fitBot) / 2;
+  for (const p of anchors) {
+    if (!p || p.lat == null) continue;
+    const [x, y] = view.project(p);
+    const dx = x - cx, dy = y - cy, dist = Math.hypot(dx, dy);
+    if (dist >= 120) continue;
+    const ux = dist > 16 ? dx / dist : 0.78, uy = dist > 16 ? dy / dist : -0.63;
+    const need = 130 - dist;
+    view.ox += ux * need; view.oy += uy * need;
+  }
+}
+function loadTile(z, x, y) {
+  const key = z + '/' + x + '/' + y;
+  if (tileMemo.has(key)) return tileMemo.get(key);
+  const p = new Promise(res => {
+    const img = new Image();
+    let done = false;
+    const finish = im => { if (done) return; done = true; clearTimeout(timer); if (!im) tileMemo.delete(key); res(im); };
+    const timer = setTimeout(() => finish(null), 7000);
+    img.crossOrigin = 'anonymous';
+    img.onload = () => finish(img.naturalWidth ? img : null);
+    img.onerror = () => finish(null);
+    img.src = 'https://tile.openstreetmap.org/' + key + '.png';
+  });
+  tileMemo.set(key, p);
+  return p;
+}
+function cssHue(r, g, b) {
+  const c = Math.cos(Math.PI), s = Math.sin(Math.PI);
+  const m = [
+    0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928,
+    0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283,
+    0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072
+  ];
+  return [m[0] * r + m[1] * g + m[2] * b, m[3] * r + m[4] * g + m[5] * b, m[6] * r + m[7] * g + m[8] * b];
+}
+function darkenMap(og, w, h) {
+  let img;
+  try { img = og.getImageData(0, 0, w, h); } catch (e) { return false; }
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    let r = 255 - d[i], g = 255 - d[i + 1], b = 255 - d[i + 2];
+    [r, g, b] = cssHue(r, g, b);
+    d[i] = Math.max(0, Math.min(255, ((r / 255) * 0.88 - 0.5) * 1.08 * 255 + 128));
+    d[i + 1] = Math.max(0, Math.min(255, ((g / 255) * 0.88 - 0.5) * 1.08 * 255 + 128));
+    d[i + 2] = Math.max(0, Math.min(255, ((b / 255) * 0.88 - 0.5) * 1.08 * 255 + 128));
+  }
+  og.putImageData(img, 0, 0);
+  return true;
+}
+async function paintTiles(g, view) {
+  const x0 = (0 - view.ox) / view.sc, x1 = (1080 - view.ox) / view.sc;
+  const y0 = (BRAG_MAP.top - view.oy) / view.sc, y1 = (BRAG_MAP.bot - view.oy) / view.sc;
+  const tx0 = Math.floor(Math.min(x0, x1) / 256), tx1 = Math.floor(Math.max(x0, x1) / 256);
+  const ty0 = Math.floor(Math.min(y0, y1) / 256), ty1 = Math.floor(Math.max(y0, y1) / 256);
+  const n = (tx1 - tx0 + 1) * (ty1 - ty0 + 1);
+  if (n < 1 || n > 24 || !Number.isFinite(n)) return false;
+  const imgs = await Promise.all([].concat(...Array.from({ length: tx1 - tx0 + 1 }, (_, ix) => Array.from({ length: ty1 - ty0 + 1 }, (_, iy) => loadTile(view.z, tx0 + ix, ty0 + iy)))));
+  if (imgs.some(im => !im)) return false;
+  const w = 1080, h = BRAG_MAP.bot - BRAG_MAP.top;
+  const off = document.createElement('canvas'); off.width = w; off.height = h;
+  const og = off.getContext('2d', { willReadFrequently: true });
+  let i = 0;
+  for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+    const im = imgs[i++];
+    og.drawImage(im, view.ox + tx * 256 * view.sc, view.oy + ty * 256 * view.sc - BRAG_MAP.top, 256 * view.sc, 256 * view.sc);
+  }
+  let filtered = false;
+  try { og.filter = TILE_FILTER; filtered = !!(og.filter && og.filter !== 'none'); } catch (e) { filtered = false; }
+  if (filtered) {
+    og.clearRect(0, 0, w, h); i = 0;
+    for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+      const im = imgs[i++];
+      og.drawImage(im, view.ox + tx * 256 * view.sc, view.oy + ty * 256 * view.sc - BRAG_MAP.top, 256 * view.sc, 256 * view.sc);
+    }
+    og.filter = 'none';
+    try {
+      let bright = -1;
+      for (const [sx, sy] of [[0.5, 0.5], [0.33, 0.45], [0.66, 0.55], [0.5, 0.3]]) {
+        const px = og.getImageData(Math.min(w - 1, sx * w | 0), Math.min(h - 1, sy * h | 0), 1, 1).data;
+        if (px[3]) bright = Math.max(bright, px[0] + px[1] + px[2]);
+      }
+      if (bright < 0 || bright > 420) filtered = false;
+    } catch (e) { return false; }
+  }
+  if (!filtered) {
+    og.filter = 'none'; og.clearRect(0, 0, w, h); i = 0;
+    for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+      const im = imgs[i++];
+      og.drawImage(im, view.ox + tx * 256 * view.sc, view.oy + ty * 256 * view.sc - BRAG_MAP.top, 256 * view.sc, 256 * view.sc);
+    }
+    if (!darkenMap(og, w, h)) return false;
+  } else {
+    try { og.getImageData(0, 0, 1, 1); } catch (e) { return false; }
+  }
+  g.save(); g.globalAlpha = BRAG_MAP.op; g.drawImage(off, 0, BRAG_MAP.top); g.restore();
+  return true;
+}
+function tidyDong(raw) {
+  const s = String(raw || '').replace(/\s/g, '');
+  const m = s.match(/^(.+[가-힣])\d+동$/);
+  if (m) return m[1] + '동';
+  if (/^[가-힣]{1,6}[동읍면]$/.test(s)) return s;
+  return '';
+}
+function readDongs() {
+  try { const a = JSON.parse(localStorage.getItem('golmokDong') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function dongNear(lat, lon) {
+  let best = '', bd = 220;
+  for (const it of readDongs()) {
+    if (!it || !it.name) continue;
+    const d = hav(it, { lat, lon });
+    if (d < bd) { bd = d; best = it.name; }
+  }
+  return best;
+}
+function rememberDong(lat, lon, name) {
+  const a = readDongs().filter(it => hav(it, { lat, lon }) > 40);
+  a.push({ lat, lon, name });
+  try { localStorage.setItem('golmokDong', JSON.stringify(a.slice(-80))); } catch (e) { }
+}
+let dongChain = Promise.resolve();
+function lookupDong(lat, lon) {
+  const hit = dongNear(lat, lon);
+  if (hit) return Promise.resolve(hit);
+  const once = async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    try {
+      const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ko&addressdetails=1&lat=' + lat.toFixed(5) + '&lon=' + lon.toFixed(5);
+      const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json', 'Accept-Language': 'ko' } });
+      if (!res.ok) return '';
+      const data = await res.json();
+      const a = data.address || {};
+      return tidyDong(a.suburb) || tidyDong(a.quarter) || tidyDong(a.village) || tidyDong(a.town) || '';
+    } catch (e) { return ''; }
+    finally { clearTimeout(timer); }
+  };
+  const run = async () => {
+    await new Promise(r => setTimeout(r, 1100));
+    let name = await once();
+    if (!name) { await new Promise(r => setTimeout(r, 1100)); name = await once(); }
+    if (name) rememberDong(lat, lon, name);
+    return name || '';
+  };
+  const job = dongChain.then(run, run);
+  dongChain = job.then(() => { }, () => { });
+  return job;
+}
+function placeSpots(segs) {
+  const pts = [];
+  for (const s of segs) {
+    const core = trimEnds(s, 200);
+    pts.push(...(core.length >= 2 ? core : s));
+  }
+  if (pts.length < 2) return [];
+  const picks = [];
+  const take = best => { if (best && !picks.some(q => hav(q, best) < 250)) picks.push(best); };
+  take(pts.reduce((a, p) => p.lat > a.lat ? p : a));
+  take(pts.reduce((a, p) => p.lat < a.lat ? p : a));
+  take(pts.reduce((a, p) => p.lon > a.lon ? p : a));
+  take(pts.reduce((a, p) => p.lon < a.lon ? p : a));
+  return picks;
+}
+async function routePlaces(segs) {
+  const pts = placeSpots(segs).slice(0, 4);
+  let budget = 4;
+  const rows = await Promise.all(pts.map(p => {
+    const cached = dongNear(p.lat, p.lon);
+    if (cached) return { name: cached, lat: p.lat, lon: p.lon };
+    if (budget-- <= 0) return { name: '', lat: p.lat, lon: p.lon };
+    return lookupDong(p.lat, p.lon).then(name => ({ name, lat: p.lat, lon: p.lon }));
+  }));
+  const names = []; const seen = new Set();
+  for (const r of rows) {
+    if (!r.name || seen.has(r.name)) continue;
+    seen.add(r.name); names.push(r);
+  }
+  return names;
+}
+function strokeRoute(g, segs, project, hide) {
+  g.save();
+  g.beginPath(); g.rect(0, BRAG_MAP.top - 8, 1080, BRAG_MAP.bot - BRAG_MAP.top + 16); g.clip();
+  g.lineCap = g.lineJoin = 'round';
+  const passes = [[28, 0.22], [10, 1]];
+  for (const s of segs) {
+    const cum = pathCum(s), tot = cum[cum.length - 1];
+    for (const [width, base] of passes) {
+      g.lineWidth = width;
+      if (!hide) {
+        g.strokeStyle = base < 1 ? 'rgba(198,255,61,.22)' : '#C6FF3D';
+        g.beginPath();
+        s.forEach((p, i) => { const [x, y] = project(p); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+        g.stroke();
+        continue;
+      }
+      for (let i = 1; i < s.length; i++) {
+        const edge = Math.min(cum[i - 1], tot - cum[i - 1], cum[i], tot - cum[i]);
+        const a = Math.max(0, Math.min(1, edge / 200)) * base;
+        if (a < 0.03) continue;
+        g.strokeStyle = 'rgba(198,255,61,' + a.toFixed(3) + ')';
+        const [x0, y0] = project(s[i - 1]), [x1, y1] = project(s[i]);
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      }
+    }
+  }
+  g.restore();
+}
+function drawPlaces(g, places, project) {
+  const put = [];
+  g.save();
+  g.font = '700 22px ' + FF; g.textAlign = 'center'; g.textBaseline = 'bottom';
+  for (const p of places) {
+    const [x, y0] = project(p);
+    let y = y0 - 14;
+    if (y < BRAG_MAP.top + 36) y = y0 + 28;
+    if (y > BRAG_MAP.bot - 28 || x < 70 || x > 1010) continue;
+    if (put.some(([px, py]) => Math.hypot(px - x, py - y) < 110)) continue;
+    put.push([x, y]);
+    g.lineWidth = 5; g.strokeStyle = 'rgba(14,15,18,.75)'; g.strokeText(p.name, x, y);
+    g.fillStyle = 'rgba(244,245,247,.9)'; g.fillText(p.name, x, y);
+  }
+  g.restore();
+}
+function drawAttrib(g) {
+  const txt = '© OpenStreetMap';
+  g.save();
+  g.font = '600 15px ' + FF; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+  g.lineWidth = 4; g.strokeStyle = 'rgba(14,15,18,.82)'; g.strokeText(txt, 1052, BRAG_MAP.bot - 14);
+  g.fillStyle = '#C8CDD4'; g.fillText(txt, 1052, BRAG_MAP.bot - 14);
+  g.restore();
+}
+async function drawBrag(d, o) {
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   g.fillStyle = '#0E0F12'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#C6FF3D'; g.fillRect(0, 0, W, 10);
@@ -720,16 +1006,18 @@ function drawBrag(d, o) {
   const dt = new Date(dayStart(d.k)), wd = '일월화수목금토'[dt.getDay()];
   T('골목기록', 72, 118, 44, '#C6FF3D', 800);
   T((dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + wd + '요일', W - 72, 118, 36, '#9AA0A8', 600, 'right');
-  let segs = o.route ? d.segs.map(s => o.hide ? trimEnds(s, 200) : s).filter(s => s.length > 1) : [];
-  const top = 170, bot = 680, up = segs.length ? 0 : -360;
+  const segs = o.route ? d.segs.filter(s => s && s.length > 1) : [];
+  const up = segs.length ? 0 : -360;
   if (segs.length) {
-    const all = segs.flat(), la0 = all.reduce((a, p) => a + p.lat, 0) / all.length, kx = Math.cos(la0 * Math.PI / 180);
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of all) { const x = p.lon * kx, y = p.lat; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const bw = W - 200, bh = bot - top - 40, sc = Math.min(bw / Math.max(x1 - x0, 1e-6), bh / Math.max(y1 - y0, 1e-6));
-    const ox = (W - (x1 - x0) * sc) / 2, oy = top + 20 + (bh - (y1 - y0) * sc) / 2;
-    const P = p => [ox + (p.lon * kx - x0) * sc, oy + (y1 - p.lat) * sc];
-    g.lineCap = g.lineJoin = 'round';
-    for (const pass of [[28, 'rgba(198,255,61,.22)'], [10, '#C6FF3D']]) { g.lineWidth = pass[0]; g.strokeStyle = pass[1]; for (const s of segs) { g.beginPath(); s.forEach((p, i) => { const [x, y] = P(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); } }
+    const view = fitRoute(framePts(segs, o.hide));
+    shiftOffEnds(view, [segs[0][0], segs[segs.length - 1][segs[segs.length - 1].length - 1]]);
+    let mapOn = false;
+    if (!o.plain) { try { mapOn = await paintTiles(g, view); } catch (e) { mapOn = false; } }
+    strokeRoute(g, segs, view.project, !!o.hide);
+    let places = [];
+    try { places = await routePlaces(segs); } catch (e) { places = []; }
+    if (places.length) drawPlaces(g, places, view.project);
+    if (mapOn) drawAttrib(g);
   }
   T(d.k === today() ? '오늘 달린 거리' : '이날 달린 거리', 72, 750 + up, 34, '#9AA0A8', 600);
   const km = (d.dist / 1000).toFixed(d.dist < 100000 ? 1 : 0), big = segs.length ? 200 : 280;
@@ -749,11 +1037,22 @@ function drawBrag(d, o) {
   T('골목기록', W - 72, H - 48, 26, '#6E747C', 700, 'right');
   return cv;
 }
+let bragSeq = 0;
 async function renderBrag() {
   if (!bragD) return;
+  const seq = ++bragSeq;
   try { await document.fonts.load('800 64px Pretendard'); } catch (e) { }
-  const cv = drawBrag(bragD, { route: $('#bgRoute').checked, hide: $('#bgHide').checked, money: $('#bgMoney').checked });
-  const url = cv.toDataURL('image/png'); $('#bragImg').src = url; bragB64 = url.split(',')[1];
+  const opt = { route: $('#bgRoute').checked, hide: $('#bgHide').checked, money: $('#bgMoney').checked };
+  let cv = await drawBrag(bragD, opt);
+  if (seq !== bragSeq) return;
+  let url;
+  try { url = cv.toDataURL('image/png'); }
+  catch (e) {
+    cv = await drawBrag(bragD, { ...opt, plain: true });
+    if (seq !== bragSeq) return;
+    url = cv.toDataURL('image/png');
+  }
+  $('#bragImg').src = url; bragB64 = url.split(',')[1];
   bragFile = await new Promise(r => cv.toBlob(b => r(new File([b], 'golmok_' + bragK + '.png', { type: 'image/png' })), 'image/png'));
 }
 async function openBrag(k) {
