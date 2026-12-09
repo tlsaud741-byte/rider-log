@@ -67,8 +67,8 @@ setInterval(() => flush().catch(e => toast('저장 오류: ' + e.message)), 5000
 
 /* ---------- 기록 상태 ---------- */
 const S = { rec: false, trip: null, watch: null, last: null, lastGood: null, dist: 0, bumps: 0, stops: 0, fix: null, wake: null, timer: null, hiddenAt: 0 };
-const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0 };
-const HZ = { prev: null, lastBrake: 0, lastSwerve: 0 };
+const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
+const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
 let sens = Number(localStorage.getItem('sens2') || 12); // 12m/s²≈1.2g (첫 실주행에서 7은 너무 예민했음)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -94,20 +94,23 @@ function onMotion(e) {
   rawPush(a, g && g.x != null ? g : null);
   if (!M.on) { M.on = true; setPill('#pSen', '센서 켜짐', 'on'); }
   const now = Date.now();
-  if (!NATIVE && S.rec && GolmokHazard.isBump(m, sens) && GolmokHazard.quietOpen(now, M.lastBump, GolmokHazard.BUMP_QUIET_MS)) {
-    M.lastBump = now; S.bumps++; $('#nBump').textContent = S.bumps;
+  if (!NATIVE && S.rec) {
     const f = S.fix;
-    const rec = { t: now, trip: S.trip, kind: 'bump', g: +(m / 9.81).toFixed(2), ms2: +m.toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null };
-    put('bumps', rec);
-    showLiveHz(rec);
+    const bump = GolmokHazard.noteBump(M.bump, { t: now, ms2: m, gx: g && g.x != null ? g.x : null, gy: g && g.y != null ? g.y : null, gz: g && g.z != null ? g.z : null, speedMps: f && typeof f.spd === 'number' ? f.spd : null }, sens);
+    if (bump) {
+      S.bumps++; $('#nBump').textContent = S.bumps;
+      const rec = { t: now, trip: S.trip, kind: 'bump', g: bump.g, ms2: +m.toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null };
+      put('bumps', rec);
+      showLiveHz(rec);
+    }
   }
   if (!NATIVE && S.rec && e.rotationRate) {
     const rr = e.rotationRate;
     const dps = GolmokHazard.rotationDps(rr.alpha, rr.beta, rr.gamma);
-    if (dps != null && GolmokHazard.isHardSwerve(dps) && GolmokHazard.quietOpen(now, HZ.lastSwerve, GolmokHazard.EVENT_QUIET_MS)) {
-      HZ.lastSwerve = now;
-      const f = S.fix;
-      const rec = { t: now, trip: S.trip, kind: 'swerve', dps: +dps.toFixed(1), rra: +rr.alpha.toFixed(1), rrb: +rr.beta.toFixed(1), rrg: +rr.gamma.toFixed(1), ms2: +m.toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null };
+    const f = S.fix;
+    const sw = dps == null ? null : GolmokHazard.noteSwerve(HZ, { t: now, dps: dps, speedMps: f && typeof f.spd === 'number' ? f.spd : null }, HZ.bears);
+    if (sw) {
+      const rec = { t: now, trip: S.trip, kind: 'swerve', dps: +dps.toFixed(1), net: sw.net, rra: +rr.alpha.toFixed(1), rrb: +rr.beta.toFixed(1), rrg: +rr.gamma.toFixed(1), ms2: +m.toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null };
       put('bumps', rec);
       showLiveHz(rec);
     }
@@ -136,6 +139,7 @@ function onPos(p) {
   const tracked = GolmokHazard.trackSpeed(gpsSpd, fallback);
   const pt = { t, trip: S.trip, lat: +f.lat.toFixed(7), lon: +f.lon.toFixed(7), acc: f.acc, alt: f.alt == null ? null : +f.alt.toFixed(1), spd: tracked.spd == null ? null : +tracked.spd.toFixed(2), hdg: f.hdg == null || isNaN(f.hdg) ? null : Math.round(f.hdg), ...(tracked.gps ? {} : { gps: false }), ...takeMotion() };
   buf.push(pt); S.last = pt; noteFix(pt);
+  if (pt.hdg != null) { HZ.bears.push({ t: pt.t, hdg: pt.hdg, acc: pt.acc }); if (HZ.bears.length > 8) HZ.bears.shift(); }
   $('#nDist').textContent = (S.dist / 1000).toFixed(1);
   $('#nSpd').textContent = pt.spd == null ? '–' : Math.round(pt.spd * 3.6);
   if (live) live.addPoint(pt);
@@ -176,8 +180,8 @@ async function syncNative() {
     if (k === 'p') { buf.push(x); S.last = x; S.fix = { lat: x.lat, lon: x.lon, acc: x.acc, t: x.t }; if (live) live.addPoint(x); noteFix(x); }
     else if (k === 'b') await put('bumps', x);
     else if (k === 'h') {
-      if (x.kind === 'swerve' && !GolmokHazard.quietOpen(x.t, HZ.lastSwerve, GolmokHazard.EVENT_QUIET_MS)) continue;
-      if (x.kind === 'swerve') HZ.lastSwerve = x.t;
+      if (x.kind === 'swerve' && !GolmokHazard.quietOpen(x.t, HZ.last, GolmokHazard.SWERVE_COOLDOWN_MS)) continue;
+      if (x.kind === 'swerve') { HZ.last = x.t; HZ.lastSwerve = x.t; }
       await put('bumps', x);
       showLiveHz(x);
     }
@@ -571,10 +575,13 @@ $('#sSave').onclick = async () => {
 /* ---------- 오늘 요약 ---------- */
 async function renderToday() {
   const k = today();
-  const [trips, inc, stops, bumps] = await Promise.all([dayRange('trips', k), dayRange('income', k), dayRange('stops', k), dayRange('bumps', k)]);
+  const [trips, inc, stops, bumps, pts, gaps] = await Promise.all([dayRange('trips', k), dayRange('income', k), dayRange('stops', k), dayRange('bumps', k), dayRange('points', k), dayRange('gaps', k)]);
+  if (k === today()) pts.push(...buf);
   let dist = 0, ms = 0; for (const t of trips) { dist += t.dist || 0; ms += (t.end || Date.now()) - t.t; }
   if (S.rec) dist += 0; // 진행 중 거리는 위 숫자판에
-  const sum = inc.filter(x => x.kind !== 'cost').reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), cnt = inc.reduce((a, b) => a + (b.cnt || 0), 0);
+  const sum = inc.filter(x => x.kind !== 'cost').reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0);
+  const typed = inc.reduce((a, b) => a + (b.cnt || 0), 0);
+  const cnt = typed || GolmokHazard.deliveryCount(findVisits(pts, gaps));
   $('#dDist').textContent = (dist / 1000).toFixed(1); $('#dTime').textContent = hms(ms); $('#dInc').textContent = won(sum);
   $('#nStop').textContent = stops.length;
   const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length;
@@ -688,17 +695,18 @@ $('#incList').onclick = async e => { const b = e.target.closest('[data-del]'); i
 const FF = 'Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
 let bragK = null, bragD = null, bragFile = null, bragB64 = '';
 async function bragData(k) {
-  const [pts, trips, inc] = await Promise.all([dayRange('points', k), dayRange('trips', k), dayRange('income', k)]);
+  const [pts, trips, inc, gaps] = await Promise.all([dayRange('points', k), dayRange('trips', k), dayRange('income', k), dayRange('gaps', k)]);
   if (k === today()) pts.push(...buf);
   const good = pts.filter(p => p.acc <= 35 && p.lat != null);
   let dist = 0, last = null; for (const p of good) { if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500) dist += d; } last = p; }
   let ms = 0; for (const t of trips) ms += (t.end || Date.now()) - t.t;
   const ins = inc.filter(x => x.kind !== 'cost');
+  const typed = ins.reduce((a, b) => a + (b.cnt || 0), 0);
   const d0 = new Date(dayStart(k)), mf = new Date(d0.getFullYear(), d0.getMonth(), 1).getTime();
   const mt = await range('trips', mf, dayStart(k) + 864e5 - 1);
   const segs = {}; for (const p of good) (segs[p.trip] ||= []).push(p);
   const tdist = trips.reduce((a, t) => a + (t.dist || 0), 0);
-  return { k, dist: tdist || dist, ms, vmax: analyze(pts).vmax, cnt: ins.reduce((a, b) => a + (b.cnt || 0), 0), gross: ins.reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), month: mt.reduce((a, t) => a + (t.dist || 0), 0), segs: Object.values(segs), mon: d0.getMonth() + 1 };
+  return { k, dist: tdist || dist, ms, vmax: analyze(pts).vmax, cnt: typed || GolmokHazard.deliveryCount(findVisits(pts, gaps)), gross: ins.reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), month: mt.reduce((a, t) => a + (t.dist || 0), 0), segs: Object.values(segs), mon: d0.getMonth() + 1 };
 }
 function trimEnds(seg, m) {
   const c = [0]; for (let i = 1; i < seg.length; i++) c.push(c[i - 1] + Math.min(500, hav(seg[i - 1], seg[i])));
@@ -787,45 +795,8 @@ function analyze(pts) {
 }
 
 /* ---------- 배달 방문 자동 추정 (주차 위치·입구) ---------- */
-// 달리다가 멈춘 곳 = 주차 위치, 그 뒤 걸어서 가장 멀리 간 곳 = 입구 추정. 버튼 없이 위치 점만으로 계산.
-function findVisits(pts, gaps = []) {
-  const out = []; const D = (a, b) => hav(a, b);
-  const byTrip = {}; for (const p of pts) if (p.acc == null || p.acc <= 60) (byTrip[p.trip] ||= []).push(p);
-  for (const a of Object.values(byTrip)) {
-    let lastRide = -1e15, i = 0;
-    while (i < a.length) {
-      const p = a[i];
-      if (p.spd != null && p.spd >= 4) lastRide = p.t;
-      if (!(p.spd != null && p.spd < 1 && p.t - lastRide < 60000)) { i++; continue; }
-      // 방문 시작
-      // 다시 출발 = 3번 연속 시속 11km 이상 + 30초 안에 멈춘 곳에서 60m 넘게 멀어짐 (건물 옆 GPS 튐은 출발로 안 봄)
-      const P0 = a[i]; let j = i + 1, run = 0;
-      for (; j < a.length; j++) {
-        if (a[j].spd != null && a[j].spd >= 3) run++; else { run = 0; continue; }
-        if (run < 3) continue;
-        let far = false; for (let k = j; k < a.length && a[k].t - a[j].t <= 30000; k++) if (D(P0, a[k]) >= 60) { far = true; break; }
-        if (far) { j -= 2; break; }
-      }
-      const endIdx = Math.min(j, a.length) - 1, ep = a.slice(i, endIdx + 1), last = ep[ep.length - 1];
-      const tripEnd = j >= a.length;
-      const t0 = p.t, t1 = tripEnd ? last.t : a[Math.min(j, a.length - 1)].t, sec = Math.round((t1 - t0) / 1000);
-      const head = ep.filter(q => q.t - t0 <= 5000);
-      const P = { lat: head.reduce((s, q) => s + q.lat, 0) / head.length, lon: head.reduce((s, q) => s + q.lon, 0) / head.length, acc: p.acc };
-      let E = null, dE = 0; for (const q of ep) if (q.acc == null || q.acc <= 20) { const d = D(P, q); if (d > dE) { dE = d; E = q; } }
-      const accs = ep.map(q => q.acc).filter(x => x != null).sort((x, y) => x - y), medAcc = accs.length ? accs[accs.length >> 1] : null;
-      const why = [];
-      if (dE >= 12) why.push('걸어서 ' + Math.round(dE) + 'm 이동');
-      if (medAcc != null && p.acc != null && medAcc >= Math.max(15, p.acc * 1.8)) why.push('GPS 약해짐(건물 근처)');
-      if (gaps.some(g => g.t < t1 && (g.to || g.t) > t0)) why.push('앱이 잠시 꺼짐');
-      if (sec >= 180) why.push(Math.round(sec / 60) + '분 머묾');
-      if (tripEnd) why.push('운행 끝');
-      const ok = (sec >= 60 && why.length) || (sec >= 45 && why.length >= 2) || (tripEnd && sec >= 15);
-      if (ok) out.push({ t: t0, end: t1, sec, trip: p.trip, plat: +P.lat.toFixed(7), plon: +P.lon.toFixed(7), elat: +(dE >= 12 ? E.lat : P.lat).toFixed(7), elon: +(dE >= 12 ? E.lon : P.lon).toFixed(7), walk: Math.round(dE >= 12 ? dE : 0), sure: why.filter(w => w !== '운행 끝').length >= 2 ? '높음' : '보통', why: why.join(', ') });
-      i = Math.max(endIdx + 1, i + 1); lastRide = -1e15;
-    }
-  }
-  return out;
-}
+// 달리다가 멈춘 뒤 12m 이상 걸어 나간 곳만 방문. 4분 이상이면 픽업, 나머지는 배달.
+function findVisits(pts, gaps = []) { return GolmokHazard.findVisits(pts, gaps); }
 
 /* ---------- 지도 ---------- */
 let map, layer, live = null, mapBounds = null;
@@ -874,7 +845,7 @@ async function renderMap() {
   const V = findVisits(pts, gaps);
   for (const v of V) {
     ll.push([v.plat, v.plon]);
-    const pop = '배달 방문 추정 · ' + tstr(v.t) + ' (' + Math.round(v.sec / 6) / 10 + '분)<br>근거: ' + esc(v.why) + ' · 확실도 ' + v.sure;
+    const pop = (v.kind === 'pickup' ? '식당 픽업 추정' : '배달 하차 추정') + ' · ' + tstr(v.t) + ' (' + Math.round(v.sec / 6) / 10 + '분)<br>근거: ' + esc(v.why) + ' · 확실도 ' + v.sure;
     if (v.walk) { L.polyline([[v.plat, v.plon], [v.elat, v.elon]], { color: '#C6FF3D', weight: 2, opacity: .75, dashArray: '2 7' }).addTo(layer); L.marker([v.elat, v.elon], { icon: L.divIcon({ className: 'vIco', html: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#C6FF3D" d="M7 3h8a2 2 0 0 1 2 2v16H7V3zm6.2 9.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>', iconSize: [22, 22] }) }).bindPopup('입구 추정<br>' + pop).addTo(layer); }
     L.marker([v.plat, v.plon], { icon: L.divIcon({ className: 'vIco vP', html: 'P', iconSize: [24, 24] }) }).bindPopup('오토바이 세운 곳 추정<br>' + pop).addTo(layer);
   }
@@ -912,7 +883,7 @@ $('#exMake').onclick = async () => {
     z.file('bumps.csv', csv(bumps.map(b => ({ time: iso(b.t), ...b, kind: hzKind(b), clips: (b.clips || []).map(c => c.name).join('|') })), ['time', 'trip', 'kind', 'lat', 'lon', 'acc', 'spd', 'g', 'ms2', 'decel', 'dps', 'clips']));
     z.file('gaps.csv', csv(gaps.map(g => ({ from: iso(g.t), to: iso(g.to), ...g })), ['from', 'to', 'trip', 'min']));
     z.file('halts.csv', csv(A.halts.map(h => ({ from: iso(h.t), to: iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
-    z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'sure', 'why']));
+    z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'kind', 'pair', 'sure', 'why']));
     z.file('decels.csv', csv(A.decels.map(d => ({ time: iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
     if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } z.file('sensor_raw.csv', lines.join('\n')); }
     z.file('trips.csv', csv(trips.map(t => ({ start: iso(t.t), end: t.end ? iso(t.end) : '', ...t, src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
@@ -931,7 +902,7 @@ $('#exMake').onclick = async () => {
     z.file('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
     const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
     z.file('route.gpx', gpx);
-    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(12m/s² 초과, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(초당 80도 초과). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝(입구 추정), walk=걸은 거리(m), sure=확실도, why=근거', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
+    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(12m/s² 초과, 시속 8km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 15km 초과에서 초당 80도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. 12m 이상 걸어 나간 곳만. kind=pickup은 4분 이상 머문 픽업, delivery는 그 뒤 배달, pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
     const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
     if (NATIVE) {
       const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });
