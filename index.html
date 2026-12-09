@@ -89,6 +89,9 @@ ol,ul{padding-left:22px}li{margin:4px 0}
 .hero b{display:block;font-size:clamp(36px,11vw,52px);line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hero small{color:var(--mut);font-size:14px}
 .goal .bar{height:12px;border-radius:99px;background:var(--bg);overflow:hidden;margin-top:10px}.goal .bar i{display:block;height:100%;background:var(--lane);width:0}
+.kg{width:100%;text-align:left}.kg .bar{height:16px}.kg .bar i{background:var(--go);transition:width .4s}.kg p{margin:6px 0 0;font-weight:700;color:var(--ink)}.kg small{display:block;color:var(--mut);font-weight:500}
+.kgpop{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 70px);z-index:900;background:var(--go);color:#fff;border-radius:18px;padding:18px 16px;font-size:clamp(20px,6vw,26px);font-weight:800;text-align:center;box-shadow:0 12px 30px #0006}
+.kgpop small{display:block;font-size:15px;font-weight:600;opacity:.9;margin-top:4px}
 table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 .brk td{padding:7px 0;border-top:1px solid var(--line)}.brk td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
 .brk tr.tot td{font-weight:800;font-size:16px}.brk .neg{color:var(--stop)}
@@ -115,6 +118,7 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 </head>
 <body>
 <header><h1>골목기록</h1><div id="stat"><span class="pill" id="pGps">GPS 대기</span><span class="pill" id="pSen">센서 꺼짐</span></div></header>
+<div class="kgpop" id="kgPop" hidden></div>
 <main>
 
 <section class="tab" id="t-rec">
@@ -134,6 +138,8 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
    <div class="num"><b id="nBump">0</b><span>충격(턱)</span></div>
    <div class="num"><b id="nStop">0</b><span>도착 기록</span></div>
   </div>
+  <div class="goal kg" id="kgRec" hidden><div class="bar"><i id="kgRecBar"></i></div><p id="kgRecTxt"></p></div>
+  <p class="mut" id="kgHint">하루 km 목표를 정하면 달리는 중간중간 소리·진동으로 알려 드려요. <a href="#" id="kgGo">목표 정하기</a></p>
   <p class="mut" id="wakeMsg">기록 중에는 화면을 켜 두세요. 화면이 꺼지면 GPS가 멈춰요.</p>
  </div>
  <button class="lane full" id="stopBtn" style="min-height:64px;font-size:20px">📍 도착 기록 (사진·메모)</button>
@@ -180,6 +186,7 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
    <div class="num"><b id="kKm">–</b><span>km당 원</span></div>
    <div class="num"><b id="kCnt">–</b><span>건당 원</span></div>
   </div>
+  <div class="goal kg" id="kgBox" hidden><div class="bar"><i id="kgBar"></i></div><p id="kgTxt"></p></div>
   <div class="goal" id="goalBox" hidden><div class="bar"><i id="goalBar"></i></div><p class="mut" id="goalTxt"></p></div>
   <table class="brk"><tbody id="brk"></tbody></table>
   <p class="mut" id="autoTxt"></p>
@@ -202,6 +209,16 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
   <div class="row"><div><label for="cCat">항목</label><select id="cCat"><option>기름값</option><option>오토바이 렌트·리스</option><option>보험(유상운송 등)</option><option>수리·정비</option><option>통신비</option><option>식비</option><option>기타</option></select></div>
   <div><label for="cAmt">금액(원)</label><input type="number" inputmode="numeric" id="cAmt" min="0" placeholder="예: 12000"></div></div>
   <button class="full" id="cSave" style="margin-top:12px">비용 저장</button>
+ </div>
+ <div class="card" id="kgCard">
+  <h2>하루 km 목표</h2>
+  <p class="mut">배달 수입은 결국 달린 거리에 따라 정해져요. 하루에 달릴 거리를 정하면 기록 중에 중간중간 알려 드려요. 누를 필요 없어요.</p>
+  <div class="row"><div><label for="gKm">하루 목표(km)</label><input type="number" inputmode="decimal" id="gKm" min="0" placeholder="예: 60"></div>
+  <div><label for="gStep">언제 알려 줄까요</label><select id="gStep"><option value="p">25%마다 (4번)</option><option value="5">5km마다</option><option value="10">10km마다</option><option value="0">알리지 않기</option></select></div></div>
+  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="gVoice" style="width:26px;min-height:26px;flex:none"> 목소리로 읽어 주기 (이어폰·헬멧 스피커 추천)</label>
+  <p class="mut" id="kgEst"></p>
+  <button class="full" id="kgTest" style="margin-top:6px">🔔 알림 미리 듣기</button>
+  <p class="mut" id="kgNote"></p>
  </div>
  <div class="card">
   <h2>공제 설정</h2>

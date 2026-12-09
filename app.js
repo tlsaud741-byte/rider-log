@@ -94,6 +94,7 @@ function onPos(p) {
   buf.push(pt); S.last = pt;
   $('#nDist').textContent = (S.dist / 1000).toFixed(1);
   $('#nSpd').textContent = pt.spd == null ? '–' : Math.round(pt.spd * 3.6);
+  kgCheck(); kgRecUI(kgBase + S.dist);
   if (live) live.addPoint(pt);
 }
 function onPosErr(e) {
@@ -136,7 +137,7 @@ async function syncNative() {
   const st = nstat();
   if (st.rec) {
     S.dist = st.dist || 0;
-    $('#nDist').textContent = (S.dist / 1000).toFixed(1);
+    $('#nDist').textContent = (S.dist / 1000).toFixed(1); kgRecUI(kgBase + S.dist);
     $('#nBump').textContent = st.bumps || 0;
     $('#nSpd').textContent = st.spd >= 0 ? Math.round(st.spd * 3.6) : '–';
     $('#nAcc').textContent = st.acc >= 0 ? st.acc : '–';
@@ -161,7 +162,7 @@ window.nativeMsg = m => toast(m, 7000);
 window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
 window.nativeResume = () => { if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
 async function restoreNative(st) {
-  S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now()); await syncNative();
+  S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now()); await syncNative(); kgArm().catch(() => { });
 }
 async function startNativeRec() {
   const t = Date.now();
@@ -169,6 +170,7 @@ async function startNativeRec() {
   Object.assign(S, { last: null, lastGood: null, dist: 0, bumps: 0 });
   localStorage.setItem('openTrip', S.trip);
   $('#nDist').textContent = '0.0'; $('#nBump').textContent = '0';
+  await kgArm().catch(() => { });
   const r = Android.start(String(S.trip), sens, rawOn);
   if (r === 'ok') { nativeUiOn(t); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); }
   else toast('위치 권한을 허용하면 바로 기록이 시작돼요.', 5000);
@@ -194,6 +196,7 @@ async function startRec() {
   const t = Date.now();
   S.trip = await put('trips', { t, end: null, dist: 0 });
   Object.assign(S, { rec: true, last: null, lastGood: null, dist: 0, bumps: 0 });
+  await kgArm().catch(() => { });
   takeMotion();
   localStorage.setItem('openTrip', S.trip);
   await wakeOn();
@@ -213,7 +216,7 @@ async function stopRec() {
   toast('저장했어요. ' + (S.dist / 1000).toFixed(1) + 'km');
   renderToday();
 }
-$('#recBtn').onclick = async () => { if (S.rec) { if (await ask('기록을 끝낼까요?', '지금까지의 경로가 저장돼요.')) stopRec(); } else startRec().catch(e => toast('시작 실패: ' + e.message)); };
+$('#recBtn').onclick = async () => { if (S.rec) { if (await ask('기록을 끝낼까요?', '지금까지의 경로가 저장돼요.')) stopRec(); } else { kgUnlock(); startRec().catch(e => toast('시작 실패: ' + e.message)); } };
 
 document.addEventListener('visibilitychange', async () => {
   if (NATIVE) { if (!document.hidden && S.rec) syncNative().catch(() => { }); return; }
@@ -266,6 +269,7 @@ async function renderToday() {
   let dist = 0, ms = 0; for (const t of trips) { dist += t.dist || 0; ms += (t.end || Date.now()) - t.t; }
   if (S.rec) dist += 0; // 진행 중 거리는 위 숫자판에
   const sum = inc.filter(x => x.kind !== 'cost').reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), cnt = inc.reduce((a, b) => a + (b.cnt || 0), 0);
+  kgRecUI(dist + (S.rec ? S.dist : 0)); kgIncUI(dist + (S.rec ? S.dist : 0));
   $('#dDist').textContent = (dist / 1000).toFixed(1); $('#dTime').textContent = hms(ms); $('#dInc').textContent = won(sum);
   $('#nStop').textContent = stops.length;
   $('#dMore').textContent = '기록 ' + trips.length + '번 · 도착 기록 ' + stops.length + '곳 · 충격 ' + bumps.length + '번' + (cnt ? ' · 배달 ' + cnt + '건' : '');
@@ -326,12 +330,110 @@ async function renderIncome() {
     (costs ? tr('내 비용(기름값 등)', '−' + won(costs) + '원', 'neg') : '') + tr('실수령 예상', won(net) + '원', 'tot');
   $('#autoTxt').textContent = trips.length ? '운행 시간 ' + hms(ms) + ', 거리 ' + km.toFixed(1) + 'km는 기록 탭의 GPS 기록에서 자동으로 가져왔어요.' : '기록 탭에서 시작을 누르고 다니면 운행 시간과 거리가 자동으로 들어가 시간당·km당 수입이 계산돼요.';
   if (d.goal > 0) { const [mf, mt] = perRange('month'); const mrows = await range('income', mf, mt); const mg = mrows.filter(r => r.kind !== 'cost').reduce((a, r) => a + r.amt + (r.promo || 0), 0); const p = Math.min(100, mg / d.goal * 100); $('#goalBox').hidden = false; $('#goalBar').style.width = p + '%'; $('#goalTxt').textContent = '이번 달 목표 ' + won(d.goal) + '원 중 ' + won(mg) + '원 (' + p.toFixed(0) + '%) · 남은 금액 ' + won(Math.max(0, d.goal - mg)) + '원'; } else $('#goalBox').hidden = true;
+  await kgCalcPer(); kgEstUI().catch(() => { });
   const all = await range('income'); all.sort((a, b) => b.t - a.t);
   $('#incList').innerHTML = all.length ? all.slice(0, 150).map(x => '<li><div><b>' + esc(x.day) + '</b> ' + esc(x.plat) + (x.kind === 'cost' ? ' <span class="mut">비용</span>' : (x.cnt ? ' · ' + esc(x.cnt) + '건' : '')) + (x.memo ? '<br><span class="mut">' + esc(x.memo) + '</span>' : '') + '</div><span class="amt' + (x.kind === 'cost' ? ' danger' : '') + '">' + (x.kind === 'cost' ? '−' : '') + won(x.amt + (x.promo || 0)) + '원</span><button class="x" data-del="' + x.id + '">지우기</button></li>').join('') : '<li class="mut">아직 적은 내역이 없어요. 위에서 첫 배달료를 적어 보세요.</li>';
   renderToday();
 }
 $('#incList').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; if (await ask('이 내역을 지울까요?', '되돌릴 수 없어요.')) { await del('income', Number(b.dataset.del)); renderIncome(); } };
 
+
+/* ---------- 하루 km 목표 + 중간 알림 ---------- */
+// 알림 계산은 GoalAlert.java 와 같은 규칙. 안드로이드 앱에서는 앱 서비스가 울리고(화면 꺼져도), 웹앱에서는 여기서 울림(화면 켜져 있을 때).
+const KG = () => ({ km: num(localStorage.getItem('gKm'), 0), mode: localStorage.getItem('gStep') || 'p', voice: localStorage.getItem('gVoice') !== '0' });
+const kgStepM = g => !(g.km > 0) || g.mode === '0' ? 0 : g.mode === 'p' ? g.km * 250 : Number(g.mode) * 1000;
+const kmS = m => { const k = Math.round(m / 100) / 10; return Number.isInteger(k) ? String(k) : k.toFixed(1); };
+const manwon = w => { w = Math.round(w / 1000) * 1000; if (w < 10000) return won(w) + '원'; const man = Math.floor(w / 10000), chun = Math.floor(w % 10000 / 1000); return man + '만' + (chun ? ' ' + chun + '천' : '') + ' 원'; };
+let kgBase = 0, kgNext = 0, kgPer = { net: 0, gross: 0, km: 0 }, kgAC = null, kgPopT = null;
+function kgText(r, g, perKm) {
+  const G = g.km * 1000, pct = Math.round(r / G * 100); let show, say;
+  if (Math.abs(r - G) < 1) { show = '🎉 오늘 목표 ' + kmS(G) + 'km 달성!'; say = '오늘 목표 ' + kmS(G) + '킬로미터 달성했어요. 수고하셨어요.'; }
+  else if (r > G) { show = '목표 초과 · 오늘 ' + kmS(r) + 'km (+' + kmS(r - G) + 'km)'; say = '목표보다 ' + kmS(r - G) + '킬로미터 더 달렸어요. 오늘 ' + kmS(r) + '킬로미터.'; }
+  else if (g.mode === 'p') { show = '목표의 ' + pct + '% · ' + kmS(r) + ' / ' + kmS(G) + 'km'; say = '오늘 목표의 ' + pct + '퍼센트, ' + kmS(r) + '킬로미터 달렸어요. ' + kmS(G - r) + '킬로미터 남았어요.'; }
+  else { show = '오늘 ' + kmS(r) + 'km · 목표까지 ' + kmS(G - r) + 'km'; say = '오늘 ' + kmS(r) + '킬로미터 달렸어요. 목표까지 ' + kmS(G - r) + '킬로미터 남았어요.'; }
+  if (perKm > 0) { const m = manwon(r / 1000 * perKm); show += ' · 약 ' + m; say += ' 지금까지 약 ' + m + ' 벌었어요.'; }
+  return [show, say];
+}
+// 아이폰은 버튼을 누를 때 소리·음성을 한 번 깨워 둬야 나중에 울릴 수 있음
+function kgUnlock() {
+  if (NATIVE) return;
+  try { kgAC = kgAC || new (window.AudioContext || window.webkitAudioContext)(); kgAC.resume(); } catch (e) { }
+  try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { }
+}
+function kgBeep() {
+  if (!kgAC) return; const t = kgAC.currentTime;
+  [[880, 0], [880, .25], [1320, .5]].forEach(([f, d]) => { const o = kgAC.createOscillator(), v = kgAC.createGain(); o.frequency.value = f; o.connect(v); v.connect(kgAC.destination); v.gain.setValueAtTime(.0001, t + d); v.gain.exponentialRampToValueAtTime(.6, t + d + .02); v.gain.exponentialRampToValueAtTime(.0001, t + d + .2); o.start(t + d); o.stop(t + d + .22); });
+}
+function kgPop(show) { const e = $('#kgPop'); e.innerHTML = esc(show) + '<small>하루 km 목표 알림</small>'; e.hidden = false; clearTimeout(kgPopT); kgPopT = setTimeout(() => e.hidden = true, 8000); }
+function kgFire(show, say, voice) {
+  kgPop(show);
+  if (NATIVE) { try { Android.goalTest(show, say, voice); } catch (e) { } return; }
+  kgBeep(); try { navigator.vibrate?.([400, 200, 400, 200, 700]); } catch (e) { }
+  if (voice && window.speechSynthesis) setTimeout(() => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(say); u.lang = 'ko-KR'; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) { } }, 900);
+}
+// 기록 시작할 때·설정 바꿀 때: 오늘 앞선 기록 거리를 더하고, 이미 지난 단계는 다시 울리지 않게
+async function kgArm() {
+  const g = KG(), trips = await dayRange('trips', today());
+  kgBase = trips.filter(t => t.id !== S.trip).reduce((a, t) => a + (t.dist || 0), 0);
+  const st = kgStepM(g); kgNext = st ? (Math.floor((kgBase + S.dist) / st) + 1) * st : 0;
+  if (NATIVE && Android.setGoal) { try { Android.setGoal(g.km, g.mode, kgBase / 1000, kgPer.net, g.voice); } catch (e) { } }
+  kgRecUI(kgBase + (S.rec ? S.dist : 0));
+}
+function kgCheck() {
+  if (NATIVE || !kgNext) return;
+  const g = KG(), st = kgStepM(g), tot = kgBase + S.dist; if (!st || tot < kgNext) return;
+  const r = Math.floor(tot / st) * st; kgNext = r + st;
+  const [show, say] = kgText(r, g, kgPer.net); kgFire(show, say, g.voice);
+}
+function kgLine(tot, g) {
+  const G = g.km * 1000, p = Math.min(100, tot / G * 100), st = kgStepM(g);
+  let sub = tot >= G ? '목표 달성! 수고하셨어요 🎉' : '남은 거리 ' + kmS(G - tot) + 'km';
+  if (kgPer.net > 0) sub += ' · 지금까지 약 ' + manwon(tot / 1000 * kgPer.net) + (tot < G ? ' (목표 채우면 약 ' + manwon(g.km * kgPer.net) + ')' : '');
+  if (S.rec && st && tot < G + st * 20) { const nx = (Math.floor(tot / st) + 1) * st; sub += ' · 다음 알림 ' + kmS(nx) + 'km'; }
+  return [p, '오늘 ' + kmS(tot) + ' / ' + kmS(G) + 'km (' + Math.floor(p) + '%)', sub];
+}
+function kgRecUI(tot) {
+  const g = KG(); $('#kgHint').hidden = g.km > 0; $('#kgRec').hidden = !(g.km > 0); if (!(g.km > 0)) return;
+  const [p, a, b] = kgLine(tot, g); $('#kgRecBar').style.width = p + '%'; $('#kgRecTxt').innerHTML = esc(a) + '<small>' + esc(b) + '</small>';
+}
+function kgIncUI(tot) {
+  const g = KG(); $('#kgBox').hidden = !(g.km > 0); if (!(g.km > 0)) return;
+  const [p, a, b] = kgLine(tot, g); $('#kgBar').style.width = p + '%'; $('#kgTxt').innerHTML = esc(a) + '<small>' + esc(b) + '</small>';
+}
+// 지난 30일 기록으로 1km당 얼마 벌었는지
+async function kgCalcPer() {
+  const to = Date.now(), from = dayStart(today()) - 29 * 864e5, d = D();
+  const [rows, trips] = await Promise.all([range('income', from, to), range('trips', from, to)]);
+  const gross = rows.filter(r => r.kind !== 'cost').reduce((a, r) => a + r.amt + (r.promo || 0), 0), costs = rows.filter(r => r.kind === 'cost').reduce((a, r) => a + r.amt, 0);
+  const km = trips.reduce((a, t) => a + (t.dist || 0), 0) / 1000;
+  const net = gross - Math.floor(gross * d.tax / 100 / 10) * 10 - Math.round(gross * d.ins / 100) - Math.round(gross * d.fee / 100) - costs;
+  kgPer = km >= 5 && gross > 0 ? { net: Math.max(0, net / km), gross: gross / km, km } : { net: 0, gross: 0, km };
+}
+async function kgEstUI() {
+  const g = KG(), d = D(); let t = '';
+  if (kgPer.net > 0) {
+    t = '지난 30일 기록(' + kmS(kgPer.km * 1000) + 'km)으로 보면 1km 달릴 때 실수령 약 ' + won(kgPer.net) + '원을 벌었어요.';
+    if (g.km > 0) t += ' 하루 ' + kmS(g.km * 1000) + 'km면 약 ' + manwon(g.km * kgPer.net) + '이에요.';
+    if (d.goal > 0) {
+      const [mf, mt] = perRange('month'), mrows = await range('income', mf, mt), mg = mrows.filter(r => r.kind !== 'cost').reduce((a, r) => a + r.amt + (r.promo || 0), 0);
+      const left = d.goal - mg, days = Math.round((mt + 1 - dayStart(today())) / 864e5);
+      if (left > 0 && days > 0) t += ' 이번 달 목표 ' + manwon(d.goal) + '을 채우려면 남은 ' + days + '일 동안 하루 약 ' + Math.ceil(left / kgPer.gross / days) + 'km를 달리면 돼요.';
+    }
+  } else t = '수입을 적고 GPS 기록이 5km 넘게 쌓이면, 1km당 얼마 버는지와 목표를 채우면 얼마가 되는지 보여 드려요.';
+  $('#kgEst').textContent = t;
+  $('#kgNote').textContent = NATIVE ? '안드로이드 앱은 화면을 꺼도, 배달앱을 쓰는 중에도 알림·진동·목소리로 알려 줘요.' : '아이폰 웹앱은 화면이 켜져 있을 때만 소리로 알려 줄 수 있어요(아이폰은 진동 불가). 무음 스위치를 켜 두면 소리가 안 나요.';
+}
+$('#gKm').value = localStorage.getItem('gKm') || ''; $('#gStep').value = localStorage.getItem('gStep') || 'p'; $('#gVoice').checked = localStorage.getItem('gVoice') !== '0';
+$('#gKm').onchange = $('#gStep').onchange = $('#gVoice').onchange = () => {
+  localStorage.setItem('gKm', $('#gKm').value); localStorage.setItem('gStep', $('#gStep').value); localStorage.setItem('gVoice', $('#gVoice').checked ? '1' : '0');
+  kgArm().catch(() => { }); renderIncome();
+};
+$('#kgTest').onclick = () => {
+  kgUnlock(); const g = KG(); const gg = g.km > 0 ? g : { ...g, km: 40, mode: 'p' };
+  const [show, say] = kgText(gg.km * 500, { ...gg, mode: 'p' }, kgPer.net); kgFire(show, say, g.voice);
+};
+$('#kgPop').onclick = () => $('#kgPop').hidden = true;
+$('#kgGo').onclick = e => { e.preventDefault(); show('inc'); setTimeout(() => $('#kgCard').scrollIntoView({ behavior: 'smooth' }), 50); };
 
 /* ---------- 자랑용 기록 이미지 ---------- */
 const FF = '-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
