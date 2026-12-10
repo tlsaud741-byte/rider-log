@@ -428,6 +428,7 @@ function showLiveHz(b) {
 function noteFix(pt) {
   if (!pt || typeof pt.t !== 'number') return;
   try { doorCheck(pt); } catch (e) { }
+  try { wxNote(pt); } catch (e) { }
   if (S.rec && Date.now() - doorUpd > 90000) { doorUpd = Date.now(); doorScanRecent(40 * 60000).catch(() => { }); }
   if (pt.gps === false) return;
   const prev = HZ.prev;
@@ -1663,6 +1664,76 @@ document.addEventListener('click', e => {
   doorFocus = Number(b.dataset.door); localStorage.setItem('doorMap', '1'); show('map');
 });
 
+/* ---------- 날씨 자동 기록 (화면 없음, Open-Meteo 무료·키 없음) ----------
+   수입·비용 같은 돈 정보는 절대 넣지 않는다. 날짜별 요약(wxDay)과 운행 중 표본(wxLog)만 휴대폰에 쌓고 내보내기에 별도 파일로 넣는다. */
+const WX = { grid: {}, last: 0, trip: null, wet: false, sweepAt: 0 };
+const wxJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const wxLoc = () => wxJ('wxLoc', { lat: 37.5665, lon: 126.978 });
+function wxPickHour(h, t) {
+  if (!h || !h.time) return null;
+  const d = new Date(t), key = dayKey(t) + 'T' + pad(d.getHours()) + ':00', i = h.time.indexOf(key);
+  if (i < 0) return null;
+  const g = n => (h[n] ? h[n][i] : null);
+  return { temp: g('temperature_2m'), prec: g('precipitation'), rain: g('rain'), snow: g('snowfall'), code: g('weather_code'), wind: g('wind_speed_10m') };
+}
+async function wxHourly(lat, lon, t) {
+  const key = (Math.round(lat * 20) / 20) + ',' + (Math.round(lon * 20) / 20) + ',' + dayKey(t);
+  const c = WX.grid[key];
+  if (c && Date.now() - c.at < 3600000) return wxPickHour(c.h, t);
+  const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3) +
+    '&hourly=temperature_2m,precipitation,rain,snowfall,weather_code,wind_speed_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul&past_days=3&forecast_days=2';
+  const r = await fetch(u); if (!r.ok) throw new Error('wx ' + r.status);
+  const j = await r.json();
+  WX.grid[key] = { at: Date.now(), h: j.hourly };
+  return wxPickHour(j.hourly, t);
+}
+// 운행 중: 마른 날 15분마다, 눈·비 오는 날 2분마다 현재 위치의 날씨를 한 줄씩 남긴다
+function wxNote(pt) {
+  if (!S.rec || S.paused || !pt || pt.gps === false || typeof pt.lat !== 'number' || !(pt.acc <= 100)) return;
+  if (WX.trip !== S.trip) { WX.trip = S.trip; WX.last = 0; WX.wet = false; }
+  if (pt.t - WX.last < (WX.wet ? 120000 : 900000)) return;
+  WX.last = pt.t;
+  try { localStorage.setItem('wxLoc', JSON.stringify({ lat: pt.lat, lon: pt.lon })); } catch (e) { }
+  const trip = S.trip;
+  wxHourly(pt.lat, pt.lon, pt.t).then(w => {
+    if (!w) return;
+    const wet = (w.prec || 0) > 0 || (w.snow || 0) > 0;
+    WX.wet = wet;
+    const log = wxJ('wxLog', []);
+    log.push({ t: pt.t, trip, lat: +pt.lat.toFixed(5), lon: +pt.lon.toFixed(5), ...w, wet: wet ? 1 : 0 });
+    try { localStorage.setItem('wxLog', JSON.stringify(log.slice(-4000))); } catch (e) { }
+  }).catch(() => { WX.last = pt.t - (WX.wet ? 60000 : 600000); }); // 실패하면 곧 다시
+}
+// 정산·운행이 있는 날마다 그날 날씨를 자동으로 채운다 (과거 날짜는 기록소에서 가져옴)
+async function wxDayFetch(days, loc) {
+  const lo = days[0], hi = days[days.length - 1];
+  const old = (Date.now() - dayStart(lo)) > 6 * 864e5;
+  const q = '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum&timezone=Asia%2FSeoul';
+  const u = old ? 'https://archive-api.open-meteo.com/v1/archive?latitude=' + loc.lat.toFixed(3) + '&longitude=' + loc.lon.toFixed(3) + '&start_date=' + lo + '&end_date=' + hi + q
+    : 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat.toFixed(3) + '&longitude=' + loc.lon.toFixed(3) + '&past_days=7&forecast_days=1' + q;
+  const r = await fetch(u); if (!r.ok) throw new Error('wxd ' + r.status);
+  const d = (await r.json()).daily; if (!d || !d.time) return {};
+  const out = {};
+  d.time.forEach((k, i) => { out[k] = { code: d.weather_code[i], tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], prec: d.precipitation_sum[i], snow: d.snowfall_sum[i], lat: +loc.lat.toFixed(3), lon: +loc.lon.toFixed(3), p: k >= today() ? 1 : 0 }; });
+  return out;
+}
+async function wxSweep() {
+  if (Date.now() - WX.sweepAt < 600000) return; WX.sweepAt = Date.now();
+  const [inc, trips] = await Promise.all([range('income'), range('trips')]);
+  const have = wxJ('wxDay', {});
+  const set = new Set(); for (const i of inc) if (i.day) set.add(i.day); for (const t of trips) if (t.t) set.add(dayKey(t.t));
+  const need = [...set].filter(k => !have[k] || have[k].p).sort();
+  if (!need.length) return;
+  const loc = wxLoc(), near = need.filter(k => (Date.now() - dayStart(k)) <= 6 * 864e5), far = need.filter(k => !near.includes(k));
+  const got = {};
+  try { if (near.length) Object.assign(got, await wxDayFetch(near, loc)); } catch (e) { }
+  try { if (far.length) Object.assign(got, await wxDayFetch(far, loc)); } catch (e) { }
+  let n = 0; for (const k of need) if (got[k]) { have[k] = got[k]; n++; }
+  if (n) try { localStorage.setItem('wxDay', JSON.stringify(have)); } catch (e) { }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wxSweep().catch(() => { }); });
+const WX_NAME = c => c == null ? '' : c === 0 ? '맑음' : c <= 3 ? '구름' : c <= 48 ? '안개' : c <= 57 ? '이슬비' : c <= 67 ? '비' : c <= 77 ? '눈' : c <= 82 ? '소나기' : c <= 86 ? '눈보라' : '뇌우';
+
 /* ---------- 내보내기 ---------- */
 let exFile = null;
 const csv = (rows, cols) => '﻿' + cols.join(',') + '\n' + rows.map(r => cols.map(c => { const v = r[c]; if (v == null) return ''; const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
@@ -1685,6 +1756,9 @@ $('#exMake').onclick = async () => {
     z.file('decels.csv', csv(A.decels.map(d => ({ time: iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
     if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } z.file('sensor_raw.csv', lines.join('\n')); }
     z.file('trips.csv', csv(trips.map(t => ({ ...t, start: iso(t.t), end: t.end ? iso(t.end) : '', src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
+    const wl = wxJ('wxLog', []).filter(x => x.t >= from && x.t <= to), wd = wxJ('wxDay', {});
+    z.file('weather.csv', csv(wl.map(x => ({ time: iso(x.t), ...x, name: WX_NAME(x.code) })), ['time', 'trip', 'lat', 'lon', 'temp', 'prec', 'rain', 'snow', 'wind', 'code', 'name', 'wet']));
+    z.file('weather_daily.csv', csv(Object.keys(wd).sort().filter(k => dayStart(k) >= from - 864e5 && dayStart(k) <= to).map(k => ({ day: k, ...wd[k], name: WX_NAME(wd[k].code) })), ['day', 'code', 'name', 'tmax', 'tmin', 'prec', 'snow', 'lat', 'lon']));
     z.file('income.csv', csv(inc.map(i => ({ ...i, kind: i.kind === 'cost' ? '비용' : '수입', promo: i.promo || 0 })), ['day', 'kind', 'plat', 'cnt', 'amt', 'promo', 'memo']));
     const S2 = stops.map(s => ({ time: iso(s.t), ...s, tags: s.tags.join('|'), photo_file: s.photo ? 'photos/stop_' + s.id + '.jpg' : '' }));
     z.file('stops.csv', csv(S2, ['id', 'time', 'trip', 'lat', 'lon', 'acc', 'tags', 'memo', 'photo_file']));
@@ -1700,7 +1774,7 @@ $('#exMake').onclick = async () => {
     z.file('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
     const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
     z.file('route.gpx', gpx);
-    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(18m/s² 초과, 시속 10km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 25km 초과에서 초당 110도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. 12m 이상 걸어 나간 곳만. kind=pickup은 4분 이상 머문 픽업(짧은 픽업은 delivery로 표시될 수 있음: 주문 1건=정차 약 2번), delivery는 그 뒤 배달, pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'doors.csv: 입구 노트. 같은 집(문 위치 25m 안) 배달을 묶음. lat/lon=문 평균, plat/plon=세운 곳 평균, n=방문 수, lost=헤맨 횟수(곧장 거리의 2.2배 이상, 40m 넘게 더 걸음), path=가장 곧게 걸은 길(위도 경도;…). 고객 집 위치라 남에게 줄 때 조심하세요', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
+    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(18m/s² 초과, 시속 10km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 25km 초과에서 초당 110도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. 12m 이상 걸어 나간 곳만. kind=pickup은 4분 이상 머문 픽업(짧은 픽업은 delivery로 표시될 수 있음: 주문 1건=정차 약 2번), delivery는 그 뒤 배달, pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'doors.csv: 입구 노트. 같은 집(문 위치 25m 안) 배달을 묶음. lat/lon=문 평균, plat/plon=세운 곳 평균, n=방문 수, lost=헤맨 횟수(곧장 거리의 2.2배 이상, 40m 넘게 더 걸음), path=가장 곧게 걸은 길(위도 경도;…). 고객 집 위치라 남에게 줄 때 조심하세요', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'weather.csv: 운행 중 자동 날씨 표본(마른 날 15분, 눈·비 날 2분마다). 기상 예측 모델 값이라 실제와 조금 다를 수 있음. temp=기온℃, prec=강수 mm/시간, rain=비, snow=눈 cm/시간, wind=풍속 m/s, code=WMO 날씨 코드, wet=1이면 눈·비', 'weather_daily.csv: 날짜별 날씨 요약(수입 정보 없음). tmax/tmin=최고·최저 기온, prec=강수량 mm, snow=적설 cm', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
     const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
     if (NATIVE) {
       const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });
@@ -1955,6 +2029,7 @@ setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);
     await maybeOfferBlackbox(day);
   }
   renderToday(); renderIncome();
+  wxSweep().catch(() => { });
   if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 })().catch(e => toast('시작 오류: ' + e.message, 6000));
 }
