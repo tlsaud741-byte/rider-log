@@ -720,6 +720,7 @@ async function renderIncome() {
   $('#incList').innerHTML = all.length ? all.slice(0, 150).map(x => '<li><div><b>' + esc(x.day) + '</b> ' + esc(x.plat) + (x.kind === 'cost' ? ' <span class="mut">비용</span>' : (x.cnt ? ' · ' + esc(x.cnt) + '건' : '')) + (x.memo ? '<br><span class="mut">' + esc(x.memo) + '</span>' : '') + '</div><span class="amt' + (x.kind === 'cost' ? ' danger' : '') + '">' + (x.kind === 'cost' ? '−' : '') + won(x.amt + (x.promo || 0)) + '원</span><button class="x" data-del="' + x.id + '">지우기</button></li>').join('') : '<li class="empty">아직 내역이 없어요. 위에서 오늘 번 돈을 적어 보세요.</li>';
   await renderDash();
   await renderStl().catch(() => { });
+  await renderPay().catch(() => { });
   renderToday();
 }
 function grossOf(rows) { return rows.filter(r => r.kind !== 'cost').reduce((a, r) => a + (r.amt || 0) + (r.promo || 0), 0); }
@@ -887,6 +888,37 @@ $('#stl').addEventListener('click', e => {
   renderStl();
 });
 $('#stl').addEventListener('change', e => { if (e.target.id === 'gWeek') { localStorage.setItem('gWeek', e.target.value); renderStl(); } });
+/* ===== 입금 예정: 앱마다 정해진 지급 규칙으로 날짜를 계산한다 (휴일·주말이면 다음 영업일) ===== */
+const HOLI = new Set(['2026-12-25', '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-06-06', '2027-07-17', '2027-07-19', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27']);
+const isBiz = d => d.getDay() !== 0 && d.getDay() !== 6 && !HOLI.has(kOf(d));
+function payDate(plat, k) {
+  const d = new Date(dayStart(k)), wd = d.getDay();
+  let add;
+  if (plat === '배민') add = [3, 3, 3, 5, 5, 5, 4][wd]; // 일3 월3(목) 화3(금) 수5(다음 월) 목5(다음 화) 금5(다음 수) 토4(수)
+  else if (plat === '쿠팡이츠') add = (2 - wd + 7) % 7 + 3; // 수~화 한 주 → 그 다음 금요일
+  else return '';
+  d.setDate(d.getDate() + add);
+  while (!isBiz(d)) d.setDate(d.getDate() + 1);
+  return kOf(d);
+}
+async function renderPay() {
+  const box = $('#payCard'); if (!box) return;
+  const tk = today(), rows = (await range('income')).filter(r => r.kind !== 'cost'), by = {};
+  for (const r of rows) {
+    const p = payDate(r.plat, r.day || dayKey(r.t)); if (!p || p < tk) continue;
+    const o = (by[p] ||= {})[r.plat] ||= 0; by[p][r.plat] = o + (r.amt || 0) + (r.promo || 0);
+  }
+  const days = Object.keys(by).sort();
+  if (!days.length) { box.hidden = true; return; }
+  let total = 0;
+  const lbl = k => { const d = new Date(dayStart(k)), n = Math.round((d - new Date(dayStart(tk))) / 864e5); return (n === 0 ? '오늘' : n === 1 ? '내일' : (d.getMonth() + 1) + '.' + d.getDate()) + '<small> ' + (d.getMonth() + 1) + '.' + d.getDate() + ' ' + DOW[d.getDay()] + '</small>'; };
+  const rowsH = days.map(k => {
+    const parts = Object.entries(by[k]).map(([p, g]) => [p, stlDed(g).pay]); const sum = parts.reduce((s, x) => s + x[1], 0); total += sum;
+    return '<div class="pr"><span class="d">' + lbl(k) + '</span><span class="pl">' + parts.map(([p, v]) => '<i style="background:' + pcol(p) + '"></i>' + esc(p) + ' ' + won(v)).join('<br>') + '</span><b>' + won(sum) + '</b></div>';
+  }).join('');
+  box.innerHTML = '<div class="ph"><b>입금 예정</b><span>총 <em>' + won(total) + '원</em></span></div>' + rowsH + '<p class="mut pn">공제를 뺀 예상 금액이에요. 배민은 월·화→목·금, 수·목→다음 주 월·화, 금~일→수 / 쿠팡은 수~화 한 주 분을 금요일에 지급해요. 휴일이면 다음 영업일로 미뤄요.</p>';
+  box.hidden = false;
+}
 { const sh = $('#addSheet'), op = () => sh.classList.add('show'), cl = () => sh.classList.remove('show');
   $('#fab').onclick = op; $('#addClose').onclick = cl; sh.onclick = e => { if (e.target === sh) cl(); };
   sh.addEventListener('click', e => { if (e.target.closest('#iSave,#cSave,#shotSave')) setTimeout(cl, 400); }); }
