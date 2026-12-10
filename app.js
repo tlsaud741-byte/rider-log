@@ -249,38 +249,7 @@ function nativeUiOn(t0, pausedNow) {
 }
 window.nativeMsg = m => toast(m, 7000);
 window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
-/* ---------- 앱 안 업데이트 알림 (안드로이드 앱만) ---------- */
-// 새 빌드가 나오면 위쪽에 알림 막대를 띄우고, 누르면 받아서 설치 화면을 연다. 같은 서명 키라 기록은 그대로 남는다.
-const UPD = { url: '', build: 0, checkedAt: 0, closed: 0 };
-window.updateMsg = m => toast(m, 7000);
-async function checkUpdate(force) {
-  if (!NATIVE || !Android.installUpdate) return;
-  if (!force && Date.now() - UPD.checkedAt < 3600e3) return;
-  UPD.checkedAt = Date.now();
-  try {
-    const cur = Number(String(nstat().version || '').split('.').pop()) || 0;
-    const r = await fetch('https://api.github.com/repos/tlsaud741-byte/rider-log/releases/tags/app', { headers: { Accept: 'application/vnd.github+json' } });
-    if (!r.ok) return;
-    const d = await r.json();
-    const n = Number((String(d.body || '').match(/빌드\s*(\d+)/) || [])[1]) || 0;
-    const a = (d.assets || []).find(x => /\.apk$/.test(x.name));
-    if (!n || !a || n <= cur || n === UPD.closed) return;
-    UPD.url = a.browser_download_url; UPD.build = n;
-    $('#updTxt').textContent = '새 버전이 나왔어요 (빌드 ' + n + ')';
-    $('#updBar').hidden = false;
-  } catch (e) { /* 인터넷이 없으면 조용히 넘어간다 */ }
-}
-$('#updGo').onclick = () => {
-  const r = Android.installUpdate(UPD.url);
-  if (r === 'perm') toast('이 앱의 "앱 설치 허용"을 켜고 돌아와 다시 눌러 주세요.', 7000);
-  else if (r === 'ok') toast('받는 중이에요. 끝나면 설치 화면이 떠요. 설치하면 기록은 그대로예요.', 7000);
-  else if (String(r).startsWith('browser:')) toast('브라우저로 받아요. 받은 파일을 눌러 설치해 주세요. (' + String(r).slice(8, 90) + ')', 9000);
-  else toast('업데이트를 시작하지 못했어요 (' + String(r).slice(0, 60) + '). 자료 탭의 다운로드 주소로 받아 주세요.', 9000);
-};
-$('#updX').onclick = () => { $('#updBar').hidden = true; UPD.closed = UPD.build; };
-setTimeout(() => checkUpdate(true), 4000);
-
-window.nativeResume = () => { if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); checkUpdate(false); };
+window.nativeResume = () => { if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
 async function restoreNative(st) {
   S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now(), !!st.paused); await syncNative(); kgArm().catch(() => { });
 }
