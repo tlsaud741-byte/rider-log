@@ -56,7 +56,7 @@ test('hard brake needs at least 10 km/h and deceleration strictly above 6 m/s²'
   assert.equal(H.brakeFromFixes(fix(1_000, null), fix(2_000, 0)), null);
 });
 
-test('hard swerve is rotation rate strictly above 80 °/s', () => {
+test('hard swerve needs riding speed, a sustained heading change, and a cooldown', () => {
   assert.equal(H.SWERVE_DPS, 80);
   assert.equal(H.rotationDps(0, 0, 80), 80);
   assert.equal(H.isHardSwerve(80), false);
@@ -66,6 +66,59 @@ test('hard swerve is rotation rate strictly above 80 °/s', () => {
   assert.equal(H.isHardSwerve(H.rotationDps(60, 60, 0)), true);
   assert.equal(H.rotationDps(80, null, 0), null);
   assert.equal(H.rotationDps(Number.NaN, 0, 0), null);
+
+  const bearings = [{ t: 0, hdg: 0, acc: 5 }, { t: 1000, hdg: 12, acc: 5 }];
+  assert.equal(H.keepSwerve(90, 20 / 3.6, H.headingTurn(bearings, 1000), 9000), true);
+  assert.equal(H.keepSwerve(90, 14 / 3.6, H.headingTurn(bearings, 1000), 9000), false);
+  assert.equal(H.keepSwerve(80, 30 / 3.6, H.headingTurn(bearings, 1000), 9000), false);
+  assert.equal(H.keepSwerve(90, 30 / 3.6, H.headingTurn([{ t: 0, hdg: 0, acc: 5 }, { t: 1000, hdg: 4, acc: 5 }], 1000), 9000), false);
+  assert.equal(H.keepSwerve(90, 30 / 3.6, H.headingTurn(bearings, 1000), 8000), false);
+  const state = { last: 0 };
+  assert.equal(H.noteSwerve(state, { t: 1000, dps: 90, speedMps: 6 }, bearings).kind, 'swerve');
+  assert.equal(H.noteSwerve(state, { t: 5000, dps: 120, speedMps: 6 }, [{ t: 4000, hdg: 12, acc: 5 }, { t: 5000, hdg: 30, acc: 5 }]), null);
+});
+
+test('a bump while stopped or during a mount snap is not a road bump', () => {
+  const state = { last: 0, holdUntil: 0, prev: null, pending: null };
+  const level = { gx: 0, gy: 0, gz: 9.8 };
+  assert.equal(H.noteBump(state, { t: 1000, ms2: 20, ...level, speedMps: 0.2 }, 12), null);
+  H.noteBump(state, { t: 2500, ms2: 0, ...level, speedMps: 0.2 }, 12);
+  assert.equal(state.pending, null);
+  const riding = { gx: 0, gy: 0, gz: 9.8, speedMps: 4 };
+  assert.equal(H.noteBump(state, { t: 3000, ms2: 20, ...riding }, 12), null);
+  assert.ok(state.pending);
+  assert.equal(H.noteBump(state, { t: 4000, ms2: 0, ...riding }, 12).kind, 'bump');
+  const snap = { last: 0, holdUntil: 0, prev: { t: 5000, gx: 0, gy: 0, gz: 9.8 }, pending: { t: 5200, ms2: 40, g: 4, spd: 5, kind: 'bump' } };
+  assert.equal(H.noteBump(snap, { t: 5600, ms2: 1, gx: 9.8, gy: 0, gz: 0, speedMps: 5 }, 12), null);
+  assert.equal(snap.pending, null);
+  assert.ok(snap.holdUntil > 5600);
+});
+
+test('a visit counts only after a walk, and a long wait is the pickup', () => {
+  const ride = (t, lat, spd) => ({ t: t, trip: 1, lat: lat, lon: 126.9, acc: 5, spd: spd });
+  const stop = (t0, sec, lat) => {
+    const rows = [ride(t0 - 5000, 37.5, 6), ride(t0 - 2000, 37.5, 5)];
+    for (let s = 0; s <= sec; s++) rows.push(ride(t0 + s * 1000, s > 8 && s < 20 ? lat : 37.5, s > 8 && s < 20 ? 1.2 : 0.1));
+    rows.push(ride(t0 + (sec + 1) * 1000, 37.5008, 4));
+    rows.push(ride(t0 + (sec + 2) * 1000, 37.5012, 4));
+    rows.push(ride(t0 + (sec + 3) * 1000, 37.5016, 4));
+    return rows;
+  };
+  const walked = H.findVisits(stop(1_000_000, 70, 37.50025), []);
+  assert.equal(walked.length, 1);
+  assert.equal(walked[0].kind, 'delivery');
+  assert.ok(walked[0].walk >= 12);
+  const waited = H.findVisits(stop(2_000_000, 300, 37.50025), []);
+  assert.equal(waited[0].kind, 'pickup');
+  const sat = [];
+  sat.push(ride(3_000_000, 37.5, 6));
+  for (let s = 0; s <= 200; s++) sat.push(ride(3_010_000 + s * 1000, 37.5, 0));
+  sat.push(ride(3_220_000, 37.5008, 4), ride(3_221_000, 37.5012, 4), ride(3_222_000, 37.5016, 4));
+  assert.equal(H.findVisits(sat, []).length, 0);
+  assert.equal(H.deliveryCount(walked.concat(waited)), 1);
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /deliveryCount\(findVisits\(pts, gaps\)\)/);
+  assert.match(app, /d\.cnt \? d\.cnt \+ '건' : '–', '배달'/);
 });
 
 test('clip match uses filename time in Korea and the phone-to-camera skew', () => {
@@ -98,7 +151,7 @@ test('clip match uses filename time in Korea and the phone-to-camera skew', () =
 test('storage names and the signing key stay put', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const keys = [...app.matchAll(/localStorage\.(?:getItem|setItem|removeItem)\(\s*'([^']*)'/g)].map(m => m[1]);
-  const pin = ['dFee', 'dIns', 'dTax', 'gKm', 'gMon', 'hexOn', 'gStep', 'gVoice', 'interT', 'openTrip', 'plat', 'rawOn', 'sens2', 'tipDone'];
+  const pin = ['dFee', 'dIns', 'dTax', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'gWeek', 'golmokDong', 'hexOn', 'interT', 'openTrip', 'plat', 'rawOn', 'sens2', 'stlP', 'tipDone'];
   for (const key of keys) assert.ok(pin.includes(key), key);
   for (const key of pin) assert.ok(app.includes("'" + key + "'"), key);
   assert.match(app, /indexedDB\.open\('golmok', 1\)/);
@@ -116,7 +169,13 @@ test('storage names and the signing key stay put', () => {
 
   const watch = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/HazardWatch.java'], { encoding: 'utf8' });
   assert.match(watch, /SWERVE_DPS = 80/);
-  assert.match(watch, /QUIET_MS = 1500/);
+  assert.match(watch, /SWERVE_MIN_KMH = 15/);
+  assert.match(watch, /SWERVE_HEADING_DEG = 10/);
+  assert.match(watch, /SWERVE_COOLDOWN_MS = 8000/);
+  const rec = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/RecService.java'], { encoding: 'utf8' });
+  assert.match(rec, /BUMP_MIN_KMH = 8/);
+  assert.match(rec, /HANDLE_DEG = 35/);
+  assert.match(rec, /BUMP_CONFIRM_MS = 1000/);
   const box = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/Blackbox.java'], { encoding: 'utf8' });
   assert.match(box, /192\.72\.1\.1/);
   assert.match(box, /MotoDV_/);
@@ -229,4 +288,66 @@ test('failed download on an overnight trip still shows retry for that day', () =
   assert.match(click, /failedRetryDays\(/);
   assert.match(click, /dayRange\('bumps', day\)/);
   assert.doesNotMatch(click, /dayRange\('bumps', today\(\)\)/);
+});
+
+test('2026-12-09 ride replay', () => {
+  const zip = '/cursor/stores/self/uploads/1b652308e415e6d11e1dd5bed3a50045e03943b6ae288a139607482b3bca4910.zip';
+  const rawPath = '/cursor/stores/self/uploads/bc47ac9cb9e08c5f1be667a15b25d226ca5327670e47ba9984b401c224dfe364.csv';
+  if (!fs.existsSync(zip) || !fs.existsSync(rawPath)) return;
+  const { execFileSync } = require('node:child_process');
+  const dir = fs.mkdtempSync('/tmp/golmok-ride-');
+  execFileSync('unzip', ['-qo', zip, 'points.csv', 'bumps.csv', '-d', dir]);
+  const rows = file => {
+    const lines = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\n/).filter(Boolean);
+    const head = lines[0].split(',').map(h => h.replace(/^\uFEFF/, ''));
+    return lines.slice(1).map(line => {
+      const cols = line.split(',');
+      const o = {};
+      head.forEach((h, i) => { o[h] = cols[i] || ''; });
+      return o;
+    });
+  };
+  const pts = rows(path.join(dir, 'points.csv')).map(r => ({
+    t: Date.parse(r.time), trip: Number(r.trip), lat: +r.lat, lon: +r.lon,
+    acc: r.acc === '' ? null : +r.acc, spd: r.spd === '' ? null : +r.spd, hdg: r.hdg === '' ? null : +r.hdg
+  }));
+  const visits = H.findVisits(pts, []);
+  assert.equal(visits.length, 17);
+  assert.equal(visits.filter(v => v.kind === 'pickup').length, 2);
+  assert.equal(H.deliveryCount(visits), 15);
+  assert.equal(visits.filter(v => v.walk < 12).length, 0);
+  const sw = rows(path.join(dir, 'bumps.csv')).filter(b => b.kind === 'swerve');
+  assert.equal(sw.length, 1173);
+  const speedAt = t => {
+    let lo = 0, hi = pts.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (pts[m].t < t) lo = m + 1; else hi = m; }
+    let best = null, bd = 1e18;
+    for (let i = Math.max(0, lo - 6); i < Math.min(pts.length, lo + 7); i++) {
+      const p = pts[i];
+      if (p.spd == null || (p.acc != null && p.acc > 35)) continue;
+      const d = Math.abs(p.t - t);
+      if (d < bd) { bd = d; best = p.spd; }
+    }
+    return best != null && bd <= 2500 ? best : null;
+  };
+  const swState = { last: 0 };
+  let swerve = 0;
+  for (const e of sw) if (H.noteSwerve(swState, { t: Date.parse(e.time), dps: +e.dps, speedMps: speedAt(Date.parse(e.time)) }, pts)) swerve++;
+  assert.equal(swerve, 6);
+  const bumpState = { last: 0, holdUntil: 0, prev: null, pending: null };
+  let bumps = 0, lastT = 0;
+  const text = fs.readFileSync(rawPath, 'utf8');
+  const lines = text.split(/\n/);
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i]) continue;
+    const c = lines[i].split(',');
+    const t = +c[0];
+    lastT = t;
+    const hit = H.noteBump(bumpState, { t: t, ms2: Math.hypot(+c[2], +c[3], +c[4]), gx: +c[5], gy: +c[6], gz: +c[7], speedMps: speedAt(t) }, 12);
+    if (hit) bumps++;
+  }
+  if (H.noteBump(bumpState, { t: lastT + 2000, ms2: 0, gx: 0, gy: 0, gz: 9.8, speedMps: 0 }, 12)) bumps++;
+  assert.equal(bumps, 45);
+  const recordedBumps = rows(path.join(dir, 'bumps.csv')).filter(b => b.kind === 'bump').length;
+  assert.equal(recordedBumps, 209);
 });

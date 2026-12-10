@@ -67,8 +67,8 @@ setInterval(() => flush().catch(e => toast('저장 오류: ' + e.message)), 5000
 
 /* ---------- 기록 상태 ---------- */
 const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip: null, watch: null, last: null, lastGood: null, dist: 0, bumps: 0, stops: 0, fix: null, wake: null, timer: null, hiddenAt: 0 };
-const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0 };
-const HZ = { prev: null, lastBrake: 0, lastSwerve: 0 };
+const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
+const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
 let sens = Number(localStorage.getItem('sens2') || 12); // 12m/s²≈1.2g (첫 실주행에서 7은 너무 예민했음)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -94,20 +94,23 @@ function onMotion(e) {
   rawPush(a, g && g.x != null ? g : null);
   if (!M.on) { M.on = true; setPill('#pSen', '센서 켜짐', 'on'); }
   const now = Date.now();
-  if (!NATIVE && S.rec && !S.paused && GolmokHazard.isBump(m, sens) && GolmokHazard.quietOpen(now, M.lastBump, GolmokHazard.BUMP_QUIET_MS)) {
-    M.lastBump = now; S.bumps++; $('#nBump').textContent = S.bumps;
+  if (!NATIVE && S.rec && !S.paused) {
     const f = S.fix;
-    const rec = { t: now, trip: S.trip, kind: 'bump', g: +(m / 9.81).toFixed(2), ms2: +m.toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null };
-    put('bumps', rec);
-    showLiveHz(rec);
+    const bump = GolmokHazard.noteBump(M.bump, { t: now, ms2: m, gx: g && g.x != null ? g.x : null, gy: g && g.y != null ? g.y : null, gz: g && g.z != null ? g.z : null, speedMps: f && typeof f.spd === 'number' ? f.spd : null }, sens);
+    if (bump) {
+      S.bumps++; $('#nBump').textContent = S.bumps;
+      const rec = { t: now, trip: S.trip, kind: 'bump', g: bump.g, ms2: +m.toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null };
+      put('bumps', rec);
+      showLiveHz(rec);
+    }
   }
   if (!NATIVE && S.rec && !S.paused && e.rotationRate) {
     const rr = e.rotationRate;
     const dps = GolmokHazard.rotationDps(rr.alpha, rr.beta, rr.gamma);
-    if (dps != null && GolmokHazard.isHardSwerve(dps) && GolmokHazard.quietOpen(now, HZ.lastSwerve, GolmokHazard.EVENT_QUIET_MS)) {
-      HZ.lastSwerve = now;
-      const f = S.fix;
-      const rec = { t: now, trip: S.trip, kind: 'swerve', dps: +dps.toFixed(1), rra: +rr.alpha.toFixed(1), rrb: +rr.beta.toFixed(1), rrg: +rr.gamma.toFixed(1), ms2: +m.toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null };
+    const f = S.fix;
+    const sw = dps == null ? null : GolmokHazard.noteSwerve(HZ, { t: now, dps: dps, speedMps: f && typeof f.spd === 'number' ? f.spd : null }, HZ.bears);
+    if (sw) {
+      const rec = { t: now, trip: S.trip, kind: 'swerve', dps: +dps.toFixed(1), net: sw.net, rra: +rr.alpha.toFixed(1), rrb: +rr.beta.toFixed(1), rrg: +rr.gamma.toFixed(1), ms2: +m.toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null };
       put('bumps', rec);
       showLiveHz(rec);
     }
@@ -137,6 +140,7 @@ function onPos(p) {
   const tracked = GolmokHazard.trackSpeed(gpsSpd, fallback);
   const pt = { t, trip: S.trip, lat: +f.lat.toFixed(7), lon: +f.lon.toFixed(7), acc: f.acc, alt: f.alt == null ? null : +f.alt.toFixed(1), spd: tracked.spd == null ? null : +tracked.spd.toFixed(2), hdg: f.hdg == null || isNaN(f.hdg) ? null : Math.round(f.hdg), ...(tracked.gps ? {} : { gps: false }), ...takeMotion() };
   buf.push(pt); S.last = pt; noteFix(pt);
+  if (pt.hdg != null) { HZ.bears.push({ t: pt.t, hdg: pt.hdg, acc: pt.acc }); if (HZ.bears.length > 8) HZ.bears.shift(); }
   $('#nDist').textContent = (S.dist / 1000).toFixed(1);
   $('#nSpd').textContent = pt.spd == null ? '–' : Math.round(pt.spd * 3.6);
   kgCheck(); kgRecUI(kgBase + S.dist);
@@ -178,8 +182,8 @@ async function syncNative() {
     if (k === 'p') { buf.push(x); S.last = x; S.fix = { lat: x.lat, lon: x.lon, acc: x.acc, t: x.t }; if (live) live.addPoint(x); noteFix(x); }
     else if (k === 'b') await put('bumps', x);
     else if (k === 'h') {
-      if (x.kind === 'swerve' && !GolmokHazard.quietOpen(x.t, HZ.lastSwerve, GolmokHazard.EVENT_QUIET_MS)) continue;
-      if (x.kind === 'swerve') HZ.lastSwerve = x.t;
+      if (x.kind === 'swerve' && !GolmokHazard.quietOpen(x.t, HZ.last, GolmokHazard.SWERVE_COOLDOWN_MS)) continue;
+      if (x.kind === 'swerve') { HZ.last = x.t; HZ.lastSwerve = x.t; }
       await put('bumps', x);
       showLiveHz(x);
     }
@@ -245,37 +249,7 @@ function nativeUiOn(t0, pausedNow) {
 }
 window.nativeMsg = m => toast(m, 7000);
 window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
-/* ---------- 앱 안 업데이트 알림 (안드로이드 앱만) ---------- */
-// 새 빌드가 나오면 위쪽에 알림 막대를 띄우고, 누르면 받아서 설치 화면을 연다. 같은 서명 키라 기록은 그대로 남는다.
-const UPD = { url: '', build: 0, checkedAt: 0, closed: 0 };
-window.updateMsg = m => toast(m, 7000);
-async function checkUpdate(force) {
-  if (!NATIVE || !Android.installUpdate) return;
-  if (!force && Date.now() - UPD.checkedAt < 3600e3) return;
-  UPD.checkedAt = Date.now();
-  try {
-    const cur = Number(String(nstat().version || '').split('.').pop()) || 0;
-    const r = await fetch('https://api.github.com/repos/tlsaud741-byte/rider-log/releases/tags/app', { headers: { Accept: 'application/vnd.github+json' } });
-    if (!r.ok) return;
-    const d = await r.json();
-    const n = Number((String(d.body || '').match(/빌드\s*(\d+)/) || [])[1]) || 0;
-    const a = (d.assets || []).find(x => /\.apk$/.test(x.name));
-    if (!n || !a || n <= cur || n === UPD.closed) return;
-    UPD.url = a.browser_download_url; UPD.build = n;
-    $('#updTxt').textContent = '새 버전이 나왔어요 (빌드 ' + n + ')';
-    $('#updBar').hidden = false;
-  } catch (e) { /* 인터넷이 없으면 조용히 넘어간다 */ }
-}
-$('#updGo').onclick = () => {
-  const r = Android.installUpdate(UPD.url);
-  if (r === 'perm') toast('이 앱의 "앱 설치 허용"을 켜고 돌아와 다시 눌러 주세요.', 7000);
-  else if (r === 'ok') toast('받는 중이에요. 끝나면 설치 화면이 떠요. 설치하면 기록은 그대로예요.', 7000);
-  else toast('업데이트를 시작하지 못했어요. 자료 탭의 다운로드 주소로 받아 주세요.', 7000);
-};
-$('#updX').onclick = () => { $('#updBar').hidden = true; UPD.closed = UPD.build; };
-setTimeout(() => checkUpdate(true), 4000);
-
-window.nativeResume = () => { if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); checkUpdate(false); };
+window.nativeResume = () => { if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
 async function restoreNative(st) {
   S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now(), !!st.paused); await syncNative(); kgArm().catch(() => { });
 }
@@ -631,10 +605,13 @@ $('#sSave').onclick = async () => {
 /* ---------- 오늘 요약 ---------- */
 async function renderToday() {
   const k = today();
-  const [trips, inc, stops, bumps] = await Promise.all([dayRange('trips', k), dayRange('income', k), dayRange('stops', k), dayRange('bumps', k)]);
+  const [trips, inc, stops, bumps, pts, gaps] = await Promise.all([dayRange('trips', k), dayRange('income', k), dayRange('stops', k), dayRange('bumps', k), dayRange('points', k), dayRange('gaps', k)]);
+  if (k === today()) pts.push(...buf);
   let dist = 0, ms = 0; for (const t of trips) { dist += t.dist || 0; ms += (t.end || Date.now()) - t.t; }
   if (S.rec) dist += 0; // 진행 중 거리는 위 숫자판에
-  const sum = inc.filter(x => x.kind !== 'cost').reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), cnt = inc.reduce((a, b) => a + (b.cnt || 0), 0);
+  const sum = inc.filter(x => x.kind !== 'cost').reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0);
+  const typed = inc.reduce((a, b) => a + (b.cnt || 0), 0);
+  const cnt = typed || GolmokHazard.deliveryCount(findVisits(pts, gaps));
   kgRecUI(dist + (S.rec ? S.dist : 0)); kgIncUI(dist + (S.rec ? S.dist : 0));
   $('#dDist').textContent = (dist / 1000).toFixed(1); $('#dTime').textContent = hms(ms); $('#dInc').textContent = won(sum);
   $('#nStop').textContent = stops.length;
@@ -742,6 +719,8 @@ async function renderIncome() {
   const all = await range('income'); all.sort((a, b) => b.t - a.t);
   $('#incList').innerHTML = all.length ? all.slice(0, 150).map(x => '<li><div><b>' + esc(x.day) + '</b> ' + esc(x.plat) + (x.kind === 'cost' ? ' <span class="mut">비용</span>' : (x.cnt ? ' · ' + esc(x.cnt) + '건' : '')) + (x.memo ? '<br><span class="mut">' + esc(x.memo) + '</span>' : '') + '</div><span class="amt' + (x.kind === 'cost' ? ' danger' : '') + '">' + (x.kind === 'cost' ? '−' : '') + won(x.amt + (x.promo || 0)) + '원</span><button class="x" data-del="' + x.id + '">지우기</button></li>').join('') : '<li class="empty">아직 내역이 없어요. 위에서 오늘 번 돈을 적어 보세요.</li>';
   await renderDash();
+  await renderStl().catch(() => { });
+  await renderPay().catch(() => { });
   renderToday();
 }
 function grossOf(rows) { return rows.filter(r => r.kind !== 'cost').reduce((a, r) => a + (r.amt || 0) + (r.promo || 0), 0); }
@@ -752,6 +731,7 @@ async function renderDash() {
   let ms = 0, dist = 0; for (const t of dTrips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
   const h = ms / 36e5;
   $('#todayEarn').textContent = won(gross) + '원';
+  { const tc = dRows.filter(r => r.kind !== 'cost').reduce((s, r) => s + (r.cnt || 0), 0); $('#todayCnt').textContent = tc ? tc + '건 · 건당 ' + won(gross / tc) : '아직 적은 수입이 없어요'; }
   $('#todayDist').textContent = (dist / 1000).toFixed(1);
   $('#todayTime').textContent = hms(ms);
   $('#todayHour').textContent = h > 0.05 && gross ? won(Math.round(gross / h)) : '–';
@@ -783,13 +763,172 @@ async function renderDash() {
   $('#weekBars').setAttribute('aria-label', labels.map((l, i) => l + ' ' + won(byDay[i]) + '원').join(', '));
   $('#weekNote').hidden = weekGross > 0;
 }
+/* ===== 정산 보기: 일·주·월·년 (같은 자료를 기준만 바꿔 보여 준다. 새 저장 자료는 주간 목표 'gWeek' 하나뿐) ===== */
+let stlP = localStorage.getItem('stlP') || 'month', stlF = 'all', stlOff = 0, stlM = 'amt', stlPromo = true, stlSel = '';
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const pcol = p => ({ '배민': '#2AC1BC', '쿠팡이츠': '#5B9DFF' }[p] || '#9AA0A8');
+const kOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const nz = n => n ? won(n) : '–';
+function stlSpan() {
+  const t = new Date(), base = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  let a, b, label;
+  if (stlP === 'day') { a = new Date(base); a.setDate(a.getDate() + stlOff); b = new Date(a); label = (a.getMonth() + 1) + '월 ' + a.getDate() + '일 (' + DOW[a.getDay()] + ')'; }
+  else if (stlP === 'week') { a = new Date(base); a.setDate(a.getDate() - ((base.getDay() + 6) % 7) + stlOff * 7); b = new Date(a); b.setDate(b.getDate() + 6); label = (a.getMonth() + 1) + '.' + pad(a.getDate()) + ' ~ ' + (b.getMonth() + 1) + '.' + pad(b.getDate()) + ' (월~일)'; }
+  else if (stlP === 'month') { a = new Date(base.getFullYear(), base.getMonth() + stlOff, 1); b = new Date(a.getFullYear(), a.getMonth() + 1, 0); label = a.getFullYear() + '년 ' + (a.getMonth() + 1) + '월'; }
+  else { a = new Date(base.getFullYear() + stlOff, 0, 1); b = new Date(a.getFullYear(), 11, 31); label = a.getFullYear() + '년'; }
+  return { a, b, label, base };
+}
+function stlAgg(map, a, b) {
+  const o = { a: 0, p: 0, c: 0, days: 0, byP: {} };
+  for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
+    const x = map[kOf(d)]; if (!x) continue;
+    o.a += x.a; o.p += x.p; o.c += x.c; if (x.a + x.p > 0) o.days++;
+    for (const [p, v] of Object.entries(x.byP)) { const q = o.byP[p] ||= { a: 0, p: 0, c: 0 }; q.a += v.a; q.p += v.p; q.c += v.c; }
+  }
+  return o;
+}
+function stlDed(g) { const d = D(), tax = Math.floor(g * d.tax / 100 / 10) * 10, ins = Math.round(g * d.ins / 100), fee = Math.round(g * d.fee / 100); return { tax, ins, fee, sum: tax + ins + fee, pay: g - tax - ins - fee, rate: d.tax + d.ins + d.fee }; }
+function stlVal(x) { if (!x) return 0; const g = x.a + (stlPromo ? x.p : 0); return stlM === 'cnt' ? x.c : stlM === 'unit' ? (x.c ? Math.round(g / x.c) : 0) : g; }
+function stlFmt(v) { if (!v) return ''; return stlM === 'cnt' ? v + '건' : stlM === 'unit' ? (v / 1000).toFixed(1) + '천' : (v / 10000).toFixed(1) + '만'; }
+const stlUnitTxt = () => stlM === 'cnt' ? '단위: 건' : stlM === 'unit' ? '단위: 천원 (건당)' : '단위: 만원';
+const stlMetricBtns = () => '<div class="stlSeg" role="group" aria-label="보기 기준">' + [['amt', '금액'], ['cnt', '건수'], ['unit', '단가']].map(([k, l]) => '<button type="button" data-act="m" data-v="' + k + '"' + (stlM === k ? ' class="sel"' : '') + '>' + l + '</button>').join('') + '</div>';
+function stlDetail(o) {
+  const g = o.a + o.p, de = stlDed(g), u = o.c ? Math.round(g / o.c) : 0;
+  const r = (l, v, c = '') => '<div class="' + c + '"><span>' + l + '</span><b>' + v + '</b></div>';
+  return '<div class="stlDet"><div>' + r('배달금액', won(g) + '원') + r('프로모션', won(o.p) + '원') + r('배달건수', o.c + '건') + r('배달단가', won(u) + '원') + r('하루 평균', o.days ? won(g / o.days) + '원' : '–') + '</div><div>' +
+    r('원천세', won(de.tax) + '원') + (de.ins ? r('고용·산재보험', won(de.ins) + '원') : '') + (de.fee ? r('기타 수수료', won(de.fee) + '원') : '') + r('공제합계', won(de.sum) + '원', 'neg') + r('지급예정', won(de.pay) + '원', 'pay') + '</div></div>';
+}
+function stlPlatRows(o) {
+  const es = Object.entries(o.byP).sort((x, y) => (y[1].a + y[1].p) - (x[1].a + x[1].p));
+  if (!es.length) return '<p class="mut">이 기간에 적은 수입이 없어요.</p>';
+  return es.map(([p, v]) => { const g = v.a + v.p; return '<div class="stlPl"><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(g) + '원</b><span>' + v.c + '건 (' + won(v.c ? g / v.c : 0) + ')</span>' + (v.p ? '<em>+' + won(v.p) + '</em>' : '') + '</div>'; }).join('');
+}
+async function renderStl() {
+  const box = $('#stlBody'); if (!box) return;
+  $$('#stlP button').forEach(b => b.classList.toggle('sel', b.dataset.v === stlP));
+  $$('#stlF button').forEach(b => b.classList.toggle('sel', b.dataset.f === stlF));
+  const { a, b, label, base } = stlSpan();
+  $('#stlLbl').textContent = label; $('#stl').classList.toggle('off', stlOff !== 0);
+  $('#stlNext').disabled = stlOff >= 0;
+  const [rows, trips] = await Promise.all([range('income'), range('trips', a.getTime(), b.getTime() + 864e5 - 1)]);
+  const map = {};
+  for (const r of rows) {
+    if (r.kind === 'cost' || (stlF !== 'all' && r.plat !== stlF)) continue;
+    const k = r.day || dayKey(r.t), x = map[k] ||= { a: 0, p: 0, c: 0, byP: {}, list: [] }, q = x.byP[r.plat] ||= { a: 0, p: 0, c: 0 };
+    x.a += r.amt || 0; x.p += r.promo || 0; x.c += r.cnt || 0; q.a += r.amt || 0; q.p += r.promo || 0; q.c += r.cnt || 0; x.list.push(r);
+  }
+  const o = stlAgg(map, a, b), g = o.a + o.p, de = stlDed(g), d = D();
+  let ms = 0, dist = 0; for (const t of trips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
+  const gWeek = num(localStorage.getItem('gWeek'), 0);
+  const goal = stlP === 'month' ? d.goal : stlP === 'week' ? gWeek : 0;
+  const pct = goal > 0 ? Math.min(100, g / goal * 100) : 0;
+  // 남은 날 (지금 보는 기간이 이번일 때만)
+  let rem = 0; if (stlOff === 0 && (stlP === 'month' || stlP === 'week')) { for (const x = new Date(base); x <= b; x.setDate(x.getDate() + 1)) { if (x > base || !(map[kOf(x)] && map[kOf(x)].a + map[kOf(x)].p > 0)) rem++; } }
+  const u = o.c ? Math.round(g / o.c) : 0, es = Object.entries(o.byP).sort((x, y) => (y[1].a + y[1].p) - (x[1].a + x[1].p));
+  let h = '<div class="stlHero"><span class="hl">' + ({ day: '오늘', week: '이번 주', month: '이번 달', year: '올해' }[stlP]) + (stlOff ? ' 기간' : '') + ' 수입</span><b>' + won(g) + '<small>원</small></b>' +
+    '<div class="hs"><span>' + o.c + '건</span><span>건당 ' + won(u) + '</span><span class="neg">공제 −' + won(de.sum) + '</span><span class="pay">실수령 ' + won(de.pay) + '</span></div>' +
+    (goal > 0 ? '<div class="gbar"><i style="width:' + pct + '%"></i></div><div class="gtxt"><b>' + pct.toFixed(0) + '%</b> 목표 ' + won(goal) + '원' + (goal > g ? ' · 남은 ' + won(goal - g) + '원' : ' · 달성!') + '</div>' : '') +
+    (es.length ? '<div class="mix">' + es.map(([p, v]) => '<i style="flex:' + Math.max(1, v.a + v.p) + ';background:' + pcol(p) + '"></i>').join('') + '</div><div class="mixLg">' + es.map(([p, v]) => '<span><i style="background:' + pcol(p) + '"></i>' + esc(p) + ' <b>' + won(v.a + v.p) + '</b>' + (v.p ? ' <em>+' + won(v.p) + '</em>' : '') + '<small> ' + v.c + '건</small></span>').join('') + '</div>' : '<p class="mut" style="margin:10px 0 0">이 기간에 적은 수입이 없어요.</p>') + '</div>';
+  const st = (l, v, s = '') => '<div><span>' + l + '</span><b>' + v + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</div>';
+  h += '<div class="stlStats">' + (stlP === 'day'
+    ? st('시간당', ms > 18e5 && g ? won(g / (ms / 36e5)) : '–') + st('운행거리', (dist / 1000).toFixed(1) + 'km') + st('운행시간', hms(ms))
+    : st('일평균', o.days ? won(g / o.days) : '–', o.days + '일') + (stlP === 'year' || !(goal > 0 && rem) ? st('운행거리', (dist / 1000).toFixed(1) + 'km') : st('하루 필요', won(Math.max(0, goal - g) / rem), '남은 ' + rem + '일')) + st('운행시간', hms(ms))) + '</div>';
+  if (stlP === 'month') {
+    const first = a.getDay(), n = b.getDate(); let vals = []; for (let i = 1; i <= n; i++) vals.push(stlVal(map[kOf(new Date(a.getFullYear(), a.getMonth(), i))]));
+    const mx = Math.max(...vals, 1), tk = today();
+    h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 프로모</label></div>';
+    h += '<div class="stlCal">' + DOW.map((w, i) => '<b class="w' + (i === 0 ? ' su' : i === 6 ? ' sa' : '') + '">' + w + '</b>').join('');
+    for (let i = 0; i < first; i++) h += '<span></span>';
+    for (let i = 1; i <= n; i++) {
+      const k = kOf(new Date(a.getFullYear(), a.getMonth(), i)), v = vals[i - 1], dw = (first + i - 1) % 7;
+      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><i style="opacity:' + (v ? (0.10 + 0.36 * v / mx).toFixed(2) : 0) + '"></i><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em>' + (map[k] ? '<span class="dt">' + Object.keys(map[k].byP).map(p => '<span style="background:' + pcol(p) + '"></span>').join('') + '</span>' : '') + '<strong>' + stlFmt(v) + '</strong></button>';
+    }
+    h += '</div>';
+    if (stlSel && map[stlSel] && stlSel >= kOf(a) && stlSel <= kOf(b)) {
+      const x = map[stlSel], pd = new Date(dayStart(stlSel));
+      h += '<div class="stlPop"><h3>' + (pd.getMonth() + 1) + '월 ' + pd.getDate() + '일 (' + DOW[pd.getDay()] + ')</h3>' + Object.entries(x.byP).map(([p, v]) => '<div><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(v.a + v.p) + '원</b>' + (v.p ? '<em>+' + won(v.p) + '</em>' : '') + '<span>' + v.c + '건 (' + won(v.c ? (v.a + v.p) / v.c : 0) + ')</span></div>').join('') + '<div class="tot"><span class="n">합계</span><b>' + won(x.a + x.p) + '원</b>' + (x.p ? '<em>+' + won(x.p) + '</em>' : '') + '<span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')</span></div></div>';
+    } else if (stlSel) h += '<p class="mut">' + stlSel.slice(5).replace('-', '월 ') + '일에는 적은 수입이 없어요.</p>';
+    else h += '<p class="mut">날짜를 누르면 앱별 내역이 나와요.</p>';
+  } else if (stlP === 'week') {
+    h += '<label class="stlGoal"><span>주간 목표</span><input type="number" inputmode="numeric" id="gWeek" value="' + (gWeek || '') + '" placeholder="예: 1500000"></label>';
+    const wv = [0, 1, 2, 3, 4, 5, 6].map(i => { const dd = new Date(a); dd.setDate(dd.getDate() + i); const x = map[kOf(dd)]; return { dd, x, v: x ? x.a + x.p : 0 }; }), wmx = Math.max(...wv.map(r => r.v), 1);
+    h += '<div class="stlDays">' + wv.map(({ dd, x, v }) => { const k = kOf(dd), dw = dd.getDay(); return '<div class="wkRow' + (k === today() ? ' now' : '') + '"><span class="dn ' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + DOW[dw] + ' ' + dd.getDate() + '</span><div class="tr"><i style="width:' + (v ? Math.max(3, Math.round(v / wmx * 100)) : 0) + '%"></i></div><span class="v">' + (v ? won(v) + '<small>' + x.c + '건' + (x.p ? ' · +' + won(x.p) : '') + '</small>' : '<small>–</small>') + '</span></div>'; }).join('') + '</div>';
+  } else if (stlP === 'day') {
+    const x = map[kOf(a)];
+    h += '<h3 class="stlH">적은 내역</h3>' + (x ? x.list.map(r => '<div class="dayRow"><span class="dn"><i class="dot" style="background:' + pcol(r.plat) + '"></i>' + esc(r.plat) + '</span><b>' + won((r.amt || 0) + (r.promo || 0)) + '원</b><span>' + (r.cnt || 0) + '건</span>' + (r.promo ? '<em>+' + won(r.promo) + '</em>' : '') + (r.memo ? '<small class="mut">' + esc(r.memo) + '</small>' : '') + '</div>').join('') : '<p class="mut">이 날은 적은 수입이 없어요. 아래 "수입 적기"나 "스크린샷으로 입력"을 쓰세요.</p>');
+  } else {
+    const y = a.getFullYear(), mAgg = yy => [...Array(12)].map((_, m) => stlAgg(map, new Date(yy, m, 1), new Date(yy, m + 1, 0)));
+    // 작년 자료는 범위 밖일 수 있으니 따로 모은다
+    const all = {}; for (const r of rows) { if (r.kind === 'cost' || (stlF !== 'all' && r.plat !== stlF)) continue; const k = r.day || dayKey(r.t), x = all[k] ||= { a: 0, p: 0, c: 0, byP: {} }; x.a += r.amt || 0; x.p += r.promo || 0; x.c += r.cnt || 0; }
+    const cur = [...Array(12)].map((_, m) => stlAgg(all, new Date(y, m, 1), new Date(y, m + 1, 0))), prev = [...Array(12)].map((_, m) => stlAgg(all, new Date(y - 1, m, 1), new Date(y - 1, m + 1, 0)));
+    const v = x => stlVal({ a: x.a, p: x.p, c: x.c }), mx = Math.max(...cur.map(v), ...prev.map(v), 1);
+    const tot = arr => arr.reduce((s, x) => ({ a: s.a + x.a, p: s.p + x.p, c: s.c + x.c }), { a: 0, p: 0, c: 0 });
+    const tc = tot(cur), tp = tot(prev), tv = x => stlM === 'cnt' ? x.c + '건' : stlM === 'unit' ? won(x.c ? (x.a + (stlPromo ? x.p : 0)) / x.c : 0) + '원' : won(x.a + (stlPromo ? x.p : 0)) + '원';
+    h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 프로모 포함</label></div>';
+    h += '<div class="stlLegend"><div><i style="background:var(--lime)"></i>' + String(y).slice(2) + '년 <b>' + tv(tc) + '</b></div><div><i style="background:#6E747C"></i>' + String(y - 1).slice(2) + '년 <b>' + tv(tp) + '</b></div></div><p class="mut" style="text-align:right;margin:0 2px">' + stlUnitTxt() + '</p>';
+    h += '<div class="yBars">' + cur.map((x, m) => '<button type="button" data-act="gom" data-m="' + m + '"><div class="pair"><i class="o" style="height:' + (v(prev[m]) ? Math.max(4, Math.round(v(prev[m]) / mx * 100)) : 0) + '%"></i><i class="n" style="height:' + (v(x) ? Math.max(4, Math.round(v(x) / mx * 100)) : 0) + '%"></i></div><span>' + (m + 1) + '</span></button>').join('') + '</div>';
+    h += '<h3 class="stlH">월별 내역</h3>';
+    const lst = cur.map((x, m) => [x, m]).filter(([x]) => x.a + x.p > 0).reverse();
+    h += lst.length ? lst.map(([x, m]) => '<button type="button" class="monRow" data-act="gom" data-m="' + m + '"><span class="dn">' + String(y).slice(2) + '년 ' + pad(m + 1) + '월</span><b>' + won(x.a + x.p) + '원</b><span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')</span></button>').join('') : '<p class="mut">이 해에는 적은 수입이 없어요.</p>';
+  }
+  if (stlP !== 'day') h += '<details class="stlMore"' + (stlP === 'week' ? ' open' : '') + '><summary>' + (stlP === 'week' ? '앱별 이번 주 정산' : '공제·지급 자세히') + '</summary>' + (stlP === 'week' && Object.keys(o.byP).length ? Object.entries(o.byP).map(([p, v]) => '<h3 class="stlH"><i class="dot" style="background:' + pcol(p) + '"></i>' + esc(p) + '</h3>' + stlDetail({ a: v.a, p: v.p, c: v.c, days: Object.keys(map).filter(k => k >= kOf(a) && k <= kOf(b) && map[k].byP[p] && map[k].byP[p].a + map[k].byP[p].p > 0).length })).join('') : stlDetail(o)) + '</details>';
+  else h += '<details class="stlMore"><summary>공제·지급 자세히</summary>' + stlDetail(o) + '</details>';
+  box.innerHTML = h;
+}
+$('#stl').addEventListener('click', e => {
+  const t = e.target.closest('[data-act],#stlNext,#stlPrev,#stlNow,#stlP button,#stlF button'); if (!t) return;
+  if (t.id === 'stlNext') stlOff++; else if (t.id === 'stlPrev') stlOff--; else if (t.id === 'stlNow') { stlOff = 0; stlSel = ''; }
+  else if (t.parentElement && t.parentElement.id === 'stlF') { stlF = t.dataset.f; stlSel = ''; }
+  else if (t.parentElement && t.parentElement.id === 'stlP') { stlP = t.dataset.v; stlOff = 0; stlSel = ''; localStorage.setItem('stlP', stlP); }
+  else {
+    const a = t.dataset.act;
+    if (a === 'm') stlM = t.dataset.v;
+    else if (a === 'sel') stlSel = stlSel === t.dataset.k ? '' : t.dataset.k;
+    else if (a === 'gom') { const s = stlSpan(); stlOff = (s.a.getFullYear() - s.base.getFullYear()) * 12 + Number(t.dataset.m) - s.base.getMonth(); stlP = 'month'; stlSel = ''; localStorage.setItem('stlP', stlP); }
+    else if (a === 'promo') { stlPromo = t.checked; }
+  }
+  renderStl();
+});
+$('#stl').addEventListener('change', e => { if (e.target.id === 'gWeek') { localStorage.setItem('gWeek', e.target.value); renderStl(); } });
+/* ===== 입금 예정: 앱마다 정해진 지급 규칙으로 날짜를 계산한다 (휴일·주말이면 다음 영업일) ===== */
+const HOLI = new Set(['2026-12-25', '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-06-06', '2027-07-17', '2027-07-19', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27']);
+const isBiz = d => d.getDay() !== 0 && d.getDay() !== 6 && !HOLI.has(kOf(d));
+function payDate(plat, k) {
+  const d = new Date(dayStart(k)), wd = d.getDay();
+  let add;
+  if (plat === '배민') add = [3, 3, 3, 5, 5, 5, 4][wd]; // 일3 월3(목) 화3(금) 수5(다음 월) 목5(다음 화) 금5(다음 수) 토4(수)
+  else if (plat === '쿠팡이츠') add = (2 - wd + 7) % 7 + 3; // 수~화 한 주 → 그 다음 금요일
+  else return '';
+  d.setDate(d.getDate() + add);
+  while (!isBiz(d)) d.setDate(d.getDate() + 1);
+  return kOf(d);
+}
+async function renderPay() {
+  const box = $('#payCard'); if (!box) return;
+  const tk = today(), rows = (await range('income')).filter(r => r.kind !== 'cost'), by = {};
+  for (const r of rows) {
+    const p = payDate(r.plat, r.day || dayKey(r.t)); if (!p || p < tk) continue;
+    const o = (by[p] ||= {})[r.plat] ||= 0; by[p][r.plat] = o + (r.amt || 0) + (r.promo || 0);
+  }
+  const days = Object.keys(by).sort();
+  if (!days.length) { box.hidden = true; $('#topRow').classList.add('one'); return; }
+  $('#topRow').classList.remove('one');
+  let total = 0;
+  const lbl = k => { const d = new Date(dayStart(k)), n = Math.round((d - new Date(dayStart(tk))) / 864e5); return n === 0 ? '오늘지급' : (d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' + DOW[d.getDay()]; };
+  const rowsH = days.map(k => { const sum = Object.values(by[k]).reduce((s, g) => s + stlDed(g).pay, 0); total += sum; return '<div class="pr"><span>' + lbl(k) + '</span><b>' + won(sum) + '</b></div>'; }).join('');
+  box.innerHTML = '<div class="ph">일정산 지급예정</div>' + rowsH + '<div class="pr tot"><span>총미지급</span><b>' + won(total) + '</b></div>';
+  box.hidden = false;
+}
+{ const sh = $('#addSheet'), op = () => sh.classList.add('show'), cl = () => sh.classList.remove('show');
+  $('#fab').onclick = op; $('#addClose').onclick = cl; sh.onclick = e => { if (e.target === sh) cl(); };
+  sh.addEventListener('click', e => { if (e.target.closest('#iSave,#cSave,#shotSave')) setTimeout(cl, 400); }); }
 $('#todayRec').onclick = () => { $('#mapDate').value = today(); show('map'); };
 $('#incList').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; if (await ask('이 내역을 지울까요?', '되돌릴 수 없어요.')) { await del('income', Number(b.dataset.del)); renderIncome(); } };
 
 
 /* ---------- 하루 km 목표 + 중간 알림 ---------- */
 // 알림 계산은 GoalAlert.java 와 같은 규칙. 안드로이드 앱에서는 앱 서비스가 울리고(화면 꺼져도), 웹앱에서는 여기서 울림(화면 켜져 있을 때).
-const KG = () => ({ km: num(localStorage.getItem('gKm'), 0), mode: localStorage.getItem('gStep') || 'p', voice: localStorage.getItem('gVoice') !== '0' });
+const KG = () => ({ km: num(localStorage.getItem('gKm'), 0), mode: localStorage.getItem('gStep') || 'p', voice: localStorage.getItem('gVoice') !== '0', inc: localStorage.getItem('gInc') === '1' });
 const kgStepM = g => !(g.km > 0) || g.mode === '0' ? 0 : g.mode === 'p' ? g.km * 250 : Number(g.mode) * 1000;
 const kmS = m => { const k = Math.round(m / 100) / 10; return Number.isInteger(k) ? String(k) : k.toFixed(1); };
 const manwon = w => { w = Math.round(w / 1000) * 1000; if (w < 10000) return won(w) + '원'; const man = Math.floor(w / 10000), chun = Math.floor(w % 10000 / 1000); return man + '만' + (chun ? ' ' + chun + '천' : '') + ' 원'; };
@@ -825,14 +964,14 @@ async function kgArm() {
   const g = KG(), trips = await dayRange('trips', today());
   kgBase = trips.filter(t => t.id !== S.trip).reduce((a, t) => a + (t.dist || 0), 0);
   const st = kgStepM(g); kgNext = st ? (Math.floor((kgBase + S.dist) / st) + 1) * st : 0;
-  if (NATIVE && Android.setGoal) { try { Android.setGoal(g.km, g.mode, kgBase / 1000, kgPer.net, g.voice); } catch (e) { } }
+  if (NATIVE && Android.setGoal) { try { Android.setGoal(g.km, g.mode, kgBase / 1000, g.inc ? kgPer.net : 0, g.voice); } catch (e) { } }
   kgRecUI(kgBase + (S.rec ? S.dist : 0));
 }
 function kgCheck() {
   if (NATIVE || !kgNext) return;
   const g = KG(), st = kgStepM(g), tot = kgBase + S.dist; if (!st || tot < kgNext) return;
   const r = Math.floor(tot / st) * st; kgNext = r + st;
-  const [show, say] = kgText(r, g, kgPer.net); kgFire(show, say, g.voice);
+  const [show, say] = kgText(r, g, g.inc ? kgPer.net : 0); kgFire(show, say, g.voice);
 }
 function kgLine(tot, g) {
   const G = g.km * 1000, p = Math.min(100, tot / G * 100), st = kgStepM(g);
@@ -872,14 +1011,15 @@ async function kgEstUI() {
   $('#kgEst').textContent = t;
   $('#kgNote').textContent = NATIVE ? '안드로이드 앱은 화면을 꺼도, 배달앱을 쓰는 중에도 알림·진동·목소리로 알려 줘요.' : '아이폰 웹앱은 화면이 켜져 있을 때만 소리로 알려 줄 수 있어요(아이폰은 진동 불가). 무음 스위치를 켜 두면 소리가 안 나요.';
 }
-$('#gKm').value = localStorage.getItem('gKm') || ''; $('#gStep').value = localStorage.getItem('gStep') || 'p'; $('#gVoice').checked = localStorage.getItem('gVoice') !== '0';
-$('#gKm').onchange = $('#gStep').onchange = $('#gVoice').onchange = () => {
+$('#gKm').value = localStorage.getItem('gKm') || ''; $('#gStep').value = localStorage.getItem('gStep') || 'p'; $('#gVoice').checked = localStorage.getItem('gVoice') !== '0'; $('#gInc').checked = localStorage.getItem('gInc') === '1';
+$('#gKm').onchange = $('#gStep').onchange = $('#gVoice').onchange = $('#gInc').onchange = () => {
+  localStorage.setItem('gInc', $('#gInc').checked ? '1' : '0');
   localStorage.setItem('gKm', $('#gKm').value); localStorage.setItem('gStep', $('#gStep').value); localStorage.setItem('gVoice', $('#gVoice').checked ? '1' : '0');
   kgArm().catch(() => { }); renderIncome();
 };
 $('#kgTest').onclick = () => {
   kgUnlock(); const g = KG(); const gg = g.km > 0 ? g : { ...g, km: 40, mode: 'p' };
-  const [show, say] = kgText(gg.km * 500, { ...gg, mode: 'p' }, kgPer.net); kgFire(show, say, g.voice);
+  const [show, say] = kgText(gg.km * 500, { ...gg, mode: 'p' }, g.inc ? kgPer.net : 0); kgFire(show, say, g.voice);
 };
 $('#kgPop').onclick = () => $('#kgPop').hidden = true;
 $('#kgGo').onclick = e => { e.preventDefault(); show('inc'); setTimeout(() => $('#kgCard').scrollIntoView({ behavior: 'smooth' }), 50); };
@@ -888,23 +1028,310 @@ $('#kgGo').onclick = e => { e.preventDefault(); show('inc'); setTimeout(() => $(
 const FF = 'Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
 let bragK = null, bragD = null, bragFile = null, bragB64 = '';
 async function bragData(k) {
-  const [pts, trips, inc] = await Promise.all([dayRange('points', k), dayRange('trips', k), dayRange('income', k)]);
+  const [pts, trips, inc, gaps] = await Promise.all([dayRange('points', k), dayRange('trips', k), dayRange('income', k), dayRange('gaps', k)]);
   if (k === today()) pts.push(...buf);
   const good = pts.filter(p => p.acc <= 35 && p.lat != null);
   let dist = 0, last = null; for (const p of good) { if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500) dist += d; } last = p; }
   let ms = 0; for (const t of trips) ms += (t.end || Date.now()) - t.t;
   const ins = inc.filter(x => x.kind !== 'cost');
+  const typed = ins.reduce((a, b) => a + (b.cnt || 0), 0);
   const d0 = new Date(dayStart(k)), mf = new Date(d0.getFullYear(), d0.getMonth(), 1).getTime();
   const mt = await range('trips', mf, dayStart(k) + 864e5 - 1);
   const segs = {}; for (const p of good) (segs[p.trip] ||= []).push(p);
   const tdist = trips.reduce((a, t) => a + (t.dist || 0), 0);
-  return { k, dist: tdist || dist, ms, vmax: analyze(pts).vmax, cnt: ins.reduce((a, b) => a + (b.cnt || 0), 0), gross: ins.reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), month: mt.reduce((a, t) => a + (t.dist || 0), 0), segs: Object.values(segs), mon: d0.getMonth() + 1 };
+  return { k, dist: tdist || dist, ms, vmax: analyze(pts).vmax, cnt: typed || GolmokHazard.deliveryCount(findVisits(pts, gaps)), gross: ins.reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), month: mt.reduce((a, t) => a + (t.dist || 0), 0), segs: Object.values(segs), mon: d0.getMonth() + 1 };
+}
+function pathCum(seg) {
+  const c = [0];
+  for (let i = 1; i < seg.length; i++) c.push(c[i - 1] + Math.min(500, hav(seg[i - 1], seg[i])));
+  return c;
 }
 function trimEnds(seg, m) {
-  const c = [0]; for (let i = 1; i < seg.length; i++) c.push(c[i - 1] + Math.min(500, hav(seg[i - 1], seg[i])));
-  const tot = c[c.length - 1]; return seg.filter((p, i) => c[i] >= m && tot - c[i] >= m);
+  if (!m) return seg;
+  const c = pathCum(seg), tot = c[c.length - 1];
+  return seg.filter((p, i) => c[i] >= m && tot - c[i] >= m);
 }
-function drawBrag(d, o) {
+// 기록 카드 지도. 본지도와 같은 어두운 타일 필터를 캔버스에 그리고, 출발·도착 200m는 흐리게.
+const BRAG_MAP = { top: 156, bot: 708, fitTop: 170, fitBot: 680, op: 0.3 };
+const TILE_FILTER = 'invert(1) hue-rotate(180deg) brightness(0.88) contrast(1.08)';
+const tileMemo = new Map();
+function mercPx(lat, lon, z) {
+  const n = 2 ** z * 256;
+  const x = (lon + 180) / 360 * n;
+  const s = Math.min(0.9999, Math.max(-0.9999, Math.sin(lat * Math.PI / 180)));
+  const y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+  return [x, y];
+}
+function framePts(segs, hide) {
+  const out = [];
+  for (const s of segs) {
+    const core = hide ? trimEnds(s, 200) : s;
+    if (core.length >= 2) out.push(...core);
+    else if (s.length) out.push(s[Math.floor(s.length / 2)]);
+  }
+  return out.length ? out : segs.flat();
+}
+function fitRoute(pts) {
+  const W = 1080, bw = W - 200, bh = BRAG_MAP.fitBot - BRAG_MAP.fitTop - 40;
+  let z = 14, minX = 0, minY = 0, dx = 1, dy = 1;
+  for (let tryZ = 16; tryZ >= 13; tryZ--) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of pts) {
+      const [x, y] = mercPx(p.lat, p.lon, tryZ);
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    z = tryZ; minX = x0; minY = y0; dx = Math.max(x1 - x0, 48); dy = Math.max(y1 - y0, 48);
+    if (x1 - x0 <= bw && y1 - y0 <= bh) break;
+  }
+  const sc = Math.min(bw / dx, bh / dy);
+  const view = {
+    z, sc,
+    ox: (W - dx * sc) / 2 - minX * sc,
+    oy: BRAG_MAP.fitTop + 20 + (bh - dy * sc) / 2 - minY * sc
+  };
+  view.project = p => {
+    const [x, y] = mercPx(p.lat, p.lon, view.z);
+    return [view.ox + x * view.sc, view.oy + y * view.sc];
+  };
+  return view;
+}
+// 지도 중심이 출발점(또는 도착점)과 겹치지 않게 화면을 민다.
+function shiftOffEnds(view, anchors) {
+  const cx = 540, cy = (BRAG_MAP.fitTop + BRAG_MAP.fitBot) / 2;
+  for (const p of anchors) {
+    if (!p || p.lat == null) continue;
+    const [x, y] = view.project(p);
+    const dx = x - cx, dy = y - cy, dist = Math.hypot(dx, dy);
+    if (dist >= 120) continue;
+    const ux = dist > 16 ? dx / dist : 0.78, uy = dist > 16 ? dy / dist : -0.63;
+    const need = 130 - dist;
+    view.ox += ux * need; view.oy += uy * need;
+  }
+}
+function loadTile(z, x, y) {
+  const key = z + '/' + x + '/' + y;
+  if (tileMemo.has(key)) return tileMemo.get(key);
+  const p = new Promise(res => {
+    const img = new Image();
+    let done = false;
+    const finish = im => { if (done) return; done = true; clearTimeout(timer); if (!im) tileMemo.delete(key); res(im); };
+    const timer = setTimeout(() => finish(null), 7000);
+    img.crossOrigin = 'anonymous';
+    img.onload = () => finish(img.naturalWidth ? img : null);
+    img.onerror = () => finish(null);
+    img.src = 'https://tile.openstreetmap.org/' + key + '.png';
+  });
+  tileMemo.set(key, p);
+  return p;
+}
+function cssHue(r, g, b) {
+  const c = Math.cos(Math.PI), s = Math.sin(Math.PI);
+  const m = [
+    0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928,
+    0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283,
+    0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072
+  ];
+  return [m[0] * r + m[1] * g + m[2] * b, m[3] * r + m[4] * g + m[5] * b, m[6] * r + m[7] * g + m[8] * b];
+}
+function darkenMap(og, w, h) {
+  let img;
+  try { img = og.getImageData(0, 0, w, h); } catch (e) { return false; }
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    let r = 255 - d[i], g = 255 - d[i + 1], b = 255 - d[i + 2];
+    [r, g, b] = cssHue(r, g, b);
+    d[i] = Math.max(0, Math.min(255, ((r / 255) * 0.88 - 0.5) * 1.08 * 255 + 128));
+    d[i + 1] = Math.max(0, Math.min(255, ((g / 255) * 0.88 - 0.5) * 1.08 * 255 + 128));
+    d[i + 2] = Math.max(0, Math.min(255, ((b / 255) * 0.88 - 0.5) * 1.08 * 255 + 128));
+  }
+  og.putImageData(img, 0, 0);
+  return true;
+}
+async function paintTiles(g, view) {
+  const x0 = (0 - view.ox) / view.sc, x1 = (1080 - view.ox) / view.sc;
+  const y0 = (BRAG_MAP.top - view.oy) / view.sc, y1 = (BRAG_MAP.bot - view.oy) / view.sc;
+  const tx0 = Math.floor(Math.min(x0, x1) / 256), tx1 = Math.floor(Math.max(x0, x1) / 256);
+  const ty0 = Math.floor(Math.min(y0, y1) / 256), ty1 = Math.floor(Math.max(y0, y1) / 256);
+  const n = (tx1 - tx0 + 1) * (ty1 - ty0 + 1);
+  if (n < 1 || n > 24 || !Number.isFinite(n)) return false;
+  const imgs = await Promise.all([].concat(...Array.from({ length: tx1 - tx0 + 1 }, (_, ix) => Array.from({ length: ty1 - ty0 + 1 }, (_, iy) => loadTile(view.z, tx0 + ix, ty0 + iy)))));
+  if (imgs.some(im => !im)) return false;
+  const w = 1080, h = BRAG_MAP.bot - BRAG_MAP.top;
+  const off = document.createElement('canvas'); off.width = w; off.height = h;
+  const og = off.getContext('2d', { willReadFrequently: true });
+  let i = 0;
+  for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+    const im = imgs[i++];
+    og.drawImage(im, view.ox + tx * 256 * view.sc, view.oy + ty * 256 * view.sc - BRAG_MAP.top, 256 * view.sc, 256 * view.sc);
+  }
+  let filtered = false;
+  try { og.filter = TILE_FILTER; filtered = !!(og.filter && og.filter !== 'none'); } catch (e) { filtered = false; }
+  if (filtered) {
+    og.clearRect(0, 0, w, h); i = 0;
+    for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+      const im = imgs[i++];
+      og.drawImage(im, view.ox + tx * 256 * view.sc, view.oy + ty * 256 * view.sc - BRAG_MAP.top, 256 * view.sc, 256 * view.sc);
+    }
+    og.filter = 'none';
+    try {
+      let bright = -1;
+      for (const [sx, sy] of [[0.5, 0.5], [0.33, 0.45], [0.66, 0.55], [0.5, 0.3]]) {
+        const px = og.getImageData(Math.min(w - 1, sx * w | 0), Math.min(h - 1, sy * h | 0), 1, 1).data;
+        if (px[3]) bright = Math.max(bright, px[0] + px[1] + px[2]);
+      }
+      if (bright < 0 || bright > 420) filtered = false;
+    } catch (e) { return false; }
+  }
+  if (!filtered) {
+    og.filter = 'none'; og.clearRect(0, 0, w, h); i = 0;
+    for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+      const im = imgs[i++];
+      og.drawImage(im, view.ox + tx * 256 * view.sc, view.oy + ty * 256 * view.sc - BRAG_MAP.top, 256 * view.sc, 256 * view.sc);
+    }
+    if (!darkenMap(og, w, h)) return false;
+  } else {
+    try { og.getImageData(0, 0, 1, 1); } catch (e) { return false; }
+  }
+  g.save(); g.globalAlpha = BRAG_MAP.op; g.drawImage(off, 0, BRAG_MAP.top); g.restore();
+  return true;
+}
+function tidyDong(raw) {
+  const s = String(raw || '').replace(/\s/g, '');
+  const m = s.match(/^(.+[가-힣])\d+동$/);
+  if (m) return m[1] + '동';
+  if (/^[가-힣]{1,6}[동읍면]$/.test(s)) return s;
+  return '';
+}
+function readDongs() {
+  try { const a = JSON.parse(localStorage.getItem('golmokDong') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function dongNear(lat, lon) {
+  let best = '', bd = 220;
+  for (const it of readDongs()) {
+    if (!it || !it.name) continue;
+    const d = hav(it, { lat, lon });
+    if (d < bd) { bd = d; best = it.name; }
+  }
+  return best;
+}
+function rememberDong(lat, lon, name) {
+  const a = readDongs().filter(it => hav(it, { lat, lon }) > 40);
+  a.push({ lat, lon, name });
+  try { localStorage.setItem('golmokDong', JSON.stringify(a.slice(-80))); } catch (e) { }
+}
+let dongChain = Promise.resolve();
+function lookupDong(lat, lon) {
+  const hit = dongNear(lat, lon);
+  if (hit) return Promise.resolve(hit);
+  const once = async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    try {
+      const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ko&addressdetails=1&lat=' + lat.toFixed(5) + '&lon=' + lon.toFixed(5);
+      const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json', 'Accept-Language': 'ko' } });
+      if (!res.ok) return '';
+      const data = await res.json();
+      const a = data.address || {};
+      return tidyDong(a.suburb) || tidyDong(a.quarter) || tidyDong(a.village) || tidyDong(a.town) || '';
+    } catch (e) { return ''; }
+    finally { clearTimeout(timer); }
+  };
+  const run = async () => {
+    await new Promise(r => setTimeout(r, 1100));
+    let name = await once();
+    if (!name) { await new Promise(r => setTimeout(r, 1100)); name = await once(); }
+    if (name) rememberDong(lat, lon, name);
+    return name || '';
+  };
+  const job = dongChain.then(run, run);
+  dongChain = job.then(() => { }, () => { });
+  return job;
+}
+function placeSpots(segs) {
+  const pts = [];
+  for (const s of segs) {
+    const core = trimEnds(s, 200);
+    pts.push(...(core.length >= 2 ? core : s));
+  }
+  if (pts.length < 2) return [];
+  const picks = [];
+  const take = best => { if (best && !picks.some(q => hav(q, best) < 250)) picks.push(best); };
+  take(pts.reduce((a, p) => p.lat > a.lat ? p : a));
+  take(pts.reduce((a, p) => p.lat < a.lat ? p : a));
+  take(pts.reduce((a, p) => p.lon > a.lon ? p : a));
+  take(pts.reduce((a, p) => p.lon < a.lon ? p : a));
+  return picks;
+}
+async function routePlaces(segs) {
+  const pts = placeSpots(segs).slice(0, 4);
+  let budget = 4;
+  const rows = await Promise.all(pts.map(p => {
+    const cached = dongNear(p.lat, p.lon);
+    if (cached) return { name: cached, lat: p.lat, lon: p.lon };
+    if (budget-- <= 0) return { name: '', lat: p.lat, lon: p.lon };
+    return lookupDong(p.lat, p.lon).then(name => ({ name, lat: p.lat, lon: p.lon }));
+  }));
+  const names = []; const seen = new Set();
+  for (const r of rows) {
+    if (!r.name || seen.has(r.name)) continue;
+    seen.add(r.name); names.push(r);
+  }
+  return names;
+}
+function strokeRoute(g, segs, project, hide) {
+  g.save();
+  g.beginPath(); g.rect(0, BRAG_MAP.top - 8, 1080, BRAG_MAP.bot - BRAG_MAP.top + 16); g.clip();
+  g.lineCap = g.lineJoin = 'round';
+  const passes = [[12, 0.12], [4, 0.8]]; // 가는 선: 여러 번 지난 길은 겹쳐서 더 진하게 보인다
+  for (const s of segs) {
+    const cum = pathCum(s), tot = cum[cum.length - 1];
+    for (const [width, base] of passes) {
+      g.lineWidth = width;
+      if (!hide) {
+        g.strokeStyle = 'rgba(198,255,61,' + base + ')';
+        g.beginPath();
+        s.forEach((p, i) => { const [x, y] = project(p); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+        g.stroke();
+        continue;
+      }
+      for (let i = 1; i < s.length; i++) {
+        const edge = Math.min(cum[i - 1], tot - cum[i - 1], cum[i], tot - cum[i]);
+        const a = Math.max(0, Math.min(1, edge / 200)) * base;
+        if (a < 0.03) continue;
+        g.strokeStyle = 'rgba(198,255,61,' + a.toFixed(3) + ')';
+        const [x0, y0] = project(s[i - 1]), [x1, y1] = project(s[i]);
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      }
+    }
+  }
+  g.restore();
+}
+function drawPlaces(g, places, project) {
+  const put = [];
+  g.save();
+  g.font = '700 22px ' + FF; g.textAlign = 'center'; g.textBaseline = 'bottom';
+  for (const p of places) {
+    const [x, y0] = project(p);
+    let y = y0 - 14;
+    if (y < BRAG_MAP.top + 36) y = y0 + 28;
+    if (y > BRAG_MAP.bot - 28 || x < 70 || x > 1010) continue;
+    if (put.some(([px, py]) => Math.hypot(px - x, py - y) < 110)) continue;
+    put.push([x, y]);
+    g.lineWidth = 5; g.strokeStyle = 'rgba(14,15,18,.75)'; g.strokeText(p.name, x, y);
+    g.fillStyle = 'rgba(244,245,247,.9)'; g.fillText(p.name, x, y);
+  }
+  g.restore();
+}
+function drawAttrib(g) {
+  const txt = '© OpenStreetMap';
+  g.save();
+  g.font = '600 15px ' + FF; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+  g.lineWidth = 4; g.strokeStyle = 'rgba(14,15,18,.82)'; g.strokeText(txt, 1052, BRAG_MAP.bot - 14);
+  g.fillStyle = '#C8CDD4'; g.fillText(txt, 1052, BRAG_MAP.bot - 14);
+  g.restore();
+}
+async function drawBrag(d, o) {
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   g.fillStyle = '#0E0F12'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#C6FF3D'; g.fillRect(0, 0, W, 10);
@@ -912,16 +1339,18 @@ function drawBrag(d, o) {
   const dt = new Date(dayStart(d.k)), wd = '일월화수목금토'[dt.getDay()];
   T('골목기록', 72, 118, 44, '#C6FF3D', 800);
   T((dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + wd + '요일', W - 72, 118, 36, '#9AA0A8', 600, 'right');
-  let segs = o.route ? d.segs.map(s => o.hide ? trimEnds(s, 200) : s).filter(s => s.length > 1) : [];
-  const top = 170, bot = 680, up = segs.length ? 0 : -360;
+  const segs = o.route ? d.segs.filter(s => s && s.length > 1) : [];
+  const up = segs.length ? 0 : -360;
   if (segs.length) {
-    const all = segs.flat(), la0 = all.reduce((a, p) => a + p.lat, 0) / all.length, kx = Math.cos(la0 * Math.PI / 180);
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of all) { const x = p.lon * kx, y = p.lat; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const bw = W - 200, bh = bot - top - 40, sc = Math.min(bw / Math.max(x1 - x0, 1e-6), bh / Math.max(y1 - y0, 1e-6));
-    const ox = (W - (x1 - x0) * sc) / 2, oy = top + 20 + (bh - (y1 - y0) * sc) / 2;
-    const P = p => [ox + (p.lon * kx - x0) * sc, oy + (y1 - p.lat) * sc];
-    g.lineCap = g.lineJoin = 'round';
-    for (const pass of [[28, 'rgba(198,255,61,.22)'], [10, '#C6FF3D']]) { g.lineWidth = pass[0]; g.strokeStyle = pass[1]; for (const s of segs) { g.beginPath(); s.forEach((p, i) => { const [x, y] = P(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); } }
+    const view = fitRoute(framePts(segs, o.hide));
+    shiftOffEnds(view, [segs[0][0], segs[segs.length - 1][segs[segs.length - 1].length - 1]]);
+    let mapOn = false;
+    if (!o.plain) { try { mapOn = await paintTiles(g, view); } catch (e) { mapOn = false; } }
+    strokeRoute(g, segs, view.project, !!o.hide);
+    let places = [];
+    try { places = await routePlaces(segs); } catch (e) { places = []; }
+    if (places.length) drawPlaces(g, places, view.project);
+    if (mapOn) drawAttrib(g);
   }
   T(d.k === today() ? '오늘 달린 거리' : '이날 달린 거리', 72, 750 + up, 34, '#9AA0A8', 600);
   const km = (d.dist / 1000).toFixed(d.dist < 100000 ? 1 : 0), big = segs.length ? 200 : 280;
@@ -941,11 +1370,22 @@ function drawBrag(d, o) {
   T('골목기록', W - 72, H - 48, 26, '#6E747C', 700, 'right');
   return cv;
 }
+let bragSeq = 0;
 async function renderBrag() {
   if (!bragD) return;
+  const seq = ++bragSeq;
   try { await document.fonts.load('800 64px Pretendard'); } catch (e) { }
-  const cv = drawBrag(bragD, { route: $('#bgRoute').checked, hide: $('#bgHide').checked, money: $('#bgMoney').checked });
-  const url = cv.toDataURL('image/png'); $('#bragImg').src = url; bragB64 = url.split(',')[1];
+  const opt = { route: $('#bgRoute').checked, hide: $('#bgHide').checked, money: $('#bgMoney').checked };
+  let cv = await drawBrag(bragD, opt);
+  if (seq !== bragSeq) return;
+  let url;
+  try { url = cv.toDataURL('image/png'); }
+  catch (e) {
+    cv = await drawBrag(bragD, { ...opt, plain: true });
+    if (seq !== bragSeq) return;
+    url = cv.toDataURL('image/png');
+  }
+  $('#bragImg').src = url; bragB64 = url.split(',')[1];
   bragFile = await new Promise(r => cv.toBlob(b => r(new File([b], 'golmok_' + bragK + '.png', { type: 'image/png' })), 'image/png'));
 }
 async function openBrag(k) {
@@ -987,45 +1427,8 @@ function analyze(pts) {
 }
 
 /* ---------- 배달 방문 자동 추정 (주차 위치·입구) ---------- */
-// 달리다가 멈춘 곳 = 주차 위치, 그 뒤 걸어서 가장 멀리 간 곳 = 입구 추정. 버튼 없이 위치 점만으로 계산.
-function findVisits(pts, gaps = []) {
-  const out = []; const D = (a, b) => hav(a, b);
-  const byTrip = {}; for (const p of pts) if (p.acc == null || p.acc <= 60) (byTrip[p.trip] ||= []).push(p);
-  for (const a of Object.values(byTrip)) {
-    let lastRide = -1e15, i = 0;
-    while (i < a.length) {
-      const p = a[i];
-      if (p.spd != null && p.spd >= 4) lastRide = p.t;
-      if (!(p.spd != null && p.spd < 1 && p.t - lastRide < 60000)) { i++; continue; }
-      // 방문 시작
-      // 다시 출발 = 3번 연속 시속 11km 이상 + 30초 안에 멈춘 곳에서 60m 넘게 멀어짐 (건물 옆 GPS 튐은 출발로 안 봄)
-      const P0 = a[i]; let j = i + 1, run = 0;
-      for (; j < a.length; j++) {
-        if (a[j].spd != null && a[j].spd >= 3) run++; else { run = 0; continue; }
-        if (run < 3) continue;
-        let far = false; for (let k = j; k < a.length && a[k].t - a[j].t <= 30000; k++) if (D(P0, a[k]) >= 60) { far = true; break; }
-        if (far) { j -= 2; break; }
-      }
-      const endIdx = Math.min(j, a.length) - 1, ep = a.slice(i, endIdx + 1), last = ep[ep.length - 1];
-      const tripEnd = j >= a.length;
-      const t0 = p.t, t1 = tripEnd ? last.t : a[Math.min(j, a.length - 1)].t, sec = Math.round((t1 - t0) / 1000);
-      const head = ep.filter(q => q.t - t0 <= 5000);
-      const P = { lat: head.reduce((s, q) => s + q.lat, 0) / head.length, lon: head.reduce((s, q) => s + q.lon, 0) / head.length, acc: p.acc };
-      let E = null, dE = 0; for (const q of ep) if (q.acc == null || q.acc <= 20) { const d = D(P, q); if (d > dE) { dE = d; E = q; } }
-      const accs = ep.map(q => q.acc).filter(x => x != null).sort((x, y) => x - y), medAcc = accs.length ? accs[accs.length >> 1] : null;
-      const why = [];
-      if (dE >= 12) why.push('걸어서 ' + Math.round(dE) + 'm 이동');
-      if (medAcc != null && p.acc != null && medAcc >= Math.max(15, p.acc * 1.8)) why.push('GPS 약해짐(건물 근처)');
-      if (gaps.some(g => g.t < t1 && (g.to || g.t) > t0)) why.push('앱이 잠시 꺼짐');
-      if (sec >= 180) why.push(Math.round(sec / 60) + '분 머묾');
-      if (tripEnd) why.push('운행 끝');
-      const ok = (sec >= 60 && why.length) || (sec >= 45 && why.length >= 2) || (tripEnd && sec >= 15);
-      if (ok) out.push({ t: t0, end: t1, sec, trip: p.trip, plat: +P.lat.toFixed(7), plon: +P.lon.toFixed(7), elat: +(dE >= 12 ? E.lat : P.lat).toFixed(7), elon: +(dE >= 12 ? E.lon : P.lon).toFixed(7), walk: Math.round(dE >= 12 ? dE : 0), sure: why.filter(w => w !== '운행 끝').length >= 2 ? '높음' : '보통', why: why.join(', ') });
-      i = Math.max(endIdx + 1, i + 1); lastRide = -1e15;
-    }
-  }
-  return out;
-}
+// 달리다가 멈춘 뒤 12m 이상 걸어 나간 곳만 방문. 4분 이상이면 픽업, 나머지는 배달.
+function findVisits(pts, gaps = []) { return GolmokHazard.findVisits(pts, gaps); }
 
 /* ---------- 지도 ---------- */
 let map, layer, hexLayer, live = null, mapBounds = null;
@@ -1078,8 +1481,8 @@ async function renderMap() {
   let seg = [], prev = null;
   const push = () => {
     if (seg.length < 2) return;
-    L.polyline(seg, { color: '#C6FF3D', weight: 14, opacity: .28, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
-    L.polyline(seg, { color: '#C6FF3D', weight: 5, opacity: .95, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+    L.polyline(seg, { color: '#C6FF3D', weight: 9, opacity: .16, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+    L.polyline(seg, { color: '#C6FF3D', weight: 3, opacity: .85, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
   };
   for (const p of pts) {
     if (p.acc > 50) continue;
@@ -1101,7 +1504,7 @@ async function renderMap() {
   const V = findVisits(pts, gaps);
   for (const v of V) {
     ll.push([v.plat, v.plon]);
-    const pop = '배달 방문 추정 · ' + tstr(v.t) + ' (' + Math.round(v.sec / 6) / 10 + '분)<br>근거: ' + esc(v.why) + ' · 확실도 ' + v.sure;
+    const pop = (v.kind === 'pickup' ? '식당 픽업 추정' : '배달 하차 추정') + ' · ' + tstr(v.t) + ' (' + Math.round(v.sec / 6) / 10 + '분)<br>근거: ' + esc(v.why) + ' · 확실도 ' + v.sure;
     if (v.walk) { L.polyline([[v.plat, v.plon], [v.elat, v.elon]], { color: '#C6FF3D', weight: 2, opacity: .75, dashArray: '2 7' }).addTo(layer); L.marker([v.elat, v.elon], { icon: L.divIcon({ className: 'vIco', html: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#C6FF3D" d="M7 3h8a2 2 0 0 1 2 2v16H7V3zm6.2 9.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>', iconSize: [22, 22] }) }).bindPopup('입구 추정<br>' + pop).addTo(layer); }
     L.marker([v.plat, v.plon], { icon: L.divIcon({ className: 'vIco vP', html: 'P', iconSize: [24, 24] }) }).bindPopup('오토바이 세운 곳 추정<br>' + pop).addTo(layer);
   }
@@ -1144,7 +1547,7 @@ $('#exMake').onclick = async () => {
     z.file('bumps.csv', csv(bumps.map(b => ({ time: iso(b.t), ...b, kind: hzKind(b), clips: (b.clips || []).map(c => c.name).join('|') })), ['time', 'trip', 'kind', 'lat', 'lon', 'acc', 'spd', 'g', 'ms2', 'decel', 'dps', 'clips']));
     z.file('gaps.csv', csv(gaps.map(g => ({ from: iso(g.t), to: iso(g.to), ...g })), ['from', 'to', 'trip', 'min']));
     z.file('halts.csv', csv(A.halts.map(h => ({ from: iso(h.t), to: iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
-    z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'sure', 'why']));
+    z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'kind', 'pair', 'sure', 'why']));
     z.file('decels.csv', csv(A.decels.map(d => ({ time: iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
     if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } z.file('sensor_raw.csv', lines.join('\n')); }
     z.file('trips.csv', csv(trips.map(t => ({ start: iso(t.t), end: t.end ? iso(t.end) : '', ...t, src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
@@ -1163,7 +1566,7 @@ $('#exMake').onclick = async () => {
     z.file('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
     const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
     z.file('route.gpx', gpx);
-    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(12m/s² 초과, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(초당 80도 초과). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝(입구 추정), walk=걸은 거리(m), sure=확실도, why=근거', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
+    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(12m/s² 초과, 시속 8km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 15km 초과에서 초당 80도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. 12m 이상 걸어 나간 곳만. kind=pickup은 4분 이상 머문 픽업, delivery는 그 뒤 배달, pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
     const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
     if (NATIVE) {
       const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });

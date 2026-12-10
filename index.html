@@ -183,7 +183,6 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 .good .go.off{background:#12141A;color:var(--mut)}
 .good .ptag{font-size:11px;color:var(--dim)}
 .leaflet-tile{outline:1px solid transparent}
-.updBar{position:sticky;top:0;z-index:480;display:flex;align-items:center;gap:8px;background:var(--lime);color:var(--ink-on);padding:10px 12px;font-weight:800;font-size:15px}.updBar span{flex:1}.updBar button{min-height:40px;border:0;border-radius:12px;padding:0 14px;font-weight:800;background:#14180A;color:var(--lime)}.updBar #updX{background:transparent;color:var(--ink-on);padding:0 8px}
 .hexTip{background:#1E2128;color:#F4F5F7;border:0;font-weight:700}
 #hexBtn[aria-pressed="false"]{opacity:.55}
 .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(1.08)}
@@ -204,6 +203,164 @@ a{color:var(--lime)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 10px rgba(198,255,61,.14),0 16px 40px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 16px rgba(198,255,61,.28),0 16px 40px rgba(0,0,0,.45)}}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* 정산 보기 */
+#stl{padding:14px 12px}
+.stlHead{display:flex;align-items:center;gap:6px;margin-top:10px}
+.stlHead b{flex:1;text-align:center;font-size:16px;letter-spacing:-.02em}
+.stlHead button{min-width:48px;min-height:48px;padding:0}
+.stlHead button:disabled{opacity:.3}
+#stlP{grid-template-columns:repeat(4,1fr)}
+.stlTotal{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:14px;border-radius:16px;background:#12141A;overflow:hidden;border:1px solid var(--line)}
+.stlTotal>i{position:absolute;left:0;top:0;bottom:0;background:rgba(198,255,61,.22);transition:width .4s}
+.stlTotal>*{position:relative}
+.stlTotal .pc{font-weight:800;color:var(--lime);font-size:15px;min-width:38px}
+.stlTotal .tt{margin-left:auto;text-align:right}
+.stlTotal .tt b{display:block;font-size:clamp(24px,7.5vw,32px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stlTotal .tt small{color:var(--mut);font-size:14px}
+.stlTop{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.stlPl{display:grid;grid-template-columns:10px auto 1fr;gap:2px 8px;align-items:center;padding:6px 0;font-variant-numeric:tabular-nums}
+.stlPl i,.stlPop i,.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.stlPl .n{font-weight:700}.stlPl b{text-align:right;font-size:15px}
+.stlPl span:nth-of-type(2){grid-column:2/4;color:var(--mut);font-size:13px}
+.stlPl em,.stlPop em,.dayRow em{font-style:normal;color:#5FE0B5;font-size:13px;font-weight:700}
+.stlPl em{grid-column:2/4}
+.stlDd{display:flex;flex-direction:column;gap:8px;justify-content:center}
+.stlDd div{background:#12141A;border-radius:12px;padding:8px 10px}
+.stlDd span{display:block;color:var(--mut);font-size:12px}.stlDd b{font-size:16px;font-variant-numeric:tabular-nums}
+.neg{color:#FF8D90}
+.stlStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px;text-align:center}
+.stlStats div{background:#12141A;border-radius:12px;padding:8px 2px}
+.stlStats span{display:block;color:var(--mut);font-size:11.5px}.stlStats b{display:block;font-size:14.5px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.stlStats small{color:var(--dim);font-size:11px}
+.stlBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+.stlSeg{display:flex;background:#12141A;border-radius:12px;padding:3px}
+.stlSeg button{border:0;background:none;min-height:44px;padding:0 14px;color:var(--mut);border-radius:10px}
+.stlSeg button.sel{background:var(--lime);color:var(--ink-on);font-weight:800}
+.stlChk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.stlChk input{width:24px;min-height:24px;flex:none}
+.stlCal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:6px}
+.stlCal .w{text-align:center;font-size:13px;color:var(--mut);padding:6px 0}
+.su{color:#FF7A7F!important}.sa{color:var(--blue)!important}
+.stlCal .c{position:relative;height:58px;padding:4px 0;border:1px solid transparent;border-radius:6px;background:#15171C;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;min-height:0}
+.stlCal .c i{position:absolute;left:0;right:0;bottom:0;background:rgba(198,255,61,.2)}
+.stlCal .c em{position:relative;font-style:normal;font-size:12px;color:var(--mut)}
+.stlCal .c strong{position:relative;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;min-height:18px}
+.stlCal .c.now em{color:var(--lime);font-weight:800}
+.stlCal .c.sel{border-color:var(--lime)}
+.stlPop{margin-top:10px;padding:12px;border-radius:14px;background:#0B0C0F;border:1px solid var(--line)}
+.stlPop h3,.stlH{margin:0 0 6px;font-size:15px}.stlH{margin-top:16px;display:flex;align-items:center;gap:8px}
+.stlPop>div{display:grid;grid-template-columns:10px 4.8em auto 1fr;gap:2px 8px;align-items:center;padding:5px 0;font-variant-numeric:tabular-nums}
+.stlPop>div>span:last-child{grid-column:2/5;text-align:right;color:var(--mut);font-size:13px}
+.stlPop .tot{border-top:1px solid var(--line);margin-top:4px;grid-template-columns:calc(4.8em + 18px) auto 1fr}.stlPop .tot>span:last-child{grid-column:1/4}
+.stlGoal{display:flex;align-items:center;gap:10px;margin-top:14px}.stlGoal input{flex:1;min-width:0}.stlGoal span{white-space:nowrap;font-size:14px;color:var(--mut)}
+.dayRow{display:grid;grid-template-columns:5.2em auto 1fr;gap:2px 10px;align-items:baseline;padding:12px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.dayRow.now{background:rgba(198,255,61,.07)}
+.dayRow .dn{font-weight:800}.dayRow b{font-size:16px}.dayRow>span:not(.dn){color:var(--mut);font-size:13px}
+.dayRow .none{grid-column:2/4;text-align:left}.dayRow em{grid-column:2/4}.dayRow small{grid-column:2/4}
+.monRow{display:grid;grid-template-columns:5.5em auto 1fr;gap:10px;align-items:baseline;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:14px 4px;min-height:52px;font-variant-numeric:tabular-nums}
+.monRow b{font-size:16px}.monRow span:last-child{color:var(--mut);font-size:13px;text-align:right}
+.stlLegend{display:flex;flex-direction:column;gap:4px;margin-top:12px;font-size:14px}.stlLegend i{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:8px;vertical-align:middle}.stlLegend b{margin-left:6px;font-variant-numeric:tabular-nums}
+.yBars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:170px;margin-top:6px;align-items:end}
+.yBars button{display:flex;flex-direction:column;justify-content:flex-end;height:100%;border:0;background:none;padding:0;gap:6px;min-height:0;color:var(--dim);font-size:12px;font-weight:700}
+.yBars .pair{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.yBars i{display:block;width:42%;border-radius:4px 4px 2px 2px}.yBars i.o{background:#6E747C}.yBars i.n{background:var(--lime)}
+.stlMore{margin-top:16px;border-top:1px solid var(--line);padding-top:6px}.stlMore summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.stlDet{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#12141A;border-radius:14px;padding:12px;font-variant-numeric:tabular-nums}
+.stlDet>div>div{display:flex;justify-content:space-between;gap:6px;padding:4px 0;font-size:13px}.stlDet span{color:var(--mut)}.stlDet b{white-space:nowrap}.stlDet .pay b{color:var(--lime)}
+
+/* 정산 보기 — 한눈에 보이는 판 */
+#stl{padding:12px 12px 8px;background:var(--card)}
+#stlP{background:#0F1115;padding:3px;border-radius:14px}
+#stlP button{min-height:44px;font-weight:700;border-radius:11px}
+.stlHead{margin-top:8px;gap:4px}
+.stlHead button{min-width:44px;min-height:44px;font-size:26px;line-height:1;background:none;border:0;color:var(--mut)}
+.stlHead .lbl{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-.02em;gap:0}
+.stlHead .lbl small{display:none;font-size:11px;color:var(--lime);font-weight:700}
+#stl.off .lbl small{display:block}
+.stlHero{margin-top:6px;padding:18px 16px 16px;border-radius:22px;background:radial-gradient(120% 140% at 100% 0,rgba(198,255,61,.16),rgba(198,255,61,0) 55%),linear-gradient(180deg,#1C2027,#14161B);border:1px solid var(--line)}
+.stlHero .hl{display:block;color:var(--mut);font-size:13px;font-weight:700}
+.stlHero>b{display:block;font-size:clamp(34px,11vw,46px);line-height:1.1;font-weight:800;letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:2px}
+.stlHero>b small{font-size:.45em;font-weight:700;color:var(--mut);margin-left:3px;letter-spacing:0}
+.hs{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.hs .pay{color:var(--lime);font-weight:700}
+.gbar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:14px}
+.gbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#9BE02A,var(--lime));transition:width .4s}
+.gtxt{font-size:12.5px;color:var(--mut);margin-top:6px}.gtxt b{color:var(--lime)}
+.mix{display:flex;gap:3px;height:6px;margin-top:16px}.mix i{border-radius:99px;display:block}
+.mixLg{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:14px;font-variant-numeric:tabular-nums}
+.mixLg span{display:flex;align-items:baseline;gap:6px}
+.mixLg i{width:9px;height:9px;border-radius:50%;flex:none;align-self:center}
+.mixLg b{margin-left:auto;font-size:15px}.mixLg em{font-style:normal;color:#5FE0B5;font-size:12.5px;font-weight:700}.mixLg small{color:var(--mut);font-size:12px;min-width:3em;text-align:right}
+.stlStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stlStats div{background:#101216;border:1px solid var(--line);border-radius:14px;padding:10px 4px}
+.stlStats span{font-size:11.5px}.stlStats b{font-size:16px;margin-top:2px}
+.stlBar{margin-top:16px}
+.stlSeg{background:#0F1115;border-radius:12px}.stlSeg button{min-height:40px;padding:0 13px;font-size:14px}
+.stlChk{font-size:13px;color:var(--mut)}.stlChk input{width:22px;min-height:22px}
+.stlCal{gap:4px;margin-top:8px}
+.stlCal .w{font-size:12px;padding:4px 0}
+.stlCal .c{height:56px;border-radius:12px;background:#101216;padding:6px 0 5px;border:1.5px solid transparent;justify-content:space-between}
+.stlCal .c i{inset:0;height:auto!important;bottom:0;background:var(--lime)}
+.stlCal .c em{font-size:11px;color:var(--dim)}
+.stlCal .c strong{font-size:12.5px;letter-spacing:-.04em;color:var(--ink)}
+.stlCal .c.now{border-color:rgba(198,255,61,.5)}
+.stlCal .c.sel{border-color:var(--ink)}
+.stlPop{background:#101216;border-radius:16px}
+.dayRow{padding:13px 4px}
+.stlMore{border-top:0}
+.stlMore summary{min-height:44px;color:var(--mut);font-size:14px}
+
+/* 2차: 오늘 막대, + 버튼, 접는 설정 */
+.todayBar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px}
+.todayBar .tl{display:flex;flex-direction:column;min-width:0}
+.todayBar .tl .hi{margin:0;font-size:12px}
+.todayBar .tl b{font-size:clamp(24px,7.5vw,32px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+.todayBar .tl .mut{font-size:12.5px}
+.todayBar .tr{display:flex;flex-direction:column;gap:2px;text-align:right;font-size:12.5px;color:var(--mut)}
+.todayBar .tr b{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:650;display:flex;align-items:center;gap:6px;min-height:56px;padding:0 20px 0 16px;border-radius:99px;background:var(--lime);color:var(--ink-on);border:0;font-weight:800;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.2)}
+.fold{margin-bottom:10px;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
+.fold>summary{min-height:52px;display:flex;align-items:center;padding:0 16px;font-weight:700;cursor:pointer;color:var(--mut);list-style:none}
+.fold>summary::after{content:"›";margin-left:auto;font-size:22px;transition:transform .2s}
+.fold[open]>summary::after{transform:rotate(90deg)}
+.fold>.card{margin:0 8px 10px;box-shadow:none}
+.sheetHd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sheetHd button{min-height:44px;padding:0 14px}
+#addSheet .card{box-shadow:none}
+.wkRow{display:grid;grid-template-columns:3.4em 1fr auto;gap:10px;align-items:center;padding:7px 2px;font-variant-numeric:tabular-nums}
+.wkRow .dn{font-size:14px;font-weight:800}
+.wkRow .tr{height:22px;border-radius:7px;background:#101216;overflow:hidden}
+.wkRow .tr i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#8CD22A,var(--lime))}
+.wkRow.now .dn{color:var(--lime)}
+.wkRow .v{text-align:right;font-size:14px;font-weight:800;min-width:5.6em}.wkRow .v small{display:block;font-weight:500;color:var(--mut);font-size:11.5px}
+.stlGoal{margin-top:12px}.stlGoal input{min-height:40px;font-size:15px}
+
+.payCard{padding:14px 16px}
+.payCard .ph{font-weight:800;font-size:15px;margin-bottom:8px}
+.pr{display:flex;justify-content:space-between;gap:16px;padding:3px 0;font-variant-numeric:tabular-nums;color:var(--mut)}
+.pr b{color:var(--ink);font-size:16px}
+.pr.tot{margin-top:6px;padding-top:8px;border-top:1px solid var(--line);color:var(--ink);font-weight:800}
+.pr.tot b{color:var(--lime);font-size:18px}
+
+/* 3차: 맨 위 한 줄, 앱별 보기, 달력 점 */
+.topRow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;align-items:stretch}
+.topRow.one{grid-template-columns:1fr}
+.topRow>.card{margin:0}
+.todayBar{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;padding:14px}
+.todayBar .tl b{font-size:clamp(22px,6.4vw,28px)}
+.todayBar .tr{flex-direction:row;flex-wrap:wrap;gap:2px 10px;text-align:left}
+.todayBar .tr span:last-child{flex-basis:100%}
+.payCard{padding:14px}
+.payCard .ph{font-size:13px;margin-bottom:6px}
+.pr{padding:2px 0;gap:8px;font-size:13px}.pr b{font-size:14px}
+.pr.tot b{font-size:15px}
+button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
+.todayRec .trTxt b{font-size:14px}.todayRec .trTxt span{font-size:12.5px}
+.stlF{display:flex;gap:6px;margin-top:8px}
+.stlF button{flex:1;min-height:38px;padding:0;border-radius:99px;background:#0F1115;color:var(--mut);font-size:14px;font-weight:700}
+.stlF button.sel{background:#2A2F38;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--lime)}
+.stlCal .dt{position:absolute;top:6px;right:5px;display:flex;gap:2px}
+.stlCal .dt span{width:5px;height:5px;border-radius:50%;display:block}
 </style>
 </head>
 <body>
@@ -216,7 +373,6 @@ a{color:var(--lime)}
  <div id="stat"><span class="pill" id="pGps">GPS 대기</span><span class="pill" id="pSen">센서 꺼짐</span></div>
 </header>
 <div class="kgpop" id="kgPop" hidden></div>
-<div class="updBar" id="updBar" hidden><span id="updTxt"></span><button id="updGo" type="button">업데이트</button><button id="updX" type="button" aria-label="닫기">✕</button></div>
 <main>
 
 <section class="tab" id="t-rec">
@@ -284,29 +440,14 @@ a{color:var(--lime)}
   <p>사파리 공유 버튼 → <b>홈 화면에 추가</b>. 다음부터는 골목기록 아이콘으로 여세요. 자료가 더 오래 남아요.</p>
   <button id="hideTip" class="full" type="button">알겠어요</button>
  </div>
- <div class="card">
-  <p class="hi">오늘도 안전운행</p>
-  <b id="todayEarn">0원</b>
-  <span class="earnLbl">오늘의 수입</span>
+ <div class="topRow" id="topRow">
+ <div class="card todayBar">
+  <div class="tl"><span class="hi">오늘</span><b id="todayEarn">0원</b><span class="mut" id="todayCnt"></span></div>
+  <div class="tr"><span><b id="todayDist">0.0</b>km</span><span><b id="todayTime">0:00</b></span><span>시간당 <b id="todayHour">–</b></span></div>
  </div>
- <div class="stat3">
-  <div class="mini">
-   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="17" r="2"/><circle cx="18" cy="7" r="2"/><path d="M8 16c2-1 3-5 6-6"/></svg>
-   <b><span id="todayDist">0.0</span><small>km</small></b>
-   <span>주행거리</span>
-  </div>
-  <div class="mini">
-   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4h3"/></svg>
-   <b><span id="todayTime">0:00</span></b>
-   <span>운행시간</span>
-  </div>
-  <div class="mini">
-   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M7 7.5c1.2-1.6 2.6-2 5-2s3.8.6 5 2-1.2 2.4-5 2.4-5.2.6-5 2.6 2.4 2.5 5 2.5 3.8-.4 5-2"/></svg>
-   <b><span id="todayHour">–</span></b>
-   <span>시간당 수입</span>
-  </div>
+ <div class="card payCard" id="payCard" hidden></div>
  </div>
- <div class="card">
+ <div class="card" hidden>
   <div class="weekTop">
    <div><span class="mut">이번 주 수입</span><b id="weekEarn">0원</b></div>
    <span id="weekDelta" class="delta" hidden></span>
@@ -314,12 +455,19 @@ a{color:var(--lime)}
   <p class="mut" id="weekNote">이번 주 수입을 적으면 막대가 차요.</p>
   <div class="bars" id="weekBars" role="img" aria-label="이번 주 요일별 수입"></div>
  </div>
+  <div class="card" id="stl">
+  <div class="seg" id="stlP" role="group" aria-label="보는 기준"><button type="button" data-v="day">일</button><button type="button" data-v="week">주</button><button type="button" data-v="month">월</button><button type="button" data-v="year">년</button></div>
+  <div class="stlF" id="stlF"><button type="button" data-f="all">전체</button><button type="button" data-f="배민">배민</button><button type="button" data-f="쿠팡이츠">쿠팡</button></div>
+  <div class="stlHead"><button type="button" id="stlPrev" aria-label="이전">‹</button><button type="button" id="stlNow" class="lbl" aria-label="이번으로 돌아가기"><span id="stlLbl"></span><small>오늘로 ›</small></button><button type="button" id="stlNext" aria-label="다음">›</button></div>
+  <div id="stlBody"></div>
+ </div>
  <button type="button" class="todayRec" id="todayRec">
   <span class="pin" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/></svg></span>
   <span class="trTxt"><b>오늘의 기록</b><span id="todayRoutes">기록한 경로 0개</span></span>
   <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
  </button>
  <div class="adslot web-only" data-slot="inc" style="margin-top:12px"></div>
+ <details class="fold"><summary>실수령 계산 상세</summary>
  <div class="card pay">
   <h2>실수령</h2>
   <div class="seg" id="per"><button type="button" data-p="day" class="sel">오늘</button><button type="button" data-p="week">이번 주</button><button type="button" data-p="month">이번 달</button></div>
@@ -336,6 +484,35 @@ a{color:var(--lime)}
   <p class="mut" id="autoTxt"></p>
   <button class="lane full" id="brag1" type="button" style="margin-top:10px">오늘 기록 이미지</button>
  </div>
+ </details>
+ <details class="fold"><summary>목표·공제 설정</summary>
+ <div class="card" id="kgCard">
+  <h2>하루 km 목표</h2>
+  <p class="mut">배달 수입은 결국 달린 거리에 따라 정해져요. 하루에 달릴 거리를 정하면 기록 중에 중간중간 알려 드려요. 누를 필요 없어요.</p>
+  <div class="row"><div><label for="gKm">하루 목표(km)</label><input type="number" inputmode="decimal" id="gKm" min="0" placeholder="예: 60"></div>
+  <div><label for="gStep">언제 알려 줄까요</label><select id="gStep"><option value="p">25%마다 (4번)</option><option value="5">5km마다</option><option value="10">10km마다</option><option value="0">알리지 않기</option></select></div></div>
+  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="gVoice" style="width:26px;min-height:26px;flex:none"> 목소리로 읽어 주기 (이어폰·헬멧 스피커 추천)</label>
+  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="gInc" style="width:26px;min-height:26px;flex:none"> 알림에 ‘지금까지 번 돈’도 말하기 (수입을 적어 둔 경우만, 기본은 꺼짐)</label>
+  <p class="mut" id="kgEst"></p>
+  <button class="full" id="kgTest" style="margin-top:6px">🔔 알림 미리 듣기</button>
+  <p class="mut" id="kgNote"></p>
+ </div>
+ <div class="card">
+  <h2>공제 설정</h2>
+  <p class="mut">정산서에서 떼는 비율이에요. 내 정산서와 다르면 고치세요.</p>
+  <div class="row"><div><label for="dTax">원천세(%)</label><input type="number" inputmode="decimal" step="0.1" id="dTax"></div>
+  <div><label for="dIns">고용·산재보험(%)</label><input type="number" inputmode="decimal" step="0.1" id="dIns"></div></div>
+  <div class="row"><div><label for="dFee">기타 수수료(%)</label><input type="number" inputmode="decimal" step="0.1" id="dFee"></div>
+  <div><label for="gMon">이번 달 목표(원)</label><input type="number" inputmode="numeric" id="gMon" placeholder="예: 3000000"></div></div>
+  <p class="mut">기본값은 원천세 3.3%예요. 보험 1%는 대략값이라 정산서 숫자에 맞추세요.</p>
+ </div>
+ </details>
+ <details class="fold"><summary>전체 내역 · 지우기</summary>
+ <div class="card"><h2>내역</h2><ul class="list" id="incList"></ul></div>
+ </details>
+ <button type="button" class="fab" id="fab" aria-label="수입 넣기"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>수입 넣기</span></button>
+ <div class="sheet" id="addSheet"><div class="in">
+  <div class="sheetHd"><h2 style="margin:0">수입 넣기</h2><button type="button" id="addClose" aria-label="닫기">닫기</button></div>
  <div class="card" id="shotCard">
   <h2>스크린샷으로 입력</h2>
   <p class="mut">배민·쿠팡 수입 화면을 캡처해서 올리면 금액을 읽어 와요. 쿠팡은 "내 수입" 화면과 미션 보너스 화면을 같이 올리면 합계로 맞는지 확인해 줘요. 사진은 폰 밖으로 나가지 않아요.</p>
@@ -364,26 +541,7 @@ a{color:var(--lime)}
   <div><label for="cAmt">금액(원)</label><input type="number" inputmode="numeric" id="cAmt" min="0" placeholder="예: 12000"></div></div>
   <button class="full" id="cSave" type="button" style="margin-top:12px">비용 저장</button>
  </div>
- <div class="card" id="kgCard">
-  <h2>하루 km 목표</h2>
-  <p class="mut">배달 수입은 결국 달린 거리에 따라 정해져요. 하루에 달릴 거리를 정하면 기록 중에 중간중간 알려 드려요. 누를 필요 없어요.</p>
-  <div class="row"><div><label for="gKm">하루 목표(km)</label><input type="number" inputmode="decimal" id="gKm" min="0" placeholder="예: 60"></div>
-  <div><label for="gStep">언제 알려 줄까요</label><select id="gStep"><option value="p">25%마다 (4번)</option><option value="5">5km마다</option><option value="10">10km마다</option><option value="0">알리지 않기</option></select></div></div>
-  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="gVoice" style="width:26px;min-height:26px;flex:none"> 목소리로 읽어 주기 (이어폰·헬멧 스피커 추천)</label>
-  <p class="mut" id="kgEst"></p>
-  <button class="full" id="kgTest" style="margin-top:6px">🔔 알림 미리 듣기</button>
-  <p class="mut" id="kgNote"></p>
- </div>
- <div class="card">
-  <h2>공제 설정</h2>
-  <p class="mut">정산서에서 떼는 비율이에요. 내 정산서와 다르면 고치세요.</p>
-  <div class="row"><div><label for="dTax">원천세(%)</label><input type="number" inputmode="decimal" step="0.1" id="dTax"></div>
-  <div><label for="dIns">고용·산재보험(%)</label><input type="number" inputmode="decimal" step="0.1" id="dIns"></div></div>
-  <div class="row"><div><label for="dFee">기타 수수료(%)</label><input type="number" inputmode="decimal" step="0.1" id="dFee"></div>
-  <div><label for="gMon">이번 달 목표(원)</label><input type="number" inputmode="numeric" id="gMon" placeholder="예: 3000000"></div></div>
-  <p class="mut">기본값은 원천세 3.3%예요. 보험 1%는 대략값이라 정산서 숫자에 맞추세요.</p>
- </div>
- <div class="card"><h2>내역</h2><ul class="list" id="incList"></ul></div>
+ </div></div>
 </section>
 
 <section class="tab" id="t-shop">
@@ -399,9 +557,9 @@ a{color:var(--lime)}
 
 <section class="tab" id="t-data">
  <div class="adslot web-only" data-slot="data"></div>
- <div class="card web-only" id="apkCard">
-  <h2>안드로이드 앱 받기</h2>
-  <p class="mut">갤럭시 등 안드로이드 폰은 앱을 설치하면 화면을 꺼도 계속 기록돼요. 새 버전이 나와도 주소는 늘 같아요.</p>
+ <div class="card" id="apkCard">
+  <h2>안드로이드 앱 받기·업데이트</h2>
+  <p class="mut">누르면 최신 앱을 내려받아요. 받은 파일을 눌러 설치하면 기록은 그대로 남아요. 새 버전이 나와도 주소는 늘 같아요. (<b>앱 안 업데이트가 안 될 때</b>도 여기서 받으세요.)</p>
   <a class="lane full" href="https://github.com/tlsaud741-byte/rider-log/releases/download/app/golmok.apk" style="display:block;text-align:center;text-decoration:none;padding:14px">golmok.apk 내려받기</a>
  </div>
  <div class="card">

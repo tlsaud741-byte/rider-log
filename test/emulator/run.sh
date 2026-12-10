@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# 주의: 웹뷰 안의 글자는 uiautomator가 못 읽어서, 화면 확인은 shots 사진을 눈으로 본다 (검사 줄은 설치와 앱 오류만)
+# 가상 안드로이드 폰에서 앱을 설치하고 화면을 찍는다. 사용: run.sh <apk 경로> <결과 폴더>
+set -u
+APK="$1"; OUT="$2"; mkdir -p "$OUT"
+PKG=kr.golmok.rider
+LOG="$OUT/checks.txt"; : > "$LOG"
+ok(){ echo "PASS $1" | tee -a "$LOG"; }
+bad(){ echo "FAIL $1" | tee -a "$LOG"; }
+shot(){ adb exec-out screencap -p > "$OUT/$1.png"; }
+dump(){ :; }
+has(){ grep -q "$2" "$OUT/$1.xml" 2>/dev/null; }
+# 글자로 요소를 찾아 가운데를 누른다. 못 찾으면 비율 좌표(x y 0~1)로 누른다
+tap(){ local text="$1" fx="$2" fy="$3"
+  local c=""
+  if [ -z "$c" ]; then
+    local sz; sz=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); local w=${sz%x*} h=${sz#*x}
+    c="$(python3 -c "print(int($w*$fx), int($h*$fy))")"; echo "(좌표로 누름: $text $c)" >> "$LOG"
+  fi
+  adb shell input tap $c; sleep 4; }
+
+adb wait-for-device
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+adb install -r "$APK" >/dev/null 2>&1 && ok "APK 설치" || { bad "APK 설치"; exit 1; }
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
+adb emu geo fix 126.9019 37.5663 2>/dev/null
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
+shot 01-home; dump 01-home
+
+# 정산 보기(일·주·월·년): 천천히 끌어 올린 뒤 위쪽 버튼 줄을 눌러 본다 (좌표는 411dp 폭 기준 계산값)
+shot 01a-top; adb shell input swipe 540 1700 540 1225 1500; sleep 2; shot 01b-stl-month
+adb shell input tap 423 450; sleep 2; shot 01c-stl-week
+adb shell input tap 192 450; sleep 2; shot 01d-stl-day
+adb shell input tap 887 450; sleep 2; shot 01e-stl-year
+adb shell input tap 657 450; sleep 2
+adb shell input swipe 540 1700 540 700 1500; sleep 2; shot 01f-stl-cal
+adb shell input swipe 540 1700 540 400 1500; sleep 2; shot 01g-scroll2
+adb shell input swipe 540 1700 540 400 1500; sleep 2; shot 01h-scroll3
+adb shell input swipe 540 1500 540 2200 550; adb shell input swipe 540 1500 540 2200 550; adb shell input swipe 540 1500 540 2200 550; sleep 1
+adb shell input tap 870 1880; sleep 2; shot 01i-sheet
+adb shell input tap 540 200; sleep 1
+
+tap "자료" 0.89 0.875; shot 02-data; dump 02-data
+
+tap "기록" 0.30 0.875; shot 03-rec; dump 03-rec
+tap "REC" 0.5 0.755; sleep 8; shot 04-rec-on; dump 04-rec-on
+adb shell input swipe 540 1500 540 500 550; sleep 2; shot 04b-rec-scrolled
+tap "일시정지" 0.5 0.535; sleep 2; shot 05-paused; dump 05-paused
+tap "다시 시작" 0.5 0.535; sleep 2; shot 06-resumed; dump 06-resumed
+
+tap "지도" 0.5 0.875; sleep 4; shot 07-map; dump 07-map
+adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash.txt"
+[ -s "$OUT/crash.txt" ] && bad "앱 오류 로그 있음" || ok "앱 오류 없음"
