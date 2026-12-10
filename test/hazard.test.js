@@ -168,8 +168,8 @@ test('distance-over-time speed is not stored as a hard brake', () => {
 
   const rec = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/RecService.java'], { encoding: 'utf8' });
   assert.match(rec, /if \(!fromGps && spd >= 0\) b\.append\(",\\"gps\\":false"\)/);
-  assert.match(rec, /sens = 7f/);
-  assert.match(rec, /getFloatExtra\("sens", 7f\)/);
+  assert.match(rec, /sens = 12f/);
+  assert.match(rec, /getFloatExtra\("sens", 12f\)/);
 });
 
 test('startup close of an open trip offers the clip prompt once', () => {

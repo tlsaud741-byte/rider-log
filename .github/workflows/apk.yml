@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: 감지 기준 테스트
-        run: node --test test/hazard.test.js
+      - name: 검사 (감지 기준·파일 목록·서명 키)
+        run: node --test "test/*.test.js"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -37,6 +37,13 @@ jobs:
       - name: 설치 파일 만들기
         working-directory: build-src/android
         run: gradle --no-daemon assembleRelease
+      - name: 서명 인증서 확인 (바뀌면 여기서 멈춤)
+        run: |
+          AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          OUT=$($AS verify --print-certs build-src/android/app/build/outputs/apk/release/app-release.apk)
+          echo "$OUT"
+          echo "$OUT" | grep -q "certificate SHA-256 digest: ecc6fd3be57d8c2520ee30b61d2dd2a15ecf79f9b94391158645cde8a729e234" || { echo "::error::서명 키가 배포된 키와 달라요. 키를 바꾸지 마세요."; exit 1; }
+          test "$(echo "$OUT" | grep -c 'Signer #')" -eq 1 || { echo "::error::서명자가 하나가 아니에요"; exit 1; }
       - name: 테스트 APK 올리기
         if: github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v4
