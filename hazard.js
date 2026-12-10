@@ -3,18 +3,18 @@
    급제동·급핸들은 기록 중에만 호출한다. 블랙박스 없이 동작한다. */
 (function (g) {
   'use strict';
-  var BUMP_MS2 = 12;
+  var BUMP_MS2 = 18;
   var BUMP_QUIET_MS = 1500;
   var EVENT_QUIET_MS = 1500;
   var BRAKE_MIN_KMH = 10;
   var BRAKE_DECEL_MS2 = 6;
-  var SWERVE_DPS = 80;
-  var SWERVE_MIN_KMH = 15;
+  var SWERVE_DPS = 110;
+  var SWERVE_MIN_KMH = 25;
   var SWERVE_HEADING_DEG = 10;
   var SWERVE_HEADING_MS = 2000;
   var SWERVE_COHERENCE = 0.55;
   var SWERVE_COOLDOWN_MS = 8000;
-  var BUMP_MIN_KMH = 8;
+  var BUMP_MIN_KMH = 10;
   var HANDLE_DEG = 35;
   var HANDLE_HOLD_MS = 4000;
   var HANDLE_GAP_MS = 400;
