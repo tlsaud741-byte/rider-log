@@ -42,8 +42,9 @@ jobs:
           AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
           OUT=$($AS verify --print-certs build-src/android/app/build/outputs/apk/release/app-release.apk)
           echo "$OUT"
-          echo "$OUT" | grep -q "certificate SHA-256 digest: ecc6fd3be57d8c2520ee30b61d2dd2a15ecf79f9b94391158645cde8a729e234" || { echo "::error::서명 키가 배포된 키와 달라요. 키를 바꾸지 마세요."; exit 1; }
-          test "$(echo "$OUT" | grep -c 'Signer #')" -eq 1 || { echo "::error::서명자가 하나가 아니에요"; exit 1; }
+          PIN=ecc6fd3be57d8c2520ee30b61d2dd2a15ecf79f9b94391158645cde8a729e234
+          echo "$OUT" | grep -q "certificate SHA-256 digest: $PIN" || { echo "::error::서명 키가 배포된 키와 달라요. 키를 바꾸지 마세요."; exit 1; }
+          test "$(echo "$OUT" | grep 'certificate SHA-256 digest' | grep -vc "$PIN")" -eq 0 || { echo "::error::배포된 키가 아닌 서명자가 섞여 있어요"; exit 1; }
       - name: 테스트 APK 올리기
         if: github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v4
