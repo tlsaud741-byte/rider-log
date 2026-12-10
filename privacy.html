@@ -3,23 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0E0F12">
 <title>골목기록 개인정보 처리방침</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
-:root{color-scheme:light dark}
-body{margin:0;font:16px/1.7 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;background:light-dark(#f3f3f0,#121417);color:light-dark(#15171a,#f1f1ee)}
-main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
-h1{font-size:22px}h2{font-size:18px;margin-top:28px}
-li{margin:4px 0}.mut{color:light-dark(#5d636b,#a3a9b1);font-size:14px}
+:root{color-scheme:dark}
+body{margin:0;font:16px/1.7 Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;background:#0E0F12;color:#F4F5F7}
+main{max-width:720px;margin:0 auto;padding:28px 16px 72px}
+h1{font-size:26px;letter-spacing:-.03em;margin:0 0 8px}
+h2{font-size:18px;margin:28px 0 8px;letter-spacing:-.02em}
+a{color:#C6FF3D}
+li{margin:6px 0}
+.mut{color:#9AA0A8;font-size:14px}
+.card{background:linear-gradient(180deg,#1E2128,#17191E);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:4px 16px 8px;margin-top:16px}
 </style>
 </head>
 <body>
 <main>
 <h1>골목기록 개인정보 처리방침</h1>
 <p class="mut">시행일: 2026년 12월 8일</p>
+<div class="card">
 
 <h2>1. 어떤 정보를 쓰나요</h2>
 <ul>
- <li><b>위치(GPS)</b>: ‘시작’을 누른 동안 배달 경로·거리·속도를 기록하려고 써요. 안드로이드 앱은 화면이 꺼져도 기록하려고 알림을 띄운 채 위치를 받아요.</li>
+ <li><b>위치(GPS)</b>: 기록을 켠 동안 배달 경로·거리·속도를 기록하려고 써요. 안드로이드 앱은 화면이 꺼져도 기록하려고 알림을 띄운 채 위치를 받아요.</li>
  <li><b>동작 센서(가속도)</b>: 노면 흔들림·방지턱을 추정하려고 써요.</li>
  <li><b>사진·메모</b>: 사용자가 ‘도착 기록’에서 직접 찍거나 적은 것만 저장해요.</li>
  <li><b>수입·비용</b>: 사용자가 직접 적은 금액만 저장해요.</li>
@@ -35,10 +42,11 @@ li{margin:4px 0}.mut{color:light-dark(#5d636b,#a3a9b1);font-size:14px}
 <p>‘용품’ 게시판의 상품 링크는 쿠팡 파트너스 링크예요. 이 게시판은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다. 링크를 누르면 쿠팡으로 이동하고, 그 뒤의 정보 처리는 쿠팡의 개인정보 처리방침을 따라요.</p>
 
 <h2>5. 지도</h2>
-<p>지도 바탕 그림은 OpenStreetMap에서 받아와요. 이때 보고 있는 지도 영역의 그림 요청이 OpenStreetMap 서버로 가요.</p>
+<p>지도 바탕은 OpenStreetMap 표준 타일(tile.openstreetmap.org)이에요. 보고 있는 영역의 그림 요청이 OpenStreetMap 서버로 갑니다. 어두운 색은 휴대폰에서 타일 그림에만 필터를 입힌 것이고, 경로 기록 자체는 휴대폰 안에만 남아요.</p>
 
 <h2>6. 문의</h2>
 <p>문의: <span id="contact">(운영자 연락처를 적어 주세요)</span></p>
+</div>
 </main>
 </body>
 </html>

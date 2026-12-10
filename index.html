@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>골목기록</title>
-<meta name="theme-color" content="#1b1e23">
+<meta name="theme-color" content="#0E0F12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,137 +12,234 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-/* VOICE: 길 위에서 한 손으로 쓰는 도구. 짧고 큰 글씨.
-   IDEA: 도로 표지판과 차선 — 아스팔트 바탕, 노란 차선, 초록 출발/빨강 정지.
-   PICTURE: 기록 화면의 큰 원형 시작 버튼과 실시간 숫자판, 지도 탭의 오늘 경로.
-   COLOUR/TYPE: 아스팔트 #1b1e23, 차선 노랑 #ffc400, 출발 초록 #12a150, 정지 빨강 #e5383b. 시스템 한글 글꼴(애플 SD 고딕).
-   LAYOUT: 상단 상태줄, 가운데 내용, 하단 탭 4개. 엄지 닿는 아래쪽에 버튼. */
-:root{color-scheme:light dark;
- --bg:light-dark(#f3f3f0,#121417);--card:light-dark(#ffffff,#1d2025);--ink:light-dark(#15171a,#f1f1ee);
- --mut:light-dark(#5d636b,#a3a9b1);--line:light-dark(#dcdcd6,#2d3138);--road:#1b1e23;--lane:#ffc400;
- --go:#12a150;--stop:#e5383b;--blue:#1f6feb;--warn:light-dark(#fff4cc,#3a3010)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Night Ride. 거의 검정 바탕, 카드는 한 단계 밝은 면, 포인트는 라임.
+   글꼴은 Pretendard, 실패하면 시스템 한글. 숫자는 크고 굵게, 고정폭. */
+:root{color-scheme:dark;
+ --bg:#0E0F12;--card:#17191E;--card2:#1E2128;--ink:#F4F5F7;--mut:#9AA0A8;--dim:#6E747C;
+ --line:rgba(255,255,255,.08);--lime:#C6FF3D;--ink-on:#14180A;--stop:#FF5D63;--blue:#7EB6FF;
+ --warn:#2A2618;--shadow:0 10px 28px rgba(0,0,0,.35);
+ --font:Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
-header{position:sticky;top:0;z-index:500;background:var(--road);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:4px dashed var(--lane)}
-header h1{font-size:19px;margin:0;font-weight:800;letter-spacing:-.02em}
-#stat{margin-left:auto;font-size:14px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.pill{padding:3px 9px;border-radius:99px;background:#33373e;white-space:nowrap}
-.pill.on{background:var(--go)}.pill.bad{background:var(--stop)}.pill.mid{background:#a67c00}
-main{padding:14px 14px calc(96px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
-section.tab{display:none}section.tab.show{display:block}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
-h2{font-size:20px;margin:0 0 10px;letter-spacing:-.02em}
-h3{font-size:17px;margin:14px 0 6px}
-p{margin:6px 0}.mut{color:var(--mut);font-size:15px}
-.big{display:flex;flex-direction:column;align-items:center;gap:14px;padding:22px 16px}
-#recBtn{width:min(48vw,190px);aspect-ratio:1;border-radius:50%;border:0;font-size:30px;font-weight:800;color:#fff;background:var(--go);box-shadow:0 10px 0 #0b6b35,0 16px 30px #0004;transition:transform .08s}
-#recBtn:active{transform:translateY(6px);box-shadow:0 4px 0 #0b6b35}
-#recBtn.on{background:var(--stop);box-shadow:0 10px 0 #9c1d20,0 16px 30px #0004}
-#recBtn small{display:block;font-size:15px;font-weight:600;opacity:.9}
-.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
-.num{background:var(--bg);border-radius:12px;padding:10px 6px;text-align:center}
-.num b{display:block;font-size:clamp(20px,6vw,28px);font-variant-numeric:tabular-nums;white-space:nowrap}
-.num span{font-size:13px;color:var(--mut)}
-button,.btn{font:inherit;font-size:17px;min-height:48px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--lane);outline-offset:2px}
-.pri{background:var(--road);color:#fff;border-color:var(--road)}
-.lane{background:var(--lane);color:#1b1e23;border-color:#d9a600}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);overflow-x:clip}
+button,input,select,textarea{font-family:inherit}
+header{position:sticky;top:0;z-index:500;background:rgba(14,15,18,.92);backdrop-filter:blur(16px);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+body.is-rec header{box-shadow:inset 0 -2px 0 var(--lime)}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand svg{flex:none}
+header h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.03em}
+#stat{margin-left:auto;font-size:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.pill{padding:5px 9px;border-radius:99px;background:#1A1D24;color:#C8CDD4;border:1px solid var(--line);white-space:nowrap;font-weight:700}
+.pill.on{background:var(--lime);color:var(--ink-on);border-color:transparent}
+.pill.bad{background:#3A171A;color:#FFB4B6;border-color:transparent}
+.pill.mid{background:#2C2918;color:#E6D48A;border-color:transparent}
+.recBadge{display:inline-flex;align-items:center;gap:6px;background:var(--lime);color:var(--ink-on);font-weight:800;font-size:13px;border-radius:99px;padding:6px 10px;letter-spacing:-.02em}
+.recBadge[hidden]{display:none}
+.recBadge i{width:8px;height:8px;border-radius:50%;background:var(--ink-on);animation:blink 1.15s ease-in-out infinite}
+main{padding:14px 14px calc(108px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+section.tab{display:none}section.tab.show{display:block;animation:tabIn .22s ease}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+h2{font-size:18px;margin:0 0 10px;letter-spacing:-.03em;font-weight:800}
+h3{font-size:16px;margin:14px 0 6px}
+p{margin:6px 0}.mut{color:var(--mut);font-size:14px}
+.hi{margin:0 0 6px;color:var(--lime);font-weight:700;font-size:14px}
+#todayEarn{display:block;font-size:clamp(42px,13vw,60px);line-height:1;letter-spacing:-.045em;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.earnLbl{display:block;margin-top:4px;color:var(--mut);font-size:14px;font-weight:600}
+.stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.mini{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;padding:12px 8px 10px;text-align:center;min-height:96px}
+.mini svg{color:var(--lime);display:block;margin:0 auto 6px}
+.mini b{display:block;font-size:clamp(16px,4.6vw,22px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+.mini b small{font-size:.62em;font-weight:700;color:var(--mut);margin-left:2px}
+.mini > span{display:block;margin-top:4px;font-size:12px;color:var(--mut);font-weight:600}
+.weekTop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.weekTop b{display:block;font-size:clamp(26px,8vw,34px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px}
+.delta{flex:none;align-self:center;background:rgba(198,255,61,.12);color:var(--lime);border-radius:99px;padding:6px 10px;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.delta.down{background:rgba(255,93,99,.12);color:#FF8D90}
+.bars{display:flex;align-items:flex-end;gap:6px;height:148px;margin-top:14px}
+.barCol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;min-width:0}
+.barCol em{font-style:normal;font-size:10px;font-weight:800;color:var(--lime);min-height:14px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.barCol i{display:block;width:100%;max-width:18px;border-radius:7px 7px 4px 4px;background:var(--lime);opacity:.38;height:4px;transform-origin:bottom;animation:grow .45s ease}
+.barCol.now i{opacity:1;box-shadow:0 0 14px rgba(198,255,61,.55)}
+.barCol span{font-size:12px;color:var(--dim);font-weight:700}
+.barCol.now span{color:var(--lime)}
+button.todayRec{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:14px 16px;min-height:76px;margin:0 0 12px;color:inherit;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+.todayRec .trTxt{display:flex;flex-direction:column;gap:2px;flex:1}
+.todayRec .trTxt b{font-size:16px}
+.todayRec .trTxt span{color:var(--mut);font-size:14px}
+.todayRec .chev{flex:none;color:var(--dim)}
+.pin{width:36px;height:36px;border-radius:12px;background:rgba(198,255,61,.12);color:var(--lime);display:grid;place-items:center;flex:none}
+.recStage{display:flex;flex-direction:column;align-items:center;padding:8px 0 4px}
+.hud{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hud .cell{background:#12141A;border-radius:16px;padding:12px 12px 10px}
+.hud .cell span{display:block;color:var(--mut);font-size:13px;font-weight:700;margin-bottom:4px}
+.hud .cell b{font-size:clamp(36px,11vw,52px);font-weight:800;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:.95}
+.hud .cell small{font-size:16px;font-weight:800;color:var(--lime);margin-left:4px;letter-spacing:0}
+.hud .time{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between}
+.hud .time b{font-size:clamp(28px,8vw,40px)}
+body.is-rec .hud .cell b{color:#fff}
+#recBtn{width:min(46vw,176px);aspect-ratio:1;border-radius:50%;border:0;background:var(--lime);color:var(--ink-on);margin:18px 0 8px;box-shadow:0 0 0 10px rgba(198,255,61,.14),0 16px 40px rgba(0,0,0,.45);position:relative;touch-action:none;user-select:none;padding:0;min-height:0}
+#recBtn .recCore{display:grid;place-items:center;width:54%;aspect-ratio:1;margin:auto;border-radius:16px;background:#12140C;color:var(--lime);font-size:20px;font-weight:800;letter-spacing:.08em}
+#recBtn.on{animation:pulse 1.6s ease-in-out infinite}
+#recBtn::after{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--lime) calc(var(--p,0) * 1turn),transparent 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));opacity:0;pointer-events:none}
+#recBtn.holding::after{opacity:1}
+#recBtn:active{transform:scale(.97)}
+.recHint{margin:0;font-weight:700;color:var(--mut);text-align:center}
+body.is-rec .recHint{color:var(--lime)}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin-top:12px}
+.num{background:#12141A;border-radius:14px;padding:10px 6px;text-align:center}
+.num b{display:block;font-size:clamp(18px,5vw,24px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em;white-space:nowrap}
+.num span{font-size:12px;color:var(--mut);font-weight:600}
+button,.btn{font:inherit;font-size:16px;min-height:48px;padding:10px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+button:active{transform:scale(.985)}
+.pri{background:var(--lime);color:var(--ink-on);border-color:transparent}
+.lane{background:transparent;color:var(--lime);border-color:rgba(198,255,61,.45)}
 .danger{color:var(--stop)}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 0}
 .full{width:100%}
-label{display:block;font-size:15px;color:var(--mut);margin:10px 0 4px}
-input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-textarea{min-height:84px}
+.arrival{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;font-size:18px;margin-top:4px}
+.arrival small{display:block;font-size:13px;font-weight:600;opacity:.75}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weight:600}
+input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:48px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:#12141A;color:var(--ink)}
+textarea{min-height:88px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{min-height:42px;padding:8px 14px;border-radius:99px;font-weight:600;font-size:15px}
-.chip.sel{background:var(--road);color:#fff;border-color:var(--road)}
-.warn{background:var(--warn);border-color:#e0b400}
+.chip{min-height:48px;padding:8px 14px;border-radius:99px;font-weight:700;font-size:15px}
+.chip.sel{background:var(--lime);color:var(--ink-on);border-color:transparent}
+.warn{background:var(--warn);border-color:rgba(198,255,61,.28)}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .list li:first-child{border-top:0}
+.list .empty{justify-content:center;color:var(--mut);min-height:64px;text-align:center}
+#hzList li{font-size:18px;min-height:56px;align-items:flex-start}
+.bigBtn{font-size:20px;min-height:64px}
+.bbStep{padding:12px 0;border-top:1px solid var(--line);font-size:18px;font-weight:800}
+.bbStep .ok{color:var(--lime)}
+.bbStep .bad{color:#FF8D90}
+.bbRaw{white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto;background:#12141A;border-radius:14px;padding:12px;font-size:14px;line-height:1.45;color:#C8CDD4}
+#bbSkewTxt{font-size:20px;font-weight:800;color:var(--ink);line-height:1.35}
 .list .amt{margin-left:auto;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
-.list .x{min-height:40px;padding:6px 10px;font-size:14px}
-.thumb{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;background:var(--bg)}
-#map{height:58vh;min-height:320px;border-radius:16px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px;z-index:1}
-.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--mut)}
+.list .x{min-height:48px;min-width:48px;padding:8px 12px;font-size:14px}
+.thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:#12141A}
+#map{height:calc(100dvh - 248px);min-height:320px;border-radius:20px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px;z-index:1;background:#0E0F12}
+.legend{display:flex;gap:10px 12px;flex-wrap:wrap;font-size:13px;color:var(--mut);font-weight:600}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:600;background:var(--road);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
-nav button{background:none;border:0;border-radius:0;color:#b9bec6;min-height:62px;font-size:15px;padding:10px 2px;font-weight:700;border-top:4px solid transparent}
-nav button.sel{color:#fff;border-top-color:var(--lane)}
-.sheet{position:fixed;inset:0;z-index:900;background:#000a;display:none;align-items:flex-end;justify-content:center}
+.dot.route{width:18px;height:4px;border-radius:4px;background:var(--lime);box-shadow:0 0 8px var(--lime);vertical-align:2px}
+.pMark{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;background:var(--lime);color:var(--ink-on);font-size:11px;margin-right:4px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:600;background:rgba(14,15,18,.94);backdrop-filter:blur(18px);display:grid;grid-template-columns:repeat(5,1fr);padding:4px 4px env(safe-area-inset-bottom);border-top:1px solid var(--line)}
+nav button{background:none;border:0;border-radius:12px;color:#8B909A;min-height:64px;font-size:11px;padding:6px 2px 8px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;letter-spacing:-.02em}
+nav button svg{width:24px;height:24px}
+nav button.sel{color:var(--lime)}
+nav button:active{transform:scale(.96)}
+.sheet{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.62);display:none;align-items:flex-end;justify-content:center}
 .sheet.show{display:flex}
-.sheet .in{background:var(--card);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
-#photoPrev{max-width:100%;max-height:220px;border-radius:12px;display:none;margin-top:8px}
-#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;z-index:1000;display:none;max-width:90vw;text-align:center}
+.sheet.show .in{animation:sheetUp .22s ease}
+.sheet .in{background:var(--card);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border:1px solid var(--line);border-bottom:0}
+#photoPrev{max-width:100%;max-height:220px;border-radius:14px;display:none;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1E2128;color:#F4F5F7;border:1px solid rgba(198,255,61,.35);padding:12px 16px;border-radius:14px;font-size:15px;font-weight:700;z-index:1000;display:none;max-width:90vw;text-align:center;box-shadow:var(--shadow)}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
-details summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
+details summary{font-weight:800;cursor:pointer;min-height:48px;display:flex;align-items:center}
 ol,ul{padding-left:22px}li{margin:4px 0}
 .native .web-only{display:none!important}html:not(.native) .app-only{display:none!important}
-.vIco{display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;background:none;border:0}.vIco.vP{background:#111;color:#ffd400;font:800 14px/24px sans-serif;border-radius:6px;border:2px solid #fff}.popimg{width:180px;max-width:60vw;border-radius:8px;display:block;margin-top:6px}
- .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg);padding:4px;border-radius:14px}
-.seg button{border:0;background:none;min-height:44px}.seg button.sel{background:var(--road);color:#fff}
-.hero{text-align:center;padding:10px 0 6px}.hero span{color:var(--mut);font-size:15px}
-.hero b{display:block;font-size:clamp(36px,11vw,52px);line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.hero small{color:var(--mut);font-size:14px}
-.goal .bar{height:12px;border-radius:99px;background:var(--bg);overflow:hidden;margin-top:10px}.goal .bar i{display:block;height:100%;background:var(--lane);width:0}
-.kg{width:100%;text-align:left}.kg .bar{height:16px}.kg .bar i{background:var(--go);transition:width .4s}.kg p{margin:6px 0 0;font-weight:700;color:var(--ink)}.kg small{display:block;color:var(--mut);font-weight:500}
-.kgpop{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 70px);z-index:900;background:var(--go);color:#fff;border-radius:18px;padding:18px 16px;font-size:clamp(20px,6vw,26px);font-weight:800;text-align:center;box-shadow:0 12px 30px #0006}
+.vIco{display:flex;align-items:center;justify-content:center;background:none;border:0}
+.vIco.vP{background:var(--lime);color:var(--ink-on);font:800 13px/22px var(--font);border-radius:6px;width:22px;height:22px}
+.popimg{width:180px;max-width:60vw;border-radius:8px;display:block;margin-top:6px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#12141A;padding:4px;border-radius:14px}
+.seg button{border:0;background:none;min-height:48px;color:var(--mut)}
+.seg button.sel{background:var(--lime);color:var(--ink-on)}
+.hero{text-align:center;padding:8px 0 4px}.hero span{color:var(--mut);font-size:14px;font-weight:600}
+.hero b{display:block;font-size:clamp(32px,10vw,44px);line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap}
+.hero small{color:var(--mut);font-size:13px}
+.goal .bar{height:10px;border-radius:99px;background:#12141A;overflow:hidden;margin-top:10px}.goal .bar i{display:block;height:100%;background:var(--lime);width:0;border-radius:99px}
+.kg{width:100%;text-align:left}.kg .bar{height:16px}.kg .bar i{background:var(--lime);transition:width .4s}.kg p{margin:6px 0 0;font-weight:700;color:var(--ink)}.kg small{display:block;color:var(--mut);font-weight:500}
+.kgpop{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 70px);z-index:900;background:var(--lime);color:var(--ink-on);border-radius:18px;padding:18px 16px;font-size:clamp(20px,6vw,26px);font-weight:800;text-align:center;box-shadow:0 12px 30px #0006}
 .kgpop small{display:block;font-size:15px;font-weight:600;opacity:.9;margin-top:4px}
 table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
-.brk td{padding:7px 0;border-top:1px solid var(--line)}.brk td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
-.brk tr.tot td{font-weight:800;font-size:16px}.brk .neg{color:var(--stop)}
-/* 광고 자리 · 용품 게시판 */
-.adslot{position:relative;border:1px dashed var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden;background:var(--card)}
-.adslot .adtag{position:absolute;top:6px;right:8px;font-size:11px;font-weight:800;color:var(--mut);background:var(--bg);border-radius:6px;padding:1px 6px}
-.adslot a{display:flex;gap:12px;align-items:center;padding:14px 16px;color:var(--ink);text-decoration:none;min-height:72px}
-.adslot a b{display:block;font-size:16px}.adslot a span{font-size:14px;color:var(--mut)}
-.adslot .ico{font-size:30px;flex:none}
-.disc{background:var(--warn);border:1px solid #e0b400;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;margin:0 0 12px}
+.brk td{padding:8px 0;border-top:1px solid var(--line)}.brk td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}
+.brk tr.tot td{font-weight:800;font-size:16px}.brk .neg{color:#FF8D90}
+.adslot{position:relative;border:1px solid var(--line);border-radius:20px;margin-bottom:12px;overflow:hidden;background:linear-gradient(180deg,var(--card2),var(--card))}
+.adslot .adtag{position:absolute;top:8px;right:10px;font-size:11px;font-weight:800;color:var(--ink-on);background:var(--lime);border-radius:99px;padding:2px 7px}
+.adslot a{display:flex;gap:12px;align-items:center;padding:14px 16px;color:var(--ink);text-decoration:none;min-height:76px}
+.adslot a b{display:block;font-size:16px}.adslot a span span{font-size:13px;color:var(--mut)}
+.adslot .ico{width:36px;height:36px;border-radius:12px;background:rgba(198,255,61,.12);color:var(--lime);display:grid;place-items:center;flex:none}
+.adslot .ico svg{width:22px;height:22px}
+.disc{background:var(--warn);border:1px solid rgba(198,255,61,.28);border-radius:14px;padding:12px 14px;font-size:13px;font-weight:700;margin:0 0 12px;color:#E7E2C8}
 .goods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.good{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;color:var(--ink);text-decoration:none}
-.good .pic{aspect-ratio:1;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:52px}
+.good{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;color:var(--ink);text-decoration:none}
+.good .pic{aspect-ratio:1;background:#12141A;display:flex;align-items:center;justify-content:center;font-size:48px}
 .good .pic img{width:100%;height:100%;object-fit:cover}
-.good .tx{padding:10px;display:flex;flex-direction:column;gap:4px;flex:1}
+.good .tx{padding:10px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
 .good .tx b{font-size:15px;line-height:1.35}
 .good .tx span{font-size:13px;color:var(--mut);line-height:1.4}
-.good .pr{font-weight:800;font-size:15px;margin-top:auto}
-.good .go{display:block;text-align:center;background:var(--lane);color:#1b1e23;font-weight:800;font-size:14px;padding:9px 6px}
-.good .go.off{background:var(--bg);color:var(--mut)}
-.good .ptag{font-size:11px;color:var(--mut)}
-@media(prefers-reduced-motion:reduce){#recBtn{transition:none}}
+.good .pr{font-weight:800;font-size:15px;margin-top:auto;font-variant-numeric:tabular-nums}
+.good .go{display:block;text-align:center;background:var(--lime);color:var(--ink-on);font-weight:800;font-size:14px;padding:12px 6px;min-height:48px}
+.good .go.off{background:#12141A;color:var(--mut)}
+.good .ptag{font-size:11px;color:var(--dim)}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(1.08)}
+.leaflet-overlay-pane,.leaflet-marker-pane,.leaflet-shadow-pane,.leaflet-popup-pane,.leaflet-tooltip-pane{filter:none}
+.leaflet-control-attribution{background:rgba(14,15,18,.86)!important;color:#C8CDD4!important;font-size:11px!important;max-width:78%}
+.leaflet-control-attribution a{color:var(--lime)!important}
+.leaflet-bar{border:0!important;box-shadow:none!important}
+.leaflet-control-zoom a{width:48px!important;height:48px!important;line-height:48px!important;font-size:22px!important;background:#17191E!important;color:#F4F5F7!important;border:1px solid rgba(255,255,255,.08)!important}
+.leaflet-control-zoom a:first-child{border-radius:14px 14px 0 0!important}
+.leaflet-control-zoom a:last-child{border-radius:0 0 14px 14px!important}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#1E2128;color:#F4F5F7;box-shadow:none}
+.leaflet-popup-content-wrapper{border:1px solid rgba(255,255,255,.08);border-radius:14px}
+.leaflet-container a.leaflet-popup-close-button{color:#F4F5F7}
+a{color:var(--lime)}
+@keyframes tabIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes sheetUp{from{transform:translateY(18px);opacity:.5}to{transform:none;opacity:1}}
+@keyframes grow{from{transform:scaleY(.2)}to{transform:none}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 10px rgba(198,255,61,.14),0 16px 40px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 16px rgba(198,255,61,.28),0 16px 40px rgba(0,0,0,.45)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1>골목기록</h1><div id="stat"><span class="pill" id="pGps">GPS 대기</span><span class="pill" id="pSen">센서 꺼짐</span></div></header>
+<header>
+ <div class="brand">
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="17" r="2.2" fill="none" stroke="#C6FF3D" stroke-width="1.8"/><circle cx="18" cy="17" r="2.2" fill="none" stroke="#C6FF3D" stroke-width="1.8"/><path d="M6.5 17h5.2l2.2-6.2h4.4M11 11.2l2.6 5.8" fill="none" stroke="#C6FF3D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1>골목기록</h1>
+ </div>
+ <div id="recBadge" class="recBadge" hidden><i></i>기록 중</div>
+ <div id="stat"><span class="pill" id="pGps">GPS 대기</span><span class="pill" id="pSen">센서 꺼짐</span></div>
+</header>
 <div class="kgpop" id="kgPop" hidden></div>
 <main>
 
 <section class="tab" id="t-rec">
  <div class="card warn" id="gapWarn" hidden></div>
  <div class="card warn app-only" id="battWarn" hidden>
-  <b>배터리 절약 예외를 켜 주세요.</b>
-  <p>갤럭시는 배터리를 아끼려고 오래 켜 둔 앱을 멈출 수 있어요. 아래 버튼을 누르고 ‘허용’을 고르면 하루 종일 끊기지 않고 기록돼요.</p>
-  <button id="battBtn" class="full">배터리 예외 설정하기</button>
+  <b>배터리 절약을 예외로 두세요.</b>
+  <p>갤럭시가 오래 켠 앱을 멈출 수 있어요. 아래를 누르고 허용하면 하루 종일 기록이 이어져요.</p>
+  <button id="battBtn" class="full" type="button">배터리 예외 켜기</button>
  </div>
- <div class="card big">
-  <button id="recBtn">시작<small>배달 기록</small></button>
+ <div class="card">
+  <div class="hud" id="hud">
+   <div class="cell"><span>속도</span><b id="nSpd">0</b><small>km/h</small></div>
+   <div class="cell"><span>거리</span><b id="nDist">0.0</b><small>km</small></div>
+   <div class="cell time"><span>시간</span><b id="nTime">0:00:00</b></div>
+  </div>
   <div class="nums">
-   <div class="num"><b id="nTime">0:00</b><span>기록 시간</span></div>
-   <div class="num"><b id="nDist">0.0</b><span>거리 km</span></div>
-   <div class="num"><b id="nSpd">0</b><span>속도 km/h</span></div>
    <div class="num"><b id="nAcc">–</b><span>GPS 오차 m</span></div>
    <div class="num"><b id="nBump">0</b><span>충격(턱)</span></div>
    <div class="num"><b id="nStop">0</b><span>도착 기록</span></div>
   </div>
+ </div>
+ <div class="recStage">
+  <button id="recBtn" type="button" aria-label="기록 시작" aria-pressed="false"><span class="recCore">REC</span></button>
+  <p class="recHint" id="recHint">눌러서 기록을 시작해요</p>
   <div class="goal kg" id="kgRec" hidden><div class="bar"><i id="kgRecBar"></i></div><p id="kgRecTxt"></p></div>
   <p class="mut" id="kgHint">하루 km 목표를 정하면 달리는 중간중간 소리·진동으로 알려 드려요. <a href="#" id="kgGo">목표 정하기</a></p>
   <p class="mut" id="wakeMsg">기록 중에는 화면을 켜 두세요. 화면이 꺼지면 GPS가 멈춰요.</p>
  </div>
- <button class="lane full" id="stopBtn" style="min-height:64px;font-size:20px">📍 도착 기록 (사진·메모)</button>
+ <button class="lane full arrival" id="stopBtn" type="button">
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/></svg>
+  <span>도착 기록<small>사진 · 메모</small></span>
+ </button>
  <div class="card" style="margin-top:12px">
   <h2>오늘</h2>
   <div class="sum">
@@ -155,30 +252,67 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 </section>
 
 <section class="tab" id="t-map">
- <div class="row" style="margin-bottom:10px"><input type="date" id="mapDate"><button id="mapFit" style="flex:0 0 auto">전체 보기</button></div>
+ <div class="row" style="margin-bottom:10px"><input type="date" id="mapDate" aria-label="지도 날짜"><button id="mapFit" type="button" style="flex:0 0 auto">전체 보기</button></div>
  <div id="map"></div>
  <div class="legend">
-  <span><i class="dot" style="background:#12a150"></i>노면 고름</span>
-  <span><i class="dot" style="background:#f2a900"></i>조금 울퉁불퉁</span>
-  <span><i class="dot" style="background:#e5383b"></i>많이 흔들림</span>
-  <span><i class="dot" style="background:#ff7a00;border:2px solid #fff"></i>충격(턱)</span>
-  <span><i class="dot" style="background:#1f6feb;border:2px solid #fff"></i>도착 기록</span>
-  <span><i class="dot" style="background:#7b2cbf;border:2px solid #fff"></i>정차(클수록 길게)</span>
-  <span><i class="dot" style="background:#fff;border:3px solid #111"></i>급감속</span>
-  <span><b style="background:#111;color:#ffd400;border-radius:4px;padding:0 4px;font-size:12px">P</b> 오토바이 세운 곳(자동)</span>
-  <span>🚪 입구 추정(자동)</span>
+  <span><i class="dot route"></i>경로</span>
+  <span><i class="dot" style="background:#ff7a00"></i>충격(턱)</span>
+  <span><i class="dot" style="background:#FF5D63"></i>급제동</span>
+  <span><i class="dot" style="background:#E6D48A"></i>급핸들</span>
+  <span><i class="dot" style="background:#7EB6FF"></i>도착 기록</span>
+  <span><i class="dot" style="background:#b07cff"></i>정차</span>
+  <span><i class="dot" style="background:#fff"></i>급감속</span>
+  <span><b class="pMark">P</b>세운 곳(자동)</span>
+  <span><i class="dot" style="background:#C6FF3D"></i>입구 추정(자동)</span>
  </div>
- <div class="card" style="margin-top:12px"><h2 id="mapTitle">이날 기록</h2><p id="mapSum" class="mut"></p><button class="lane full" id="brag2" style="margin:4px 0 10px">📸 이날 기록 이미지 만들기</button><ul class="list" id="stopList"></ul></div>
+ <div class="card" style="margin-top:12px"><h2 id="mapTitle">이날 기록</h2><p id="mapSum" class="mut"></p><button class="lane full" id="brag2" type="button" style="margin:4px 0 10px">이날 기록 이미지</button><h2>위험 순간</h2><ul class="list" id="hzList"></ul><ul class="list" id="stopList"></ul></div>
 </section>
 
 <section class="tab show" id="t-inc">
  <div class="card warn" id="installTip" hidden>
-  <b>처음이면 홈 화면에 추가해 주세요.</b>
-  <p>사파리 아래쪽 공유 버튼(네모에 위 화살표) → <b>홈 화면에 추가</b>. 그다음부터 홈 화면의 ‘골목기록’ 아이콘으로 여세요. 자료가 더 오래 안전하게 남아요.</p>
-  <button id="hideTip" class="full">알겠어요</button>
+  <b>홈 화면에 두면 편해요.</b>
+  <p>사파리 공유 버튼 → <b>홈 화면에 추가</b>. 다음부터는 골목기록 아이콘으로 여세요. 자료가 더 오래 남아요.</p>
+  <button id="hideTip" class="full" type="button">알겠어요</button>
  </div>
+ <div class="card">
+  <p class="hi">오늘도 안전운행</p>
+  <b id="todayEarn">0원</b>
+  <span class="earnLbl">오늘의 수입</span>
+ </div>
+ <div class="stat3">
+  <div class="mini">
+   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="17" r="2"/><circle cx="18" cy="7" r="2"/><path d="M8 16c2-1 3-5 6-6"/></svg>
+   <b><span id="todayDist">0.0</span><small>km</small></b>
+   <span>주행거리</span>
+  </div>
+  <div class="mini">
+   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4h3"/></svg>
+   <b><span id="todayTime">0:00</span></b>
+   <span>운행시간</span>
+  </div>
+  <div class="mini">
+   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M7 7.5c1.2-1.6 2.6-2 5-2s3.8.6 5 2-1.2 2.4-5 2.4-5.2.6-5 2.6 2.4 2.5 5 2.5 3.8-.4 5-2"/></svg>
+   <b><span id="todayHour">–</span></b>
+   <span>시간당 수입</span>
+  </div>
+ </div>
+ <div class="card">
+  <div class="weekTop">
+   <div><span class="mut">이번 주 수입</span><b id="weekEarn">0원</b></div>
+   <span id="weekDelta" class="delta" hidden></span>
+  </div>
+  <p class="mut" id="weekNote">이번 주 수입을 적으면 막대가 차요.</p>
+  <div class="bars" id="weekBars" role="img" aria-label="이번 주 요일별 수입"></div>
+ </div>
+ <button type="button" class="todayRec" id="todayRec">
+  <span class="pin" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/></svg></span>
+  <span class="trTxt"><b>오늘의 기록</b><span id="todayRoutes">기록한 경로 0개</span></span>
+  <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+ </button>
+ <div class="adslot web-only" data-slot="inc" style="margin-top:12px"></div>
  <div class="card pay">
-  <div class="seg" id="per"><button data-p="day" class="sel">오늘</button><button data-p="week">이번 주</button><button data-p="month">이번 달</button></div>
+  <h2>실수령</h2>
+  <div class="seg" id="per"><button type="button" data-p="day" class="sel">오늘</button><button type="button" data-p="week">이번 주</button><button type="button" data-p="month">이번 달</button></div>
   <p class="mut" id="perLbl" style="margin-top:10px"></p>
   <div class="hero"><span>실수령 예상</span><b id="net">0원</b><small id="netSub"></small></div>
   <div class="sum">
@@ -190,9 +324,8 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
   <div class="goal" id="goalBox" hidden><div class="bar"><i id="goalBar"></i></div><p class="mut" id="goalTxt"></p></div>
   <table class="brk"><tbody id="brk"></tbody></table>
   <p class="mut" id="autoTxt"></p>
-  <button class="lane full" id="brag1" style="margin-top:10px">📸 오늘 기록 이미지 만들기</button>
+  <button class="lane full" id="brag1" type="button" style="margin-top:10px">오늘 기록 이미지</button>
  </div>
- <div class="adslot web-only" data-slot="inc"></div>
  <div class="card">
   <h2>수입 적기</h2>
   <div class="chips" id="platChips"></div>
@@ -201,14 +334,14 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
   <div class="row"><div><label for="iPromo">프로모션·할증·팁(원)</label><input type="number" inputmode="numeric" id="iPromo" min="0" placeholder="없으면 비움"></div>
   <div><label for="iDate">날짜</label><input type="date" id="iDate"></div></div>
   <label for="iMemo">메모</label><input id="iMemo" placeholder="예: 비 할증, 점심 피크">
-  <button class="pri full" id="iSave" style="margin-top:12px">저장</button>
-  <p class="mut">한 건씩 적어도 되고, 앱의 하루 정산 화면을 보고 건수·합계를 한 번에 적어도 돼요.</p>
+  <button class="pri full" id="iSave" type="button" style="margin-top:12px">저장</button>
+  <p class="mut">한 건씩 적어도 되고, 하루 정산을 건수와 합계로 한 번에 적어도 돼요.</p>
  </div>
  <div class="card">
   <h2>비용 적기</h2>
   <div class="row"><div><label for="cCat">항목</label><select id="cCat"><option>기름값</option><option>오토바이 렌트·리스</option><option>보험(유상운송 등)</option><option>수리·정비</option><option>통신비</option><option>식비</option><option>기타</option></select></div>
   <div><label for="cAmt">금액(원)</label><input type="number" inputmode="numeric" id="cAmt" min="0" placeholder="예: 12000"></div></div>
-  <button class="full" id="cSave" style="margin-top:12px">비용 저장</button>
+  <button class="full" id="cSave" type="button" style="margin-top:12px">비용 저장</button>
  </div>
  <div class="card" id="kgCard">
   <h2>하루 km 목표</h2>
@@ -222,12 +355,12 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
  </div>
  <div class="card">
   <h2>공제 설정</h2>
-  <p class="mut">앱 정산서에서 떼는 비율이에요. 내 정산서와 다르면 고쳐 주세요.</p>
+  <p class="mut">정산서에서 떼는 비율이에요. 내 정산서와 다르면 고치세요.</p>
   <div class="row"><div><label for="dTax">원천세(%)</label><input type="number" inputmode="decimal" step="0.1" id="dTax"></div>
   <div><label for="dIns">고용·산재보험(%)</label><input type="number" inputmode="decimal" step="0.1" id="dIns"></div></div>
   <div class="row"><div><label for="dFee">기타 수수료(%)</label><input type="number" inputmode="decimal" step="0.1" id="dFee"></div>
   <div><label for="gMon">이번 달 목표(원)</label><input type="number" inputmode="numeric" id="gMon" placeholder="예: 3000000"></div></div>
-  <p class="mut">기본값: 원천세 3.3%(사업소득세 3% + 지방세 0.3%). 보험 1%는 대략값이라 정산서 숫자로 맞추는 걸 권해요.</p>
+  <p class="mut">기본값은 원천세 3.3%예요. 보험 1%는 대략값이라 정산서 숫자에 맞추세요.</p>
  </div>
  <div class="card"><h2>내역</h2><ul class="list" id="incList"></ul></div>
 </section>
@@ -236,7 +369,7 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
  <p class="disc">이 게시판은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
  <div class="card" style="padding:14px 16px">
   <h2 style="margin:0">라이더 용품</h2>
-  <p class="mut" id="shopNote">배달하면서 직접 쓸 만한 것만 골랐어요. 누르면 쿠팡으로 이동해요.</p>
+  <p class="mut" id="shopNote">배달하면서 쓸 만한 것만 골랐어요. 누르면 쿠팡으로 이동해요.</p>
   <div class="chips" id="shopCats" style="margin-top:8px"></div>
  </div>
  <div class="goods" id="shopList"><p class="mut">불러오는 중…</p></div>
@@ -247,12 +380,22 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
  <div class="adslot web-only" data-slot="data"></div>
  <div class="card">
   <h2>자료 내보내기</h2>
-  <p class="mut">경로·흔들림·도착 사진·수입을 한 파일(zip)로 묶어요. 하루 끝에 한 번씩 저장해 두세요.</p>
+  <p class="mut">경로, 흔들림, 도착 사진, 수입을 zip으로 묶어요. 하루 끝에 한 번 저장해 두세요.</p>
   <label for="exRange">범위</label>
   <select id="exRange"><option value="today">오늘</option><option value="all">전체</option></select>
-  <button class="pri full" id="exMake" style="margin-top:12px">내보내기 파일 만들기</button>
-  <button class="lane full web-only" id="exShare" style="margin-top:8px" hidden>파일 저장하기</button>
+  <button class="pri full" id="exMake" type="button" style="margin-top:12px">파일로 내보내기</button>
+  <button class="lane full web-only" id="exShare" type="button" style="margin-top:8px" hidden>파일 저장하기</button>
   <p class="mut" id="exMsg"></p>
+ </div>
+ <div class="card app-only" id="bbCard">
+  <h2>블랙박스</h2>
+  <p class="mut">기록을 끝낸 뒤에만 연결해요. 연결 테스트는 목록만 보고, 파일을 받거나 지우지 않아요.</p>
+  <button class="pri full bigBtn" id="bbTest" type="button">블랙박스 연결 테스트</button>
+  <div id="bbSteps"></div>
+  <p id="bbSkewTxt">두 시계를 같은 시각으로 봐요.</p>
+  <button class="full bigBtn" id="bbFast" type="button">블랙박스가 1분 빨라요</button>
+  <button class="full bigBtn" id="bbSlow" type="button" style="margin-top:8px">블랙박스가 1분 느려요</button>
+  <button class="pri full bigBtn" id="bbRetry" type="button" style="margin-top:8px" hidden>다시 가져오기</button>
  </div>
  <div class="card">
   <h2>저장 공간</h2>
@@ -261,83 +404,104 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
  <div class="card">
   <h2>설정</h2>
   <label for="sens">충격(턱) 감지 민감도</label>
-  <select id="sens"><option value="8">높음 (작은 턱도 셈)</option><option value="12" selected>보통</option><option value="16">낮음 (큰 충격만)</option></select>
-  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:14px"><input type="checkbox" id="rawOn" style="width:26px;min-height:26px;flex:none"> 흔들림 원시값 저장 (초당 20번, 노면 정밀 분석용)</label>
-  <p class="mut">한 시간에 수 MB 정도 써요. 저장 공간이 부족하면 끄세요.</p>
-  <p class="mut">휴대폰을 오토바이 거치대에 고정하면 가장 정확해요. 주머니에 넣으면 걸음 흔들림도 섞여요.</p>
+  <select id="sens"><option value="8">높음 · 작은 턱도</option><option value="12" selected>보통</option><option value="16">낮음 · 큰 충격만</option></select>
+  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:14px"><input type="checkbox" id="rawOn" style="width:26px;min-height:26px;flex:none"> 흔들림 원시값 저장 (초당 20번)</label>
+  <p class="mut">한 시간에 수 MB를 써요. 공간이 부족하면 끄세요.</p>
+  <p class="mut">거치대에 고정하면 가장 정확해요. 주머니에 넣으면 걸음이 섞여요.</p>
  </div>
  <div class="card">
   <h2>사용법</h2>
   <details open class="app-only"><summary>화면을 꺼도 기록돼요</summary>
    <ol>
-    <li>시작을 누르면 휴대폰 위쪽 알림에 <b>‘골목기록 · 기록 중’</b>이 떠요. 이 알림이 있는 동안은 화면을 끄거나 배달앱을 써도 계속 기록돼요.</li>
-    <li>처음 한 번 <b>위치 허용(앱 사용 중에만)</b>과 <b>알림 허용</b>을 눌러 주세요.</li>
-    <li>기록 탭 위에 노란 안내가 보이면 <b>배터리 예외 설정</b>을 눌러 ‘허용’해 주세요. 갤럭시가 앱을 멈추지 않게 해요.</li>
-    <li>유심이 없는 폰도 GPS는 돼요. 다만 처음 위치를 잡는 데 1~2분 걸릴 수 있으니 하늘이 보이는 곳에서 시작하세요. 지도 바탕은 인터넷(와이파이)이 있을 때만 보이고, 경로 기록은 인터넷 없이도 돼요.</li>
-    <li>주머니에 넣어도 기록돼요. 흔들림·노면 분석은 거치대에 고정했을 때 가장 정확해요.</li>
+    <li>시작을 누르면 위쪽 알림에 <b>골목기록 · 기록 중</b>이 떠요. 알림이 있는 동안은 화면을 끄거나 배달앱을 써도 기록이 이어져요.</li>
+    <li>처음 한 번 <b>위치 허용(앱 사용 중)</b>과 <b>알림 허용</b>을 눌러 주세요.</li>
+    <li>기록 탭에 안내가 보이면 <b>배터리 예외</b>를 허용해 주세요. 갤럭시가 앱을 멈추지 않아요.</li>
+    <li>유심이 없어도 GPS는 돼요. 처음 위치를 잡는 데 1~2분 걸릴 수 있으니 하늘이 보이는 곳에서 시작하세요. 지도 바탕은 인터넷이 있을 때만 보이고, 경로 기록은 없어도 돼요.</li>
+    <li>주머니에 넣어도 기록돼요. 흔들림은 거치대에 고정했을 때 가장 정확해요.</li>
    </ol></details>
   <details open class="web-only"><summary>화면이 꺼지면 기록이 멈춰요</summary>
-   <p>이 앱은 사파리로 여는 웹앱이라, 화면이 꺼지거나 다른 앱으로 넘어가면 아이폰이 GPS를 멈춰요.</p>
+   <p>사파리로 여는 웹앱이라, 화면이 꺼지거나 다른 앱으로 가면 아이폰이 GPS를 멈춰요.</p>
    <ol>
-    <li><b>설정 → 디스플레이 및 밝기 → 자동 잠금 → ‘안 함’</b>으로 바꿔 두세요. 배달 끝나면 다시 원래대로.</li>
-    <li>휴대폰은 <b>거치대에 꽂고 충전기를 연결</b>하세요. 화면을 켜 두면 배터리를 많이 써요.</li>
-    <li>배달앱을 보러 다른 앱으로 넘어가면 그동안은 기록이 빠져요. 돌아오면 앱이 빠진 시간을 알려 주고, 자료에도 표시돼요.</li>
-    <li>밝기는 낮춰도 괜찮아요. 화면만 켜져 있으면 돼요.</li>
+    <li><b>설정 → 디스플레이 및 밝기 → 자동 잠금 → 안 함</b>으로 두세요. 배달이 끝나면 되돌리세요.</li>
+    <li>휴대폰은 <b>거치대에 꽂고 충전기</b>를 연결하세요.</li>
+    <li>다른 앱으로 가면 그 사이 기록이 빠져요. 돌아오면 빠진 시간을 알려 주고, 자료에도 남아요.</li>
+    <li>밝기는 낮춰도 돼요. 화면만 켜져 있으면 돼요.</li>
    </ol></details>
   <details><summary>하루 사용 순서</summary>
-   <ol><li>출발할 때 <b>시작</b>을 눌러요. 처음 한 번은 위치·동작 센서 허용을 물어요. 모두 <b>허용</b>.</li>
-   <li>배달지에 도착하면 <b>도착 기록</b>을 눌러 출입구·주차 위치 사진을 찍고 짧게 메모해요.</li>
-   <li>끝나면 <b>정지</b>. 정산 탭에 오늘 번 돈을 적어요.</li>
-   <li>자료 탭에서 <b>내보내기</b>를 눌러 파일로 저장해요.</li></ol></details>
+   <ol><li>출발할 때 <b>REC</b>를 눌러요. 처음에는 위치와 동작 센서를 허용해 주세요.</li>
+   <li>배달지에 도착하면 <b>도착 기록</b>으로 출입구·주차 사진을 찍고 짧게 적어요.</li>
+   <li>끝나면 REC를 <b>길게</b> 눌러 멈춰요. 정산 탭에 오늘 번 돈을 적어요.</li>
+   <li>위험한 순간이 있으면, 기록을 끝낸 뒤에 블랙박스 영상을 가져올지 한 번만 물어요.</li>
+   <li>자료 탭에서 <b>내보내기</b>로 파일을 저장해요.</li></ol></details>
   <details class="app-only"><summary>위치 허용을 거절했을 때</summary>
-   <p>휴대폰 설정 → 애플리케이션 → 골목기록 → 권한 → 위치 → ‘앱 사용 중에만 허용’. 알림도 같은 곳에서 허용할 수 있어요.</p></details>
+   <p>휴대폰 설정 → 애플리케이션 → 골목기록 → 권한 → 위치 → 앱 사용 중에만 허용. 알림도 같은 곳에서 허용할 수 있어요.</p></details>
   <details class="web-only"><summary>위치 허용을 거절했을 때</summary>
-   <p>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → ‘앱을 사용하는 동안’. 동작 센서는 사파리에서 페이지를 다시 열고 시작을 누르면 다시 물어요.</p></details>
+   <p>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → 앱을 사용하는 동안. 동작 센서는 페이지를 다시 열고 REC를 누르면 다시 물어요.</p></details>
   <details><summary>자료는 어디에 저장되나요</summary>
-   <p>이 휴대폰 안에만 저장돼요. 어디로도 보내지 않아요. 앱을 지우면 함께 지워지니, 내보내기로 백업해 두세요. 내보낸 파일은 내 파일 앱 → 다운로드 → 골목기록 폴더에 저장돼요.</p></details>
-  <p class="mut" style="margin-top:12px">지도 © OpenStreetMap 기여자 <span id="appVer"></span></p>
+   <p>이 휴대폰 안에만 저장돼요. 서버로 보내지 않아요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 골목기록 폴더에 있어요.</p></details>
+  <p class="mut" style="margin-top:12px">지도 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 <span id="appVer"></span></p>
   <p class="mut"><a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
  </div>
- <div class="card"><button class="full danger" id="wipe">모든 자료 지우기</button></div>
+ <div class="card"><button class="full danger" id="wipe" type="button">모든 자료 지우기</button></div>
 </section>
 </main>
 
 <nav>
- <button data-t="inc" class="sel">정산</button><button data-t="rec">기록</button><button data-t="map">지도</button><button data-t="shop">용품</button><button data-t="data">자료</button>
+ <button data-t="inc" class="sel" type="button" aria-current="page">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>
+  <span>정산</span>
+ </button>
+ <button data-t="rec" type="button">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg>
+  <span>기록</span>
+ </button>
+ <button data-t="map" type="button">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 4 6v14l5-2 6 2 5-2V4l-5 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>
+  <span>지도</span>
+ </button>
+ <button data-t="shop" type="button">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg>
+  <span>용품</span>
+ </button>
+ <button data-t="data" type="button">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z"/></svg>
+  <span>자료</span>
+ </button>
 </nav>
 
 <div class="sheet" id="stopSheet"><div class="in">
  <h2>도착 기록</h2>
  <p class="mut" id="stopLoc">위치 확인 중…</p>
  <label>사진</label>
- <div class="row"><label class="btn" for="photo" style="text-align:center;color:var(--ink);margin:0">📷 사진 찍기</label></div>
+ <div class="row"><label class="btn" for="photo" style="text-align:center;color:var(--ink);margin:0">사진 찍기</label></div>
  <input type="file" id="photo" accept="image/*" capture="environment" hidden>
  <img id="photoPrev" alt="찍은 사진">
  <label>무엇을 기록하나요 (여러 개 가능)</label>
  <div class="chips" id="tags"></div>
  <label for="sMemo">메모</label>
- <textarea id="sMemo" placeholder="예: 정문 말고 왼쪽 쪽문, 오토바이는 지하주차장 입구 옆"></textarea>
- <div class="row" style="margin-top:12px"><button id="sCancel">취소</button><button class="pri" id="sSave">저장</button></div>
+ <textarea id="sMemo" placeholder="예: 정문 말고 왼쪽 쪽문. 오토바이는 지하주차장 입구 옆"></textarea>
+ <div class="row" style="margin-top:12px"><button id="sCancel" type="button">취소</button><button class="pri" id="sSave" type="button">저장</button></div>
 </div></div>
 
 <div class="sheet" id="bragSheet"><div class="in">
  <h2>기록 이미지</h2>
- <img id="bragImg" alt="오늘 기록 이미지" style="width:100%;border-radius:12px;display:block;background:#1b1e23;aspect-ratio:4/5">
+ <img id="bragImg" alt="오늘 기록 이미지" style="width:100%;border-radius:16px;display:block;background:#0E0F12;aspect-ratio:4/5">
  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:12px"><input type="checkbox" id="bgRoute" checked style="width:26px;min-height:26px;flex:none"> 경로 그림 넣기</label>
- <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="bgHide" checked style="width:26px;min-height:26px;flex:none"> 출발·도착 근처 200m 가리기 (집 위치 보호)</label>
+ <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="bgHide" checked style="width:26px;min-height:26px;flex:none"> 출발·도착 근처 200m 가리기</label>
  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="bgMoney" style="width:26px;min-height:26px;flex:none"> 수입 금액 넣기</label>
- <p class="mut web-only" style="margin:10px 0 0">공유가 안 되면 위 사진을 길게 눌러 ‘사진 앱에 저장’을 고르세요.</p>
- <div class="row" style="margin-top:12px"><button id="bgClose">닫기</button><button class="app-only" id="bgSave">사진첩에 저장</button><button class="pri" id="bgShare">공유하기</button></div>
+ <p class="mut web-only" style="margin:10px 0 0">공유가 안 되면 사진을 길게 눌러 사진 앱에 저장하세요.</p>
+ <div class="row" style="margin-top:12px"><button id="bgClose" type="button">닫기</button><button class="app-only" id="bgSave" type="button">사진첩에 저장</button><button class="pri" id="bgShare" type="button">공유하기</button></div>
 </div></div>
 
 <div class="sheet" id="askSheet"><div class="in">
  <h2 id="askT"></h2><p id="askB"></p>
- <div class="row" style="margin-top:12px"><button id="askNo">취소</button><button class="pri" id="askYes">확인</button></div>
+ <div class="row" style="margin-top:12px"><button id="askNo" type="button">취소</button><button class="pri" id="askYes" type="button">확인</button></div>
 </div></div>
 
 <div id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="hazard.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
