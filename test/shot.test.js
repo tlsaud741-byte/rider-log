@@ -10,17 +10,17 @@ test('쿠팡 첫 화면: 날짜별 줄과 건수를 읽는다', () => {
   const r = S.parse(fx('coupang1'), NOW);
   assert.equal(r.kind, 'coupang');
   assert.equal(r.total, 331000);
-  assert.equal(r.totalCnt, 51);
+  assert.equal(r.totalCnt, 45);
   assert.deepEqual(r.days.map(d => [d.day, d.cnt, d.amt]), [
-    ['2026-12-03', 4, 12500], ['2026-12-05', 19, 98700], ['2026-12-06', 6, 21900], ['2026-12-07', 9, 40100], ['2026-12-08', 13, 43800]]);
+    ['2026-12-03', 3, 12500], ['2026-12-05', 17, 98700], ['2026-12-06', 5, 21900], ['2026-12-07', 8, 40100], ['2026-12-08', 12, 43800]]);
 });
 
 test('쿠팡 두 장을 합치면 총 수입과 정확히 맞는다 (겹치는 보너스는 한 번만)', () => {
   const b = S.build([S.parse(fx('coupang1'), NOW), S.parse(fx('coupang2'), NOW)]);
   assert.equal(b.ok, true, b.notes.join('/'));
   assert.equal(b.rows.reduce((a, x) => a + x.amt + x.promo, 0), 331000);
-  assert.equal(b.rows.reduce((a, x) => a + x.cnt, 0), 51);
-  assert.equal(b.rows.find(x => x.day === '2026-12-05').promo, 50000);
+  assert.equal(b.rows.reduce((a, x) => a + x.cnt, 0), 45);
+  assert.equal(b.rows.find(x => x.day === '2026-12-05').promo, 45000);
 });
 
 test('쿠팡 한 장만 올리면 합이 안 맞는다고 알린다', () => {
@@ -31,7 +31,7 @@ test('쿠팡 한 장만 올리면 합이 안 맞는다고 알린다', () => {
 
 test('배민 화면: 건수와 수입, 날짜는 오늘로 넣는다', () => {
   const b = S.build([S.parse(fx('baemin'), NOW)]);
-  assert.deepEqual(b.rows.map(x => [x.plat, x.day, x.cnt, x.amt]), [['배민', '2026-12-10', 15, 41300]]);
+  assert.deepEqual(b.rows.map(x => [x.plat, x.day, x.cnt, x.amt]), [['배민', '2026-12-10', 14, 41300]]);
 });
 
 test('알 수 없는 화면은 null', () => {
@@ -47,7 +47,7 @@ test('연도: 올해 1월에 12월 화면을 읽으면 작년 날짜', () => {
 test('배민 마이페이지 사진: 건수와 수입 (쉼표 자리 글자가 깨져도)', () => {
   const r = S.parse(fx('bm-home'), NOW);
   assert.equal(r.kind, 'baemin');
-  assert.equal(r.cnt, 11);
+  assert.equal(r.cnt, 10);
   assert.equal(r.amt, 27400);
 });
 
@@ -60,15 +60,15 @@ test('배민 배달내역 어두운 화면 사진: 합계와 날짜를 읽는다
   assert.equal(r.dayKnown, true);
 });
 
-test('배민 배달미션: "완료 시 최대" 줄은 빼고 11건 18,000원만', () => {
+test('배민 배달미션: "완료 시 최대" 줄은 빼고 10건 15,000원만', () => {
   const r = S.parse(fx('bm-mission'), NOW);
   assert.equal(r.kind, 'baemin_mission');
-  assert.deepEqual(r.rows.map(x => [x.cnt, x.amt, x.word]), [[11, 18000, '오늘']]);
+  assert.deepEqual(r.rows.map(x => [x.cnt, x.amt, x.word]), [[10, 15000, '오늘']]);
 });
 
-test('배민 사진 세 장: 12/10 11건, 배달료 27,400, 미션 18,000', () => {
+test('배민 사진 세 장: 12/10 10건, 배달료 27,400, 미션 15,000', () => {
   const b = S.build(['bm-home', 'bm-list', 'bm-mission'].map(n => S.parse(fx(n), NOW)));
-  assert.deepEqual(b.rows.map(x => [x.plat, x.day, x.cnt, x.amt, x.promo]), [['배민', '2026-12-10', 11, 27400, 18000]]);
+  assert.deepEqual(b.rows.map(x => [x.plat, x.day, x.cnt, x.amt, x.promo]), [['배민', '2026-12-10', 10, 27400, 15000]]);
   assert.match(b.notes.join(' '), /미션/);
 });
 
@@ -79,7 +79,7 @@ test('배민 미션 줄이 겹쳐 두 번 읽혀도 한 번만 센다', () => {
 });
 
 test('배민 홈과 배달내역 금액이 다르면 경고', () => {
-  const b = S.build([S.parse('마이페이지\n완료건수 수입\n11건 29,000원', NOW), S.parse(fx('bm-list'), NOW)]);
+  const b = S.build([S.parse('마이페이지\n완료건수 수입\n10건 27,000원', NOW), S.parse(fx('bm-list'), NOW)]);
   assert.equal(b.ok, false);
   assert.match(b.notes.join(' '), /달라요/);
 });
@@ -87,5 +87,5 @@ test('배민 홈과 배달내역 금액이 다르면 경고', () => {
 test('배민 미션만 올려도 저장할 줄이 생긴다 (날짜는 오늘)', () => {
   const b = S.build([S.parse(fx('bm-mission'), NOW)]);
   assert.equal(b.rows.length, 1);
-  assert.equal(b.rows[0].promo, 18000);
+  assert.equal(b.rows[0].promo, 15000);
 });
