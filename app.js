@@ -787,7 +787,7 @@ function stlAgg(map, a, b) {
 }
 function stlDed(g) { const d = D(), tax = Math.floor(g * d.tax / 100 / 10) * 10, ins = Math.round(g * d.ins / 100), fee = Math.round(g * d.fee / 100); return { tax, ins, fee, sum: tax + ins + fee, pay: g - tax - ins - fee, rate: d.tax + d.ins + d.fee }; }
 function stlVal(x) { if (!x) return 0; const g = x.a + (stlPromo ? x.p : 0); return stlM === 'cnt' ? x.c : stlM === 'unit' ? (x.c ? Math.round(g / x.c) : 0) : g; }
-function stlFmt(v) { if (!v) return ''; return stlM === 'cnt' ? String(v) : stlM === 'unit' ? (v / 1000).toFixed(1) : (v / 10000).toFixed(1); }
+function stlFmt(v) { if (!v) return ''; return stlM === 'cnt' ? v + '건' : stlM === 'unit' ? (v / 1000).toFixed(1) + '천' : (v / 10000).toFixed(1) + '만'; }
 const stlUnitTxt = () => stlM === 'cnt' ? '단위: 건' : stlM === 'unit' ? '단위: 천원 (건당)' : '단위: 만원';
 const stlMetricBtns = () => '<div class="stlSeg" role="group" aria-label="보기 기준">' + [['amt', '금액'], ['cnt', '건수'], ['unit', '단가']].map(([k, l]) => '<button type="button" data-act="m" data-v="' + k + '"' + (stlM === k ? ' class="sel"' : '') + '>' + l + '</button>').join('') + '</div>';
 function stlDetail(o) {
@@ -805,7 +805,7 @@ async function renderStl() {
   const box = $('#stlBody'); if (!box) return;
   $$('#stlP button').forEach(b => b.classList.toggle('sel', b.dataset.v === stlP));
   const { a, b, label, base } = stlSpan();
-  $('#stlLbl').textContent = label + (stlOff === 0 ? ' · 이번' + ({ day: ' 날', week: ' 주', month: ' 달', year: ' 해' }[stlP]) : '');
+  $('#stlLbl').textContent = label; $('#stl').classList.toggle('off', stlOff !== 0);
   $('#stlNext').disabled = stlOff >= 0;
   const [rows, trips] = await Promise.all([range('income'), range('trips', a.getTime(), b.getTime() + 864e5 - 1)]);
   const map = {};
@@ -821,21 +821,24 @@ async function renderStl() {
   const pct = goal > 0 ? Math.min(100, g / goal * 100) : 0;
   // 남은 날 (지금 보는 기간이 이번일 때만)
   let rem = 0; if (stlOff === 0 && (stlP === 'month' || stlP === 'week')) { for (const x = new Date(base); x <= b; x.setDate(x.getDate() + 1)) { if (x > base || !(map[kOf(x)] && map[kOf(x)].a + map[kOf(x)].p > 0)) rem++; } }
-  let h = '<div class="stlTotal"><i style="width:' + pct + '%"></i><span class="pc">' + (goal > 0 ? pct.toFixed(0) + '%' : '') + '</span><div class="tt"><b>' + won(g) + '원</b><small>' + o.c + '건 (' + won(o.c ? g / o.c : 0) + ')</small></div></div>';
-  h += '<div class="stlTop"><div class="stlPls">' + stlPlatRows(o) + '</div><div class="stlDd"><div><span>공제 ' + de.rate.toFixed(1).replace('.0', '') + '%</span><b class="neg">−' + won(de.sum) + '원</b></div><div><span>실수령 예상</span><b>' + won(de.pay) + '원</b></div></div></div>';
+  const u = o.c ? Math.round(g / o.c) : 0, es = Object.entries(o.byP).sort((x, y) => (y[1].a + y[1].p) - (x[1].a + x[1].p));
+  let h = '<div class="stlHero"><span class="hl">' + ({ day: '오늘', week: '이번 주', month: '이번 달', year: '올해' }[stlP]) + (stlOff ? ' 기간' : '') + ' 수입</span><b>' + won(g) + '<small>원</small></b>' +
+    '<div class="hs"><span>' + o.c + '건</span><span>건당 ' + won(u) + '</span><span class="neg">공제 −' + won(de.sum) + '</span><span class="pay">실수령 ' + won(de.pay) + '</span></div>' +
+    (goal > 0 ? '<div class="gbar"><i style="width:' + pct + '%"></i></div><div class="gtxt"><b>' + pct.toFixed(0) + '%</b> 목표 ' + won(goal) + '원' + (goal > g ? ' · 남은 ' + won(goal - g) + '원' : ' · 달성!') + '</div>' : '') +
+    (es.length ? '<div class="mix">' + es.map(([p, v]) => '<i style="flex:' + Math.max(1, v.a + v.p) + ';background:' + pcol(p) + '"></i>').join('') + '</div><div class="mixLg">' + es.map(([p, v]) => '<span><i style="background:' + pcol(p) + '"></i>' + esc(p) + ' <b>' + won(v.a + v.p) + '</b>' + (v.p ? ' <em>+' + won(v.p) + '</em>' : '') + '<small> ' + v.c + '건</small></span>').join('') + '</div>' : '<p class="mut" style="margin:10px 0 0">이 기간에 적은 수입이 없어요.</p>') + '</div>';
   const st = (l, v, s = '') => '<div><span>' + l + '</span><b>' + v + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</div>';
   h += '<div class="stlStats">' + (stlP === 'day'
-    ? st('건당 평균', o.c ? won(g / o.c) : '–') + st('운행거리', (dist / 1000).toFixed(1) + 'km') + st('운행시간', hms(ms)) + st('시간당', ms > 18e5 && g ? won(g / (ms / 36e5)) : '–')
-    : st('일평균', o.days ? won(g / o.days) : '–', o.days + '일') + (stlP === 'year' ? st('건당 평균', o.c ? won(g / o.c) : '–') : st('남은일평균', goal > 0 && rem ? won(Math.max(0, goal - g) / rem) : '–', goal > 0 && rem ? rem + '일' : (goal > 0 ? '' : '목표 없음'))) + st('운행거리', (dist / 1000).toFixed(1) + 'km') + st('운행시간', hms(ms))) + '</div>';
+    ? st('시간당', ms > 18e5 && g ? won(g / (ms / 36e5)) : '–') + st('운행거리', (dist / 1000).toFixed(1) + 'km') + st('운행시간', hms(ms))
+    : st('일평균', o.days ? won(g / o.days) : '–', o.days + '일') + (stlP === 'year' || !(goal > 0 && rem) ? st('운행거리', (dist / 1000).toFixed(1) + 'km') : st('하루 필요', won(Math.max(0, goal - g) / rem), '남은 ' + rem + '일')) + st('운행시간', hms(ms))) + '</div>';
   if (stlP === 'month') {
     const first = a.getDay(), n = b.getDate(); let vals = []; for (let i = 1; i <= n; i++) vals.push(stlVal(map[kOf(new Date(a.getFullYear(), a.getMonth(), i))]));
     const mx = Math.max(...vals, 1), tk = today();
-    h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 프로모 포함</label></div><p class="mut" style="text-align:right;margin:0 2px 4px">' + stlUnitTxt() + '</p>';
+    h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 프로모</label></div>';
     h += '<div class="stlCal">' + DOW.map((w, i) => '<b class="w' + (i === 0 ? ' su' : i === 6 ? ' sa' : '') + '">' + w + '</b>').join('');
     for (let i = 0; i < first; i++) h += '<span></span>';
     for (let i = 1; i <= n; i++) {
       const k = kOf(new Date(a.getFullYear(), a.getMonth(), i)), v = vals[i - 1], dw = (first + i - 1) % 7;
-      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><i style="height:' + (v ? Math.max(8, Math.round(v / mx * 100)) : 0) + '%"></i><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em><strong>' + stlFmt(v) + '</strong></button>';
+      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><i style="opacity:' + (v ? (0.10 + 0.36 * v / mx).toFixed(2) : 0) + '"></i><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em><strong>' + stlFmt(v) + '</strong></button>';
     }
     h += '</div>';
     if (stlSel && map[stlSel] && stlSel >= kOf(a) && stlSel <= kOf(b)) {
