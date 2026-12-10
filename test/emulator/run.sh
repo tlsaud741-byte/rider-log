@@ -29,6 +29,13 @@ adb emu geo fix 126.9019 37.5663 2>/dev/null
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
 shot 01-home; dump 01-home
 
+# 정산 보기(일·주·월·년): 천천히 끌어 올린 뒤 위쪽 버튼 줄을 눌러 본다 (좌표는 411dp 폭 기준 계산값)
+adb shell input swipe 540 1900 540 850 1500; sleep 2; shot 01b-stl-month
+adb shell input tap 423 ${STL_Y:-720}; sleep 2; shot 01c-stl-week
+adb shell input tap 192 ${STL_Y:-720}; sleep 2; shot 01d-stl-day
+adb shell input tap 887 ${STL_Y:-720}; sleep 2; shot 01e-stl-year
+adb shell input swipe 540 1500 540 2200 400; adb shell input swipe 540 1500 540 2200 400; adb shell input swipe 540 1500 540 2200 400; sleep 1
+
 tap "자료" 0.89 0.875; shot 02-data; dump 02-data
 
 tap "기록" 0.30 0.875; shot 03-rec; dump 03-rec
