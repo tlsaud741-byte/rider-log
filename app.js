@@ -646,7 +646,7 @@ function paintShot() {
   $('#shotRows').innerHTML = shotRows.map((r, i) => '<li style="display:block"><b>' + esc(r.plat) + '</b> <input type="date" data-i="' + i + '" data-f="day" value="' + esc(r.day) + '" style="width:auto">'
     + '<div class="row"><div><label>건수</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="cnt" value="' + r.cnt + '"></div>'
     + '<div><label>배달료(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="amt" value="' + r.amt + '"></div>'
-    + '<div><label>보너스(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="promo" value="' + r.promo + '"></div></div></li>').join('');
+    + '<div><label>미션(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="promo" value="' + r.promo + '"></div></div></li>').join('');
 }
 $('#shotBtn').onclick = () => $('#shotFile').click();
 $('#shotRows').oninput = e => { const t = e.target, r = shotRows[Number(t.dataset.i)]; if (!r) return; r[t.dataset.f] = t.dataset.f === 'day' ? t.value : (Number(t.value) || 0); };
@@ -713,7 +713,7 @@ async function renderIncome() {
   const byP = {}; for (const r of inc) { const o = byP[r.plat] ||= { c: 0, a: 0 }; o.c += r.cnt || 0; o.a += r.amt + (r.promo || 0); }
   const tr = (l, v, c = '') => '<tr class="' + c + '"><td>' + l + '</td><td>' + v + '</td></tr>';
   $('#brk').innerHTML = Object.entries(byP).map(([p, o]) => tr(esc(p) + ' · ' + o.c + '건', won(o.a) + '원')).join('') +
-    (promo ? tr('그중 프로모션·할증·팁', won(promo) + '원') : '') +
+    (promo ? tr('그중 미션·프로모션·팁', won(promo) + '원') : '') +
     tr('총 배달 수입', won(gross) + '원', 'tot') +
     tr('원천세 ' + d.tax + '%', '−' + won(tax) + '원', 'neg') + (d.ins ? tr('고용·산재보험 ' + d.ins + '%', '−' + won(ins) + '원', 'neg') : '') + (d.fee ? tr('기타 수수료 ' + d.fee + '%', '−' + won(fee) + '원', 'neg') : '') +
     (costs ? tr('내 비용(기름값 등)', '−' + won(costs) + '원', 'neg') : '') + tr('실수령 예상', won(net) + '원', 'tot');
@@ -799,13 +799,13 @@ const stlMetricBtns = () => '<div class="stlSeg" role="group" aria-label="보기
 function stlDetail(o) {
   const g = o.a + o.p, de = stlDed(g), u = o.c ? Math.round(g / o.c) : 0;
   const r = (l, v, c = '') => '<div class="' + c + '"><span>' + l + '</span><b>' + v + '</b></div>';
-  return '<div class="stlDet"><div>' + r('배달금액', won(g) + '원') + r('프로모션', won(o.p) + '원') + r('배달건수', o.c + '건') + r('배달단가', won(u) + '원') + r('하루 평균', o.days ? won(g / o.days) + '원' : '–') + '</div><div>' +
+  return '<div class="stlDet"><div>' + r('총 수입', won(g) + '원') + r('일반 배달료', won(o.a) + '원') + r('미션·프로모', won(o.p) + '원') + r('배달건수', o.c + '건') + r('배달단가', won(u) + '원') + r('하루 평균', o.days ? won(g / o.days) + '원' : '–') + '</div><div>' +
     r('원천세', won(de.tax) + '원') + (de.ins ? r('고용·산재보험', won(de.ins) + '원') : '') + (de.fee ? r('기타 수수료', won(de.fee) + '원') : '') + r('공제합계', won(de.sum) + '원', 'neg') + r('지급예정', won(de.pay) + '원', 'pay') + '</div></div>';
 }
 function stlPlatRows(o) {
   const es = Object.entries(o.byP).sort((x, y) => (y[1].a + y[1].p) - (x[1].a + x[1].p));
   if (!es.length) return '<p class="mut">이 기간에 적은 수입이 없어요.</p>';
-  return es.map(([p, v]) => { const g = v.a + v.p; return '<div class="stlPl"><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(g) + '원</b><span>' + v.c + '건 (' + won(v.c ? g / v.c : 0) + ')</span>' + (v.p ? '<em>+' + won(v.p) + '</em>' : '') + '</div>'; }).join('');
+  return es.map(([p, v]) => { const g = v.a + v.p; return '<div class="stlPl"><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(g) + '원</b><span>' + v.c + '건 (' + won(v.c ? g / v.c : 0) + ')</span>' + (v.p ? '<em>미션 +' + won(v.p) + '</em>' : '') + '</div>'; }).join('');
 }
 async function renderStl() {
   const box = $('#stlBody'); if (!box) return;
@@ -830,9 +830,11 @@ async function renderStl() {
   let rem = 0; if (stlOff === 0 && (stlP === 'month' || stlP === 'week')) { for (const x = new Date(base); x <= b; x.setDate(x.getDate() + 1)) { if (x > base || !(map[kOf(x)] && map[kOf(x)].a + map[kOf(x)].p > 0)) rem++; } }
   const u = o.c ? Math.round(g / o.c) : 0, es = Object.entries(o.byP).sort((x, y) => (y[1].a + y[1].p) - (x[1].a + x[1].p));
   let h = '<div class="stlHero"><span class="hl">' + ({ day: '오늘', week: '이번 주', month: '이번 달', year: '올해' }[stlP]) + (stlOff ? ' 기간' : '') + ' 수입</span><b>' + won(g) + '<small>원</small></b>' +
-    '<div class="hs"><span>' + o.c + '건</span><span>건당 ' + won(u) + '</span><span class="neg">공제 −' + won(de.sum) + '</span><span class="pay">실수령 ' + won(de.pay) + '</span></div>' +
+    '<div class="fin"><span>최종 평균 건당</span><b>' + (o.c ? won(g / o.c) : '–') + '<small>원</small></b>' + (o.c ? '<em>실수령 기준 ' + won(de.pay / o.c) + '원</em>' : '') + '</div>' +
+    '<div class="split"><div><span>일반 배달료</span><b>' + won(o.a) + '원</b><small>' + (o.c ? '건당 ' + won(o.a / o.c) : '–') + '</small></div><div class="ms"><span>미션·프로모션</span><b>' + won(o.p) + '원</b><small>' + (o.c ? '건당 ' + won(o.p / o.c) : '–') + '</small></div></div>' +
+    '<div class="hs"><span>' + o.c + '건</span><span class="neg">공제 −' + won(de.sum) + '</span><span class="pay">실수령 ' + won(de.pay) + '</span></div>' +
     (goal > 0 ? '<div class="gbar"><i style="width:' + pct + '%"></i></div><div class="gtxt"><b>' + pct.toFixed(0) + '%</b> 목표 ' + won(goal) + '원' + (goal > g ? ' · 남은 ' + won(goal - g) + '원' : ' · 달성!') + '</div>' : '') +
-    (es.length ? '<div class="mix">' + es.map(([p, v]) => '<i style="flex:' + Math.max(1, v.a + v.p) + ';background:' + pcol(p) + '"></i>').join('') + '</div><div class="mixLg">' + es.map(([p, v]) => '<span><i style="background:' + pcol(p) + '"></i>' + esc(p) + ' <b>' + won(v.a + v.p) + '</b>' + (v.p ? ' <em>+' + won(v.p) + '</em>' : '') + '<small> ' + v.c + '건</small></span>').join('') + '</div>' : '<p class="mut" style="margin:10px 0 0">이 기간에 적은 수입이 없어요.</p>') + '</div>';
+    (es.length ? '<div class="mix">' + es.map(([p, v]) => '<i style="flex:' + Math.max(1, v.a + v.p) + ';background:' + pcol(p) + '"></i>').join('') + '</div><div class="mixLg">' + es.map(([p, v]) => '<span><i style="background:' + pcol(p) + '"></i>' + esc(p) + ' <b>' + won(v.a + v.p) + '</b>' + (v.p ? ' <em>미션 +' + won(v.p) + '</em>' : '') + '<small> ' + v.c + '건</small></span>').join('') + '</div>' : '<p class="mut" style="margin:10px 0 0">이 기간에 적은 수입이 없어요.</p>') + '</div>';
   const st = (l, v, s = '') => '<div><span>' + l + '</span><b>' + v + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</div>';
   h += '<div class="stlStats">' + (stlP === 'day'
     ? st('시간당', ms > 18e5 && g ? won(g / (ms / 36e5)) : '–') + st('운행거리', (dist / 1000).toFixed(1) + 'km') + st('운행시간', hms(ms))
@@ -840,7 +842,7 @@ async function renderStl() {
   if (stlP === 'month') {
     const first = a.getDay(), n = b.getDate(); let vals = []; for (let i = 1; i <= n; i++) vals.push(stlVal(map[kOf(new Date(a.getFullYear(), a.getMonth(), i))]));
     const mx = Math.max(...vals, 1), tk = today();
-    h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 프로모</label></div>';
+    h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 미션 포함</label></div>';
     h += '<div class="stlCal">' + DOW.map((w, i) => '<b class="w' + (i === 0 ? ' su' : i === 6 ? ' sa' : '') + '">' + w + '</b>').join('');
     for (let i = 0; i < first; i++) h += '<span></span>';
     for (let i = 1; i <= n; i++) {
@@ -850,16 +852,16 @@ async function renderStl() {
     h += '</div>';
     if (stlSel && map[stlSel] && stlSel >= kOf(a) && stlSel <= kOf(b)) {
       const x = map[stlSel], pd = new Date(dayStart(stlSel));
-      h += '<div class="stlPop"><h3>' + (pd.getMonth() + 1) + '월 ' + pd.getDate() + '일 (' + DOW[pd.getDay()] + ')</h3>' + Object.entries(x.byP).map(([p, v]) => '<div><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(v.a + v.p) + '원</b>' + (v.p ? '<em>+' + won(v.p) + '</em>' : '') + '<span>' + v.c + '건 (' + won(v.c ? (v.a + v.p) / v.c : 0) + ')</span></div>').join('') + '<div class="tot"><span class="n">합계</span><b>' + won(x.a + x.p) + '원</b>' + (x.p ? '<em>+' + won(x.p) + '</em>' : '') + '<span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')</span></div></div>';
+      h += '<div class="stlPop"><h3>' + (pd.getMonth() + 1) + '월 ' + pd.getDate() + '일 (' + DOW[pd.getDay()] + ')</h3>' + Object.entries(x.byP).map(([p, v]) => '<div><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(v.a + v.p) + '원</b>' + (v.p ? '<em>미션 +' + won(v.p) + '</em>' : '') + '<span>' + v.c + '건 (' + won(v.c ? (v.a + v.p) / v.c : 0) + ')</span></div>').join('') + '<div class="tot"><span class="n">합계</span><b>' + won(x.a + x.p) + '원</b>' + (x.p ? '<em>미션 +' + won(x.p) + '</em>' : '') + '<span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')</span></div></div>';
     } else if (stlSel) h += '<p class="mut">' + stlSel.slice(5).replace('-', '월 ') + '일에는 적은 수입이 없어요.</p>';
     else h += '<p class="mut">날짜를 누르면 앱별 내역이 나와요.</p>';
   } else if (stlP === 'week') {
     h += '<label class="stlGoal"><span>주간 목표</span><input type="number" inputmode="numeric" id="gWeek" value="' + (gWeek || '') + '" placeholder="예: 1500000"></label>';
     const wv = [0, 1, 2, 3, 4, 5, 6].map(i => { const dd = new Date(a); dd.setDate(dd.getDate() + i); const x = map[kOf(dd)]; return { dd, x, v: x ? x.a + x.p : 0 }; }), wmx = Math.max(...wv.map(r => r.v), 1);
-    h += '<div class="stlDays">' + wv.map(({ dd, x, v }) => { const k = kOf(dd), dw = dd.getDay(); return '<div class="wkRow' + (k === today() ? ' now' : '') + '"><span class="dn ' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + DOW[dw] + ' ' + dd.getDate() + '</span><div class="tr"><i style="width:' + (v ? Math.max(3, Math.round(v / wmx * 100)) : 0) + '%"></i></div><span class="v">' + (v ? won(v) + '<small>' + x.c + '건' + (x.p ? ' · +' + won(x.p) : '') + '</small>' : '<small>–</small>') + '</span></div>'; }).join('') + '</div>';
+    h += '<div class="stlDays">' + wv.map(({ dd, x, v }) => { const k = kOf(dd), dw = dd.getDay(); return '<div class="wkRow' + (k === today() ? ' now' : '') + '"><span class="dn ' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + DOW[dw] + ' ' + dd.getDate() + '</span><div class="tr"><i style="width:' + (v ? Math.max(3, Math.round(v / wmx * 100)) : 0) + '%"></i></div><span class="v">' + (v ? won(v) + '<small>' + x.c + '건' + (x.p ? ' · 미션 +' + won(x.p) : '') + '</small>' : '<small>–</small>') + '</span></div>'; }).join('') + '</div>';
   } else if (stlP === 'day') {
     const x = map[kOf(a)];
-    h += '<h3 class="stlH">적은 내역</h3>' + (x ? x.list.map(r => '<div class="dayRow"><span class="dn"><i class="dot" style="background:' + pcol(r.plat) + '"></i>' + esc(r.plat) + '</span><b>' + won((r.amt || 0) + (r.promo || 0)) + '원</b><span>' + (r.cnt || 0) + '건</span>' + (r.promo ? '<em>+' + won(r.promo) + '</em>' : '') + (r.memo ? '<small class="mut">' + esc(r.memo) + '</small>' : '') + '</div>').join('') : '<p class="mut">이 날은 적은 수입이 없어요. 아래 "수입 적기"나 "스크린샷으로 입력"을 쓰세요.</p>');
+    h += '<h3 class="stlH">적은 내역</h3>' + (x ? x.list.map(r => '<div class="dayRow"><span class="dn"><i class="dot" style="background:' + pcol(r.plat) + '"></i>' + esc(r.plat) + '</span><b>' + won((r.amt || 0) + (r.promo || 0)) + '원</b><span>' + (r.cnt || 0) + '건</span>' + (r.promo ? '<em>미션 +' + won(r.promo) + '</em>' : '') + (r.memo ? '<small class="mut">' + esc(r.memo) + '</small>' : '') + '</div>').join('') : '<p class="mut">이 날은 적은 수입이 없어요. 아래 "수입 적기"나 "스크린샷으로 입력"을 쓰세요.</p>');
   } else {
     const y = a.getFullYear(), mAgg = yy => [...Array(12)].map((_, m) => stlAgg(map, new Date(yy, m, 1), new Date(yy, m + 1, 0)));
     // 작년 자료는 범위 밖일 수 있으니 따로 모은다
@@ -868,7 +870,7 @@ async function renderStl() {
     const v = x => stlVal({ a: x.a, p: x.p, c: x.c }), mx = Math.max(...cur.map(v), ...prev.map(v), 1);
     const tot = arr => arr.reduce((s, x) => ({ a: s.a + x.a, p: s.p + x.p, c: s.c + x.c }), { a: 0, p: 0, c: 0 });
     const tc = tot(cur), tp = tot(prev), tv = x => stlM === 'cnt' ? x.c + '건' : stlM === 'unit' ? won(x.c ? (x.a + (stlPromo ? x.p : 0)) / x.c : 0) + '원' : won(x.a + (stlPromo ? x.p : 0)) + '원';
-    h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 프로모 포함</label></div>';
+    h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 미션 포함</label></div>';
     h += '<div class="stlLegend"><div><i style="background:var(--lime)"></i>' + String(y).slice(2) + '년 <b>' + tv(tc) + '</b></div><div><i style="background:#6E747C"></i>' + String(y - 1).slice(2) + '년 <b>' + tv(tp) + '</b></div></div><p class="mut" style="text-align:right;margin:0 2px">' + stlUnitTxt() + '</p>';
     h += '<div class="yBars">' + cur.map((x, m) => '<button type="button" data-act="gom" data-m="' + m + '"><div class="pair"><i class="o" style="height:' + (v(prev[m]) ? Math.max(4, Math.round(v(prev[m]) / mx * 100)) : 0) + '%"></i><i class="n" style="height:' + (v(x) ? Math.max(4, Math.round(v(x) / mx * 100)) : 0) + '%"></i></div><span>' + (m + 1) + '</span></button>').join('') + '</div>';
     h += '<h3 class="stlH">월별 내역</h3>';
