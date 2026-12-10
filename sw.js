@@ -1,6 +1,6 @@
-const V = 'golmok-v24';
-// 화면 해시: fadbff0341a7
-const FILES = ['./', 'index.html', 'app.js', 'hazard.js', 'h3.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
+const V = 'golmok-v25';
+// 화면 해시: b0d1c0162c66
+const FILES = ['./', 'index.html', 'app.js', 'hazard.js', 'shot.js', 'h3.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
 async function putOk(cache, req, res) {
   if (!res || !res.ok) return;

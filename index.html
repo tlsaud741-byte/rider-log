@@ -203,6 +203,70 @@ a{color:var(--lime)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 10px rgba(198,255,61,.14),0 16px 40px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 16px rgba(198,255,61,.28),0 16px 40px rgba(0,0,0,.45)}}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* 정산 보기 */
+#stl{padding:14px 12px}
+.stlHead{display:flex;align-items:center;gap:6px;margin-top:10px}
+.stlHead b{flex:1;text-align:center;font-size:16px;letter-spacing:-.02em}
+.stlHead button{min-width:48px;min-height:48px;padding:0}
+.stlHead button:disabled{opacity:.3}
+#stlP{grid-template-columns:repeat(4,1fr)}
+.stlTotal{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:14px;border-radius:16px;background:#12141A;overflow:hidden;border:1px solid var(--line)}
+.stlTotal>i{position:absolute;left:0;top:0;bottom:0;background:rgba(198,255,61,.22);transition:width .4s}
+.stlTotal>*{position:relative}
+.stlTotal .pc{font-weight:800;color:var(--lime);font-size:15px;min-width:38px}
+.stlTotal .tt{margin-left:auto;text-align:right}
+.stlTotal .tt b{display:block;font-size:clamp(24px,7.5vw,32px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stlTotal .tt small{color:var(--mut);font-size:14px}
+.stlTop{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.stlPl{display:grid;grid-template-columns:10px auto 1fr;gap:2px 8px;align-items:center;padding:6px 0;font-variant-numeric:tabular-nums}
+.stlPl i,.stlPop i,.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.stlPl .n{font-weight:700}.stlPl b{text-align:right;font-size:15px}
+.stlPl span:nth-of-type(2){grid-column:2/4;color:var(--mut);font-size:13px}
+.stlPl em,.stlPop em,.dayRow em{font-style:normal;color:#5FE0B5;font-size:13px;font-weight:700}
+.stlPl em{grid-column:2/4}
+.stlDd{display:flex;flex-direction:column;gap:8px;justify-content:center}
+.stlDd div{background:#12141A;border-radius:12px;padding:8px 10px}
+.stlDd span{display:block;color:var(--mut);font-size:12px}.stlDd b{font-size:16px;font-variant-numeric:tabular-nums}
+.neg{color:#FF8D90}
+.stlStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px;text-align:center}
+.stlStats div{background:#12141A;border-radius:12px;padding:8px 2px}
+.stlStats span{display:block;color:var(--mut);font-size:11.5px}.stlStats b{display:block;font-size:14.5px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.stlStats small{color:var(--dim);font-size:11px}
+.stlBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+.stlSeg{display:flex;background:#12141A;border-radius:12px;padding:3px}
+.stlSeg button{border:0;background:none;min-height:44px;padding:0 14px;color:var(--mut);border-radius:10px}
+.stlSeg button.sel{background:var(--lime);color:var(--ink-on);font-weight:800}
+.stlChk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.stlChk input{width:24px;min-height:24px;flex:none}
+.stlCal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:6px}
+.stlCal .w{text-align:center;font-size:13px;color:var(--mut);padding:6px 0}
+.su{color:#FF7A7F!important}.sa{color:var(--blue)!important}
+.stlCal .c{position:relative;height:58px;padding:4px 0;border:1px solid transparent;border-radius:6px;background:#15171C;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;min-height:0}
+.stlCal .c i{position:absolute;left:0;right:0;bottom:0;background:rgba(198,255,61,.2)}
+.stlCal .c em{position:relative;font-style:normal;font-size:12px;color:var(--mut)}
+.stlCal .c strong{position:relative;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;min-height:18px}
+.stlCal .c.now em{color:var(--lime);font-weight:800}
+.stlCal .c.sel{border-color:var(--lime)}
+.stlPop{margin-top:10px;padding:12px;border-radius:14px;background:#0B0C0F;border:1px solid var(--line)}
+.stlPop h3,.stlH{margin:0 0 6px;font-size:15px}.stlH{margin-top:16px;display:flex;align-items:center;gap:8px}
+.stlPop>div{display:grid;grid-template-columns:10px 4.8em auto 1fr;gap:2px 8px;align-items:center;padding:5px 0;font-variant-numeric:tabular-nums}
+.stlPop>div>span:last-child{grid-column:2/5;text-align:right;color:var(--mut);font-size:13px}
+.stlPop .tot{border-top:1px solid var(--line);margin-top:4px;grid-template-columns:calc(4.8em + 18px) auto 1fr}.stlPop .tot>span:last-child{grid-column:1/4}
+.stlGoal{display:flex;align-items:center;gap:10px;margin-top:14px}.stlGoal input{flex:1;min-width:0}.stlGoal span{white-space:nowrap;font-size:14px;color:var(--mut)}
+.dayRow{display:grid;grid-template-columns:5.2em auto 1fr;gap:2px 10px;align-items:baseline;padding:12px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.dayRow.now{background:rgba(198,255,61,.07)}
+.dayRow .dn{font-weight:800}.dayRow b{font-size:16px}.dayRow>span:not(.dn){color:var(--mut);font-size:13px}
+.dayRow .none{grid-column:2/4;text-align:left}.dayRow em{grid-column:2/4}.dayRow small{grid-column:2/4}
+.monRow{display:grid;grid-template-columns:5.5em auto 1fr;gap:10px;align-items:baseline;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:14px 4px;min-height:52px;font-variant-numeric:tabular-nums}
+.monRow b{font-size:16px}.monRow span:last-child{color:var(--mut);font-size:13px;text-align:right}
+.stlLegend{display:flex;flex-direction:column;gap:4px;margin-top:12px;font-size:14px}.stlLegend i{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:8px;vertical-align:middle}.stlLegend b{margin-left:6px;font-variant-numeric:tabular-nums}
+.yBars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:170px;margin-top:6px;align-items:end}
+.yBars button{display:flex;flex-direction:column;justify-content:flex-end;height:100%;border:0;background:none;padding:0;gap:6px;min-height:0;color:var(--dim);font-size:12px;font-weight:700}
+.yBars .pair{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.yBars i{display:block;width:42%;border-radius:4px 4px 2px 2px}.yBars i.o{background:#6E747C}.yBars i.n{background:var(--lime)}
+.stlMore{margin-top:16px;border-top:1px solid var(--line);padding-top:6px}.stlMore summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.stlDet{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#12141A;border-radius:14px;padding:12px;font-variant-numeric:tabular-nums}
+.stlDet>div>div{display:flex;justify-content:space-between;gap:6px;padding:4px 0;font-size:13px}.stlDet span{color:var(--mut)}.stlDet b{white-space:nowrap}.stlDet .pay b{color:var(--lime)}
 </style>
 </head>
 <body>
@@ -304,7 +368,7 @@ a{color:var(--lime)}
    <span>시간당 수입</span>
   </div>
  </div>
- <div class="card">
+ <div class="card" hidden>
   <div class="weekTop">
    <div><span class="mut">이번 주 수입</span><b id="weekEarn">0원</b></div>
    <span id="weekDelta" class="delta" hidden></span>
@@ -317,6 +381,13 @@ a{color:var(--lime)}
   <span class="trTxt"><b>오늘의 기록</b><span id="todayRoutes">기록한 경로 0개</span></span>
   <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
  </button>
+  <div class="card" id="stl">
+  <h2 style="margin:0">정산 보기</h2>
+  <div class="seg" id="stlP" role="group" aria-label="보는 기준"><button type="button" data-v="day">일</button><button type="button" data-v="week">주</button><button type="button" data-v="month">월</button><button type="button" data-v="year">년</button></div>
+  <div class="stlHead"><button type="button" id="stlPrev" aria-label="이전">◀</button><b id="stlLbl"></b><button type="button" id="stlNext" aria-label="다음">▶</button></div>
+  <div style="text-align:center"><button type="button" id="stlNow" style="min-height:40px;padding:0 14px;font-size:13px">이번으로 돌아가기</button></div>
+  <div id="stlBody"></div>
+ </div>
  <div class="adslot web-only" data-slot="inc" style="margin-top:12px"></div>
  <div class="card pay">
   <h2>실수령</h2>
@@ -333,6 +404,17 @@ a{color:var(--lime)}
   <table class="brk"><tbody id="brk"></tbody></table>
   <p class="mut" id="autoTxt"></p>
   <button class="lane full" id="brag1" type="button" style="margin-top:10px">오늘 기록 이미지</button>
+ </div>
+ <div class="card" id="shotCard">
+  <h2>스크린샷으로 입력</h2>
+  <p class="mut">배민·쿠팡 수입 화면을 캡처해서 올리면 금액을 읽어 와요. 쿠팡은 "내 수입" 화면과 미션 보너스 화면을 같이 올리면 합계로 맞는지 확인해 줘요. 사진은 폰 밖으로 나가지 않아요.</p>
+  <input type="file" id="shotFile" accept="image/*" multiple hidden>
+  <button class="pri full" id="shotBtn" type="button">📷 스크린샷 고르기</button>
+  <p class="mut" id="shotMsg"></p>
+  <div id="shotOut" hidden>
+   <ul class="list" id="shotRows"></ul>
+   <div class="row" style="margin-top:12px"><button id="shotNo" type="button">취소</button><button class="pri" id="shotSave" type="button">이대로 저장</button></div>
+  </div>
  </div>
  <div class="card">
   <h2>수입 적기</h2>
@@ -517,6 +599,7 @@ a{color:var(--lime)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="h3.js"></script>
 <script src="hazard.js"></script>
+<script src="shot.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
