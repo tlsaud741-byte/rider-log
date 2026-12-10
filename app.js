@@ -1450,7 +1450,20 @@ function analyze(pts) {
 
 /* ---------- 배달 방문 자동 추정 (주차 위치·입구) ---------- */
 // 달리다가 멈춘 뒤 12m 이상 걸어 나간 곳만 방문. 4분 이상이면 픽업, 나머지는 배달.
-function findVisits(pts, gaps = []) { return GolmokHazard.findVisits(pts, gaps); }
+/* 방문 감지 v2: 걸어 나간 방문 + 걷지 않고 오래 기다린 곳을 합쳐 픽업·배달·기어감(신호)으로 가른다. 식당 장부·입구 노트가 있으면 점수에 반영 */
+const PLACE_KEY = 'placeBook';
+let placeBookMem = null;
+function placeLoad() { if (placeBookMem) return placeBookMem; try { placeBookMem = JSON.parse(localStorage.getItem(PLACE_KEY)) || null; } catch (e) { placeBookMem = null; } if (!placeBookMem || !placeBookMem.places) placeBookMem = { v: 1, seen: {}, places: [] }; return placeBookMem; }
+function placeSave() { try { localStorage.setItem(PLACE_KEY, JSON.stringify(placeBookMem)); } catch (e) { } }
+function findVisits(pts, gaps = []) {
+  const V = GolmokHazard.findVisits(pts, gaps), W = GolmokHazard.findWaits(pts, V);
+  const R = GolmokHazard.classifyStops(V, W, { places: placeLoad(), doors: doorOn() ? doorLoad() : null });
+  /* 기록 중 지금 진행 중인 정차(운행 끝으로 잡힌 것)는 식당 장부에 넣지 않는다 */
+  const done = R.filter(v => !(S.rec && Date.now() - v.end < 10 * 60000));
+  if (GolmokHazard.placeBook(placeLoad(), done).added) placeSave();
+  return R;
+}
+const visitKindText = v => v.kind === 'pickup' ? '식당 픽업 추정' : v.kind === 'delivery' ? '배달 추정' : v.kind === 'creep' ? '신호 앞에서 기어간 것 추정' : '픽업인지 배달인지 모름';
 
 /* ---------- 지도 ---------- */
 let map, layer, hexLayer, meLayer, meDot = null, meRing = null, meWatchId = null, meWant = false, live = null, mapBounds = null;
@@ -1527,7 +1540,8 @@ async function renderMap() {
   const V = findVisits(pts, gaps);
   for (const v of V) {
     ll.push([v.plat, v.plon]);
-    const pop = (v.kind === 'pickup' ? '식당 픽업 추정' : '가게 또는 손님 정차 추정') + ' · ' + tstr(v.t) + ' (' + Math.round(v.sec / 6) / 10 + '분)<br>근거: ' + esc(v.why) + ' · 확실도 ' + v.sure;
+    if (v.kind === 'creep') continue;
+    const pop = visitKindText(v) + ' · ' + tstr(v.t) + ' (' + Math.round(v.sec / 6) / 10 + '분)<br>근거: ' + esc(v.why) + (v.kwhy ? ' · ' + esc(v.kwhy) : '') + ' · 확실도 ' + v.conf;
     if (v.walk) { L.polyline([[v.plat, v.plon], [v.elat, v.elon]], { color: '#C6FF3D', weight: 2, opacity: .75, dashArray: '2 7' }).addTo(layer); L.marker([v.elat, v.elon], { icon: L.divIcon({ className: 'vIco', html: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#C6FF3D" d="M7 3h8a2 2 0 0 1 2 2v16H7V3zm6.2 9.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>', iconSize: [22, 22] }) }).bindPopup('입구 추정<br>' + pop).addTo(layer); }
     L.marker([v.plat, v.plon], { icon: L.divIcon({ className: 'vIco vP', html: 'P', iconSize: [24, 24] }) }).bindPopup('오토바이 세운 곳 추정<br>' + pop).addTo(layer);
   }
@@ -1752,7 +1766,7 @@ const makeExport = async drive => {
     z.file('gaps.csv', csv(gaps.map(g => ({ from: iso(g.t), to: iso(g.to), ...g })), ['from', 'to', 'trip', 'min']));
     z.file('halts.csv', csv(A.halts.map(h => ({ from: iso(h.t), to: iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
     if (doorOn()) z.file('doors.csv', csv(doorLoad().doors.map(d => ({ ...d, first: iso(d.first), last: iso(d.last), path: (d.path || []).map(q => q.join(' ')).join(';') })), ['id', 'lat', 'lon', 'plat', 'plon', 'n', 'lost', 'first', 'last', 'sec', 'ratio', 'path']));
-    z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'dlat', 'dlon', 'wlen', 'lost', 'kind', 'pair', 'sure', 'why']));
+    z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'dlat', 'dlon', 'wlen', 'lost', 'kind', 'pair', 'sure', 'why', 'src', 'conf', 'pscore', 'wsec', 'vibm', 'ev', 'kwhy']));
     z.file('decels.csv', csv(A.decels.map(d => ({ time: iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
     if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } z.file('sensor_raw.csv', lines.join('\n')); }
     z.file('trips.csv', csv(trips.map(t => ({ ...t, start: iso(t.t), end: t.end ? iso(t.end) : '', src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
@@ -1774,7 +1788,7 @@ const makeExport = async drive => {
     z.file('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
     const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
     z.file('route.gpx', gpx);
-    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(18m/s² 초과, 시속 10km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 25km 초과에서 초당 110도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. 12m 이상 걸어 나간 곳만. kind=pickup은 4분 이상 머문 픽업(짧은 픽업은 delivery로 표시될 수 있음: 주문 1건=정차 약 2번), delivery는 그 뒤 배달, pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'doors.csv: 입구 노트. 같은 집(문 위치 25m 안) 배달을 묶음. lat/lon=문 평균, plat/plon=세운 곳 평균, n=방문 수, lost=헤맨 횟수(곧장 거리의 2.2배 이상, 40m 넘게 더 걸음), path=가장 곧게 걸은 길(위도 경도;…). 고객 집 위치라 남에게 줄 때 조심하세요', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'weather.csv: 운행 중 자동 날씨 표본(마른 날 15분, 눈·비 날 2분마다). 기상 예측 모델 값이라 실제와 조금 다를 수 있음. temp=기온℃, prec=강수 mm/시간, rain=비, snow=눈 cm/시간, wind=풍속 m/s, code=WMO 날씨 코드, wet=1이면 눈·비', 'weather_daily.csv: 날짜별 날씨 요약(수입 정보 없음). tmax/tmin=최고·최저 기온, prec=강수량 mm, snow=적설 cm', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].filter(l => !(drive && l.startsWith('income.csv:'))).join('\n'));
+    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(18m/s² 초과, 시속 10km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 25km 초과에서 초당 110도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 정차 방문 자동 추정(v2). 12m 이상 걸어 나간 곳(src=walk) + 걷지 않고 110초 넘게 기다린 곳(src=wait). kind=pickup 픽업·delivery 배달·unknown 모름·creep 걸은 흔적 없음(신호 앞 기어감 또는 폰 두고 간 픽업). 머문 시간은 픽업 증거가 아님. conf=확신, pscore=픽업 점수(2 이상 픽업), wsec=걷는 속도로 간 초, vibm=폰 흔들림 중앙값, ev=걸은 증거 0~3, kwhy=판단 이유. pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'doors.csv: 입구 노트. 같은 집(문 위치 25m 안) 배달을 묶음. lat/lon=문 평균, plat/plon=세운 곳 평균, n=방문 수, lost=헤맨 횟수(곧장 거리의 2.2배 이상, 40m 넘게 더 걸음), path=가장 곧게 걸은 길(위도 경도;…). 고객 집 위치라 남에게 줄 때 조심하세요', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'weather.csv: 운행 중 자동 날씨 표본(마른 날 15분, 눈·비 날 2분마다). 기상 예측 모델 값이라 실제와 조금 다를 수 있음. temp=기온℃, prec=강수 mm/시간, rain=비, snow=눈 cm/시간, wind=풍속 m/s, code=WMO 날씨 코드, wet=1이면 눈·비', 'weather_daily.csv: 날짜별 날씨 요약(수입 정보 없음). tmax/tmin=최고·최저 기온, prec=강수량 mm, snow=적설 cm', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].filter(l => !(drive && l.startsWith('income.csv:'))).join('\n'));
     const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
     if (NATIVE && drive) {
       const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });

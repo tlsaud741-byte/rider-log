@@ -354,6 +354,18 @@
     return 2 * R * Math.asin(Math.sqrt(x));
   }
 
+  /* 정차 구간 안에서 '사람이 걸었다'는 증거: 걷는 속도(0.7~2.8m/s)로 간 초, 폰 흔들림 중앙값 */
+  function walkEvidence(ep) {
+    var ws = 0, vs = [];
+    for (var i = 0; i < ep.length; i++) {
+      var q = ep[i];
+      if (q.spd != null && q.spd >= 0.7 && q.spd <= 2.8) ws++;
+      if (q.vib != null) vs.push(q.vib);
+    }
+    vs.sort(function (x, y) { return x - y; });
+    return { wsec: ws, vibm: vs.length ? +vs[vs.length >> 1].toFixed(2) : null };
+  }
+
   /* 오토바이를 세운 뒤 12m 이상 걸어 나가야 방문이다. 4분 이상 머문 방문은 픽업, 그 뒤 방문은 그 픽업의 배달. */
   function findVisits(pts, gaps) {
     var out = [];
@@ -424,7 +436,7 @@
           t: t0, end: t1, sec: sec, trip: p.trip,
           plat: +P.lat.toFixed(7), plon: +P.lon.toFixed(7),
           elat: +(E ? E.lat : P.lat).toFixed(7), elon: +(E ? E.lon : P.lon).toFixed(7),
-          walk: Math.round(dE),
+          walk: Math.round(dE), wsec: walkEvidence(ep).wsec, vibm: walkEvidence(ep).vibm,
           dlat: +D.lat.toFixed(7), dlon: +D.lon.toFixed(7),
           wlen: wk.len,
           lost: isLost(dD, wk.len),
@@ -545,6 +557,129 @@
     return list;
   }
 
+
+  /* ---- 방문 감지 v2: 걷지 않고 오래 서 있던 곳(문 앞 대기)까지 후보로 잡고, 픽업/배달을 점수로 가린다 ---- */
+  var WAIT_MIN_SEC = 110, WAIT_RADIUS_M = 15;
+  /* 오토바이를 세운 채 110초 넘게 거의 안 움직인 곳. 신호 대기는 보통 그보다 짧다. 이미 방문으로 잡힌 곳은 뺀다. */
+  function findWaits(pts, visits) {
+    var out = [], vs = visits || [], byTrip = {};
+    for (var n = 0; n < (pts || []).length; n++) {
+      var pt = pts[n];
+      if (pt.acc != null && pt.acc > 60) continue;
+      var key = pt.trip == null ? '' : String(pt.trip);
+      (byTrip[key] || (byTrip[key] = [])).push(pt);
+    }
+    var trips = Object.keys(byTrip);
+    for (var ti = 0; ti < trips.length; ti++) {
+      var a = byTrip[trips[ti]], i = 0;
+      while (i < a.length) {
+        if (!(a[i].spd != null && a[i].spd < 1)) { i++; continue; }
+        var P = a[i], j = i, bad = 0, lastOk = i;
+        while (j + 1 < a.length) {
+          var q = a[j + 1];
+          var still = (q.spd == null || q.spd < 1.5) && hav(P, q) <= WAIT_RADIUS_M;
+          if (still) { bad = 0; lastOk = j + 1; } else { bad++; if (bad >= 3) break; }
+          j++;
+        }
+        var t0 = a[i].t, t1 = a[lastOk].t, sec = Math.round((t1 - t0) / 1000);
+        if (sec >= WAIT_MIN_SEC) {
+          var clash = false;
+          for (var vn = 0; vn < vs.length; vn++) if (vs[vn].t < t1 && vs[vn].end > t0) { clash = true; break; }
+          if (!clash) {
+            var sl = 0, sn = 0, c = 0;
+            for (var k = i; k <= lastOk; k++) { sl += a[k].lat; sn += a[k].lon; c++; }
+            out.push({ t: t0, end: t1, sec: sec, trip: P.trip, plat: +(sl / c).toFixed(7), plon: +(sn / c).toFixed(7), elat: +(sl / c).toFixed(7), elon: +(sn / c).toFixed(7), walk: 0, wlen: 0, lost: false, src: 'wait', wsec: walkEvidence(a.slice(i, lastOk + 1)).wsec, vibm: walkEvidence(a.slice(i, lastOk + 1)).vibm, sure: '낮음', why: '오래 서 있음 ' + Math.round(sec / 60 * 10) / 10 + '분(신호 아님 추정)' });
+          }
+        }
+        i = Math.max(lastOk + 1, i + 1);
+      }
+    }
+    return out;
+  }
+
+  /* 식당 장부: 픽업으로 본 곳을 30m 묶음으로 날짜별로 센다. 다른 날에도 선 곳이면 식당일 가능성이 크다. 휴대폰 안에서만. */
+  var PLACE_SAME_M = 30;
+  function dayOf(t) { return Math.floor((t + SEOUL_MS) / 86400000); }
+  function placeBook(book, stops) {
+    var b = book && book.places ? book : { v: 1, seen: {}, places: [] };
+    var list = stops || [], added = 0;
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      if (v.kind !== 'pickup' || v.conf === '낮음') continue;
+      var key = String(v.t);
+      if (b.seen[key]) continue;
+      b.seen[key] = 1; added++;
+      var d = dayOf(v.t), best = null, bd = 1e9;
+      for (var j = 0; j < b.places.length; j++) { var h = hav({ lat: v.plat, lon: v.plon }, b.places[j]); if (h < bd) { bd = h; best = b.places[j]; } }
+      if (!best || bd > PLACE_SAME_M) b.places.push({ lat: v.plat, lon: v.plon, n: 1, days: [d] });
+      else { best.lat = +((best.lat * best.n + v.plat) / (best.n + 1)).toFixed(7); best.lon = +((best.lon * best.n + v.plon) / (best.n + 1)).toFixed(7); best.n++; if (best.days.indexOf(d) < 0) best.days.push(d); }
+    }
+    b.added = added;
+    return b;
+  }
+  /* 이 방문과 같은 곳(30m)을 '다른 날' 픽업으로 본 적이 있으면 그 날짜 수 */
+  function placeRepeat(book, v) {
+    if (!book || !book.places) return 0;
+    var d = dayOf(v.t), n = 0;
+    for (var j = 0; j < book.places.length; j++) {
+      var p = book.places[j];
+      if (hav({ lat: v.plat, lon: v.plon }, p) > PLACE_SAME_M) continue;
+      for (var k = 0; k < p.days.length; k++) if (p.days[k] !== d) n++;
+    }
+    return n;
+  }
+
+  /* 픽업 점수: 오래 머묾·다른 날에도 선 곳·운행 첫 정차는 +, 이미 아는 손님 집 문 근처·짧고 곧장 걸은 방문은 -.
+     2점 이상 픽업, 0점 이하 배달, 그 사이는 '모름'. ctx={places:식당 장부, doors:입구 노트} */
+  function classifyStops(visits, waits, ctx) {
+    var all = (visits || []).concat(waits || []);
+    all.sort(function (x, y) { return x.t - y.t; });
+    var c = ctx || {}, firstOf = {};
+    for (var i = 0; i < all.length; i++) {
+      var v = all[i], sc = 0, why = [];
+      var tkey = String(v.trip);
+      if (!(tkey in firstOf)) { firstOf[tkey] = v.t; sc += 0.5; why.push('운행 첫 정차'); }
+      if (v.sec >= PICKUP_DWELL_SEC) { sc += 2; why.push('4분 넘게 머묾'); }
+      else if (v.sec >= 150) { sc += 1; why.push('2분 반 넘게 머묾'); }
+      else if (v.sec <= 140 && v.src !== 'wait') { sc -= 1; why.push('짧게 머묾'); }
+      if (v.src === 'wait') { sc += 1.5; why.push('걷지 않고 기다림'); }
+      /* 걸은 증거: 걷는 속도로 간 초가 충분한가·폰이 사람과 같이 흔들렸나. 0이면 신호 앞에서 기어간 것일 수 있다 */
+      var ev = 0;
+      if (v.src !== 'wait' && v.wsec != null) {
+        if (v.wsec >= 8) ev++;
+        if (v.wsec >= 0.5 * v.walk / 1.3) ev++;
+        if (v.vibm != null && v.vibm >= 0.6) ev++;
+        v.ev = ev;
+        if (ev === 0 && v.sec < 150) { v.kind = 'creep'; v.pscore = 0; v.conf = '보통'; v.kwhy = '걸은 흔적 없음(신호 앞에서 앞으로 간 것 추정)'; v.src = v.src || 'walk'; continue; }
+        if (ev === 1) { sc -= 0.5; why.push('걸은 흔적 약함'); }
+      }
+      var rep = placeRepeat(c.places, v);
+      if (rep) { sc += 2; why.push('다른 날에도 선 곳 ' + rep + '번'); }
+      if (c.doors && c.doors.doors && v.src !== 'wait' && v.walk >= WALK_MIN_M) {
+        var near = nearDoor(c.doors, { lat: v.dlat != null ? v.dlat : v.elat, lon: v.dlon != null ? v.dlon : v.elon }, 25);
+        if (near && near.n >= 2) { sc -= 2; why.push('아는 손님 집 앞'); }
+      }
+      v.pscore = Math.round(sc * 10) / 10;
+      v.kind = sc >= 2 ? 'pickup' : (sc <= 0 ? 'delivery' : 'unknown');
+      v.conf = Math.abs(sc - 1) >= 2.5 ? '높음' : (Math.abs(sc - 1) >= 1 ? '보통' : '낮음');
+      if (v.ev === 1 && v.conf === '높음') v.conf = '보통';
+      v.kwhy = why.join(', ');
+      v.src = v.src || 'walk';
+    }
+    var pair = 0;
+    for (var k = 0; k < all.length; k++) {
+      if (all[k].kind === 'creep') { all[k].pair = null; continue; }
+      if (all[k].kind === 'pickup') { pair++; all[k].pair = pair; } else all[k].pair = pair || null;
+    }
+    return all;
+  }
+  /* 주문 수 추정: 배달로 본 곳 + 모름의 절반. 정산에 넣은 건수가 아니라 자동 추정치. */
+  function orderEstimate(stops) {
+    var d = 0, u = 0, list = stops || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].kind === 'delivery') d++; else if (list[i].kind === 'unknown') u++; }
+    return { delivery: d, unknown: u, estimate: Math.round(d + u / 2) };
+  }
+
   function deliveryCount(visits) {
     var n = 0;
     var list = visits || [];
@@ -596,6 +731,12 @@
     noteBump: noteBump,
     findVisits: findVisits,
     labelVisits: labelVisits,
+    findWaits: findWaits,
+    classifyStops: classifyStops,
+    placeBook: placeBook,
+    placeRepeat: placeRepeat,
+    orderEstimate: orderEstimate,
+    WAIT_MIN_SEC: WAIT_MIN_SEC,
     walkPath: walkPath,
     isLost: isLost,
     dwellDoor: dwellDoor,
