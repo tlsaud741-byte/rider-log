@@ -1575,10 +1575,13 @@ function doorText(d, here) {
   const dist = Math.round(GolmokHazard.hav({ lat: d.plat, lon: d.plon }, d));
   const dir = GolmokHazard.bearingWord({ lat: d.plat, lon: d.plon }, d);
   const walk = d.path && d.path.length > 1 ? Math.round(d.path.reduce((a, q, i) => i ? a + GolmokHazard.hav({ lat: d.path[i - 1][0], lon: d.path[i - 1][1] }, { lat: q[0], lon: q[1] }) : 0, 0)) : dist;
-  const turns = walk > dist * 1.4 && walk - dist > 15;
+  const onlyLost = d.ratio >= 2.2; // 아직 헤맨 길밖에 없다: 돈 길이 아니라 문 방향만 알려 준다
+  const turns = !onlyLost && walk > dist * 1.4 && walk - dist > 15;
   const title = (d.lost ? '찾기 어려운 집 · ' : '') + d.n + '번 와 본 곳이에요';
-  const body = '지난번엔 오토바이를 세우고 ' + dir + '으로 ' + (turns ? '돌아서 약 ' + walk + 'm' : '약 ' + dist + 'm') + ' 걸어갔어요.' + (d.lost ? ' 처음엔 ' + d.lost + '번 헤맸어요. 지도에서 길을 확인하세요.' : '');
-  const say = (d.lost ? '찾기 어려운 집이에요. ' : '와 본 곳이에요. ') + dir + '으로 ' + (turns ? '돌아서 ' : '') + '약 ' + (turns ? walk : dist) + '미터.';
+  const body = onlyLost
+    ? '문은 오토바이 세운 곳에서 ' + dir + ' 약 ' + dist + 'm예요. 지난번엔 ' + walk + 'm를 돌아서 찾았어요. 지도에서 걸어간 길을 확인하세요.'
+    : '지난번엔 오토바이를 세우고 ' + dir + '으로 ' + (turns ? '돌아서 약 ' + walk + 'm' : '약 ' + dist + 'm') + ' 걸어갔어요.' + (d.lost ? ' 처음엔 ' + d.lost + '번 헤맸어요.' : '');
+  const say = (d.lost ? '찾기 어려운 집이에요. ' : '와 본 곳이에요. ') + '문은 ' + dir + ' 약 ' + dist + '미터' + (turns ? ', 돌아서 ' + walk + '미터' : '') + '.';
   return { title, body, say };
 }
 function doorCheck(pt) {
