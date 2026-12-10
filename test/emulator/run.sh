@@ -51,5 +51,13 @@ tap "일시정지" 0.5 0.535; sleep 2; shot 05-paused; dump 05-paused
 tap "다시 시작" 0.5 0.535; sleep 2; shot 06-resumed; dump 06-resumed
 
 tap "지도" 0.5 0.875; sleep 4; shot 07-map; dump 07-map
+# 입구 노트: 기록 중인 채로 배달(헤맴) → 떠남 → 5분 뒤 같은 곳에 다시 오면 안내가 떠야 한다
+tap "기록" 0.30 0.875
+python3 test/emulator/door_sim.py lost; shot 08a-after-lost
+python3 test/emulator/door_sim.py away 330; shot 08b-waiting
+python3 test/emulator/door_sim.py back; sleep 4; shot 08c-door-hint
+adb shell input swipe 540 1500 540 2200 550; sleep 1; shot 08d-door-hint-top
+tap "자료" 0.89 0.875; adb shell input swipe 540 1700 540 900 900; sleep 2; shot 08e-door-card
+tap "지도" 0.5 0.875; sleep 5; shot 08f-door-map
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && bad "앱 오류 로그 있음" || ok "앱 오류 없음"

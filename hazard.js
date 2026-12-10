@@ -394,13 +394,17 @@
         var slat = 0, slon = 0;
         for (var hs = 0; hs < head.length; hs++) { slat += head[hs].lat; slon += head[hs].lon; }
         var P = { lat: slat / head.length, lon: slon / head.length };
-        var E = null, dE = 0;
+        var E = null, dE = 0, eIdx = -1;
         for (var qn = 0; qn < ep.length; qn++) {
           var q = ep[qn];
           if (!(q.acc == null || q.acc <= 20)) continue;
           var d = hav(P, q);
-          if (d > dE) { dE = d; E = q; }
+          if (d > dE) { dE = d; E = q; eIdx = qn; }
         }
+        var dw = dwellDoor(P, ep);
+        var D = dw ? dw.at : (E || P), dIdx = dw ? dw.idx : eIdx;
+        var dD = hav(P, D);
+        var wk = walkPath(P, ep, dIdx);
         var accs = [];
         for (var an = 0; an < ep.length; an++) if (ep[an].acc != null) accs.push(ep[an].acc);
         accs.sort(function (x, y) { return x - y; });
@@ -421,6 +425,10 @@
           plat: +P.lat.toFixed(7), plon: +P.lon.toFixed(7),
           elat: +(E ? E.lat : P.lat).toFixed(7), elon: +(E ? E.lon : P.lon).toFixed(7),
           walk: Math.round(dE),
+          dlat: +D.lat.toFixed(7), dlon: +D.lon.toFixed(7),
+          wlen: wk.len,
+          lost: isLost(dD, wk.len),
+          path: wk.path,
           sure: why.filter(function (w) { return w !== '운행 끝'; }).length >= 2 ? '높음' : '보통',
           why: why.join(', ')
         });
@@ -429,6 +437,100 @@
       }
     }
     return labelVisits(out);
+  }
+
+  /* 오토바이 세운 곳(P)에서 문(E)까지 실제로 걸은 길. GPS 흔들림을 줄이려고 4m 이상 움직인 점만 잇는다. */
+  var PATH_STEP_M = 4, PATH_MAX = 30;
+  function walkPath(P, ep, eIdx) {
+    var path = [[+P.lat.toFixed(6), +P.lon.toFixed(6)]], len = 0, last = P;
+    for (var i = 0; i <= eIdx && i < ep.length; i++) {
+      var q = ep[i];
+      if (!(q.acc == null || q.acc <= 25)) continue;
+      var d = hav(last, q);
+      if (d < PATH_STEP_M && i !== eIdx) continue;
+      len += d; last = q;
+      path.push([+q.lat.toFixed(6), +q.lon.toFixed(6)]);
+    }
+    if (path.length > PATH_MAX) {
+      var keep = [], stp = (path.length - 1) / (PATH_MAX - 1);
+      for (var k = 0; k < PATH_MAX; k++) keep.push(path[Math.round(k * stp)]);
+      path = keep;
+    }
+    return { path: path, len: Math.round(len) };
+  }
+  /* 문 위치: 걸어 나간 뒤 가장 오래 서 있던 곳 (8초 이상). 헤맬 때는 '가장 먼 곳'이 막다른 골목 끝일 수 있어서 */
+  function dwellDoor(P, ep) {
+    var best = null, i = 0;
+    while (i < ep.length) {
+      var q = ep[i];
+      var still = (q.spd == null || q.spd < 0.6) && (q.acc == null || q.acc <= 25) && hav(P, q) >= WALK_MIN_M;
+      if (!still) { i++; continue; }
+      var j = i, sl = 0, sn = 0, n = 0;
+      while (j < ep.length && (ep[j].spd == null || ep[j].spd < 0.6) && hav(ep[i], ep[j]) <= 10) {
+        if (ep[j].acc == null || ep[j].acc <= 25) { sl += ep[j].lat; sn += ep[j].lon; n++; }
+        j++;
+      }
+      var dur = ep[j - 1].t - q.t;
+      if (n && dur >= 8000 && (!best || dur > best.dur)) best = { dur: dur, idx: j - 1, at: { lat: sl / n, lon: sn / n } };
+      i = Math.max(j, i + 1);
+    }
+    return best;
+  }
+  /* 헤맨 방문: 곧장 가면 dE m인데 그보다 훨씬 많이 걸었다 (2.2배 이상, 40m 넘게 더) */
+  var LOST_RATIO = 2.2, LOST_EXTRA_M = 40;
+  function isLost(dE, wlen) { return dE >= WALK_MIN_M && wlen >= dE * LOST_RATIO && wlen - dE >= LOST_EXTRA_M; }
+
+  /* 입구 노트: 배달 방문을 문 위치끼리 묶는다 (문이 25m 안이면 같은 집). 휴대폰 안에서만 쓴다. */
+  var DOOR_SAME_M = 25, NEAR_P_M = 35;
+  function doorBook(book, visits) {
+    var b = book && book.doors ? book : { v: 1, seen: {}, doors: [] };
+    var list = visits || [], added = 0;
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      /* 픽업(4분 이상)은 식당이라 뺀다. 다만 헤맨 방문은 오래 걸린 배달일 수 있어 넣는다 */
+      if (!(v.kind === 'delivery' || (v.kind === 'pickup' && v.lost)) || !(v.walk >= WALK_MIN_M)) continue;
+      var key = String(v.t);
+      if (b.seen[key]) continue;
+      b.seen[key] = 1; added++;
+      var dla = v.dlat != null ? v.dlat : v.elat, dlo = v.dlon != null ? v.dlon : v.elon;
+      var E = { lat: dla, lon: dlo }, best = null, bd = 1e9;
+      for (var j = 0; j < b.doors.length; j++) {
+        var d = hav(E, b.doors[j]);
+        if (d < bd) { bd = d; best = b.doors[j]; }
+      }
+      var straight = hav({ lat: v.plat, lon: v.plon }, E) || v.walk;
+      var ratio = straight ? (v.wlen || straight) / straight : 1;
+      if (!best || bd > DOOR_SAME_M) {
+        b.doors.push({ id: v.t, lat: dla, lon: dlo, plat: v.plat, plon: v.plon, n: 1, lost: v.lost ? 1 : 0, first: v.t, last: v.t, sec: v.sec, path: v.path || [], ratio: +ratio.toFixed(2) });
+        continue;
+      }
+      var n = best.n;
+      best.lat = +((best.lat * n + dla) / (n + 1)).toFixed(7); best.lon = +((best.lon * n + dlo) / (n + 1)).toFixed(7);
+      best.plat = +((best.plat * n + v.plat) / (n + 1)).toFixed(7); best.plon = +((best.plon * n + v.plon) / (n + 1)).toFixed(7);
+      best.n = n + 1; best.last = Math.max(best.last, v.t); best.first = Math.min(best.first, v.t);
+      best.sec = Math.round((best.sec * n + v.sec) / (n + 1));
+      if (v.lost) best.lost++;
+      if (v.path && v.path.length > 1 && !v.lost && (ratio < best.ratio || !best.path.length || best.ratio >= LOST_RATIO)) { best.path = v.path; best.ratio = +ratio.toFixed(2); }
+    }
+    b.added = added;
+    return b;
+  }
+  function nearDoor(book, fix, maxM) {
+    if (!book || !book.doors || !fix) return null;
+    var r = maxM || NEAR_P_M, hit = null, hd = 1e9;
+    for (var i = 0; i < book.doors.length; i++) {
+      var dr = book.doors[i];
+      var d = Math.min(hav(fix, { lat: dr.plat, lon: dr.plon }), hav(fix, dr));
+      if (d <= r && d < hd) { hd = d; hit = dr; }
+    }
+    return hit;
+  }
+  function bearingWord(a, b) {
+    var r = Math.PI / 180;
+    var y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r);
+    var x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r);
+    var deg = (Math.atan2(y, x) / r + 360) % 360;
+    return ['북쪽', '북동쪽', '동쪽', '남동쪽', '남쪽', '남서쪽', '서쪽', '북서쪽'][Math.round(deg / 45) % 8];
   }
 
   function labelVisits(visits) {
@@ -494,6 +596,14 @@
     noteBump: noteBump,
     findVisits: findVisits,
     labelVisits: labelVisits,
+    walkPath: walkPath,
+    isLost: isLost,
+    dwellDoor: dwellDoor,
+    doorBook: doorBook,
+    nearDoor: nearDoor,
+    bearingWord: bearingWord,
+    DOOR_SAME_M: DOOR_SAME_M,
+    hav: hav,
     deliveryCount: deliveryCount,
     rotationDps: rotationDps,
     brakeFromFixes: brakeFromFixes,
