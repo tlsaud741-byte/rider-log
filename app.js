@@ -70,7 +70,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-let sens = Number(localStorage.getItem('sens2') || 12); // 12m/s²≈1.2g (첫 실주행에서 7은 너무 예민했음)
+let sens = Number(localStorage.getItem('sens2') || 18); if (![12, 18, 24].includes(sens)) sens = 18; // 18m/s²≈1.8g (12/10 실주행: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
 const NATIVE = !!window.Android; // 안드로이드 앱 안에서 열렸는지
 if (NATIVE) document.documentElement.classList.add('native');
@@ -273,6 +273,7 @@ async function stopNativeRec() {
   await syncNative(); await flush();
   const tr = (await range('trips')).find(x => x.id === S.trip);
   const skew = bbSkewSet ? { bbSkewMs: bbSkewMem } : {};
+  if (Date.now() - (tr?.t || S.t0 || 0) < 10000 && !(st.dist || S.dist)) { await del('trips', S.trip).catch(() => { }); localStorage.removeItem('openTrip'); setRecFace(false); setPill('#pSen', '센서 꺼짐'); setPill('#pGps', 'GPS 대기'); toast('10초도 안 돼서 저장하지 않았어요.'); renderToday(); return; }
   await put('trips', { ...(tr || { t: S.t0 }), id: S.trip, end: Date.now(), dist: Math.round(st.dist || S.dist || 0), src: 'android', ...skew, ...(S.pauses.length ? { pauses: S.pauses } : {}) });
   localStorage.removeItem('openTrip');
   setRecFace(false);
@@ -1511,7 +1512,7 @@ async function renderMap() {
   const V = findVisits(pts, gaps);
   for (const v of V) {
     ll.push([v.plat, v.plon]);
-    const pop = (v.kind === 'pickup' ? '식당 픽업 추정' : '배달 하차 추정') + ' · ' + tstr(v.t) + ' (' + Math.round(v.sec / 6) / 10 + '분)<br>근거: ' + esc(v.why) + ' · 확실도 ' + v.sure;
+    const pop = (v.kind === 'pickup' ? '식당 픽업 추정' : '가게 또는 손님 정차 추정') + ' · ' + tstr(v.t) + ' (' + Math.round(v.sec / 6) / 10 + '분)<br>근거: ' + esc(v.why) + ' · 확실도 ' + v.sure;
     if (v.walk) { L.polyline([[v.plat, v.plon], [v.elat, v.elon]], { color: '#C6FF3D', weight: 2, opacity: .75, dashArray: '2 7' }).addTo(layer); L.marker([v.elat, v.elon], { icon: L.divIcon({ className: 'vIco', html: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#C6FF3D" d="M7 3h8a2 2 0 0 1 2 2v16H7V3zm6.2 9.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>', iconSize: [22, 22] }) }).bindPopup('입구 추정<br>' + pop).addTo(layer); }
     L.marker([v.plat, v.plon], { icon: L.divIcon({ className: 'vIco vP', html: 'P', iconSize: [24, 24] }) }).bindPopup('오토바이 세운 곳 추정<br>' + pop).addTo(layer);
   }
@@ -1669,7 +1670,7 @@ $('#exMake').onclick = async () => {
     z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'dlat', 'dlon', 'wlen', 'lost', 'kind', 'pair', 'sure', 'why']));
     z.file('decels.csv', csv(A.decels.map(d => ({ time: iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
     if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } z.file('sensor_raw.csv', lines.join('\n')); }
-    z.file('trips.csv', csv(trips.map(t => ({ start: iso(t.t), end: t.end ? iso(t.end) : '', ...t, src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
+    z.file('trips.csv', csv(trips.map(t => ({ ...t, start: iso(t.t), end: t.end ? iso(t.end) : '', src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
     z.file('income.csv', csv(inc.map(i => ({ ...i, kind: i.kind === 'cost' ? '비용' : '수입', promo: i.promo || 0 })), ['day', 'kind', 'plat', 'cnt', 'amt', 'promo', 'memo']));
     const S2 = stops.map(s => ({ time: iso(s.t), ...s, tags: s.tags.join('|'), photo_file: s.photo ? 'photos/stop_' + s.id + '.jpg' : '' }));
     z.file('stops.csv', csv(S2, ['id', 'time', 'trip', 'lat', 'lon', 'acc', 'tags', 'memo', 'photo_file']));
@@ -1685,7 +1686,7 @@ $('#exMake').onclick = async () => {
     z.file('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
     const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
     z.file('route.gpx', gpx);
-    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(12m/s² 초과, 시속 8km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 15km 초과에서 초당 80도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. 12m 이상 걸어 나간 곳만. kind=pickup은 4분 이상 머문 픽업, delivery는 그 뒤 배달, pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'doors.csv: 입구 노트. 같은 집(문 위치 25m 안) 배달을 묶음. lat/lon=문 평균, plat/plon=세운 곳 평균, n=방문 수, lost=헤맨 횟수(곧장 거리의 2.2배 이상, 40m 넘게 더 걸음), path=가장 곧게 걸은 길(위도 경도;…). 고객 집 위치라 남에게 줄 때 조심하세요', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
+    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(18m/s² 초과, 시속 10km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 25km 초과에서 초당 110도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. 12m 이상 걸어 나간 곳만. kind=pickup은 4분 이상 머문 픽업(짧은 픽업은 delivery로 표시될 수 있음: 주문 1건=정차 약 2번), delivery는 그 뒤 배달, pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'doors.csv: 입구 노트. 같은 집(문 위치 25m 안) 배달을 묶음. lat/lon=문 평균, plat/plon=세운 곳 평균, n=방문 수, lost=헤맨 횟수(곧장 거리의 2.2배 이상, 40m 넘게 더 걸음), path=가장 곧게 걸은 길(위도 경도;…). 고객 집 위치라 남에게 줄 때 조심하세요', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
     const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
     if (NATIVE) {
       const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });

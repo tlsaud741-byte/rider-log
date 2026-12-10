@@ -16,11 +16,11 @@ function fix(t, spd, acc) {
   return { t: t, spd: spd, acc: acc == null ? 5 : acc, lat: 37.5, lon: 126.9 };
 }
 
-test('bump stays strictly above 12 m/s² and keeps the 1500 ms quiet period', () => {
-  assert.equal(H.BUMP_MS2, 12);
+test('bump stays strictly above 18 m/s² and keeps the 1500 ms quiet period', () => {
+  assert.equal(H.BUMP_MS2, 18);
   assert.equal(H.BUMP_QUIET_MS, 1500);
-  assert.equal(H.isBump(12, 12), false);
-  assert.equal(H.isBump(12.01, 12), true);
+  assert.equal(H.isBump(18, 18), false);
+  assert.equal(H.isBump(18.01, 18), true);
   assert.equal(H.isBump(7, 12), false);
   assert.equal(H.isBump(16, 16), false);
   assert.equal(H.isBump(16.1, 16), true);
@@ -57,25 +57,25 @@ test('hard brake needs at least 10 km/h and deceleration strictly above 6 m/s²'
 });
 
 test('hard swerve needs riding speed, a sustained heading change, and a cooldown', () => {
-  assert.equal(H.SWERVE_DPS, 80);
-  assert.equal(H.rotationDps(0, 0, 80), 80);
-  assert.equal(H.isHardSwerve(80), false);
-  assert.equal(H.isHardSwerve(80.01), true);
-  assert.equal(H.isHardSwerve(H.rotationDps(0, 0, 79.9)), false);
-  assert.ok(H.rotationDps(60, 60, 0) > 80);
-  assert.equal(H.isHardSwerve(H.rotationDps(60, 60, 0)), true);
+  assert.equal(H.SWERVE_DPS, 110);
+  assert.equal(H.rotationDps(0, 0, 110), 110);
+  assert.equal(H.isHardSwerve(110), false);
+  assert.equal(H.isHardSwerve(110.01), true);
+  assert.equal(H.isHardSwerve(H.rotationDps(0, 0, 109.9)), false);
+  assert.ok(H.rotationDps(90, 90, 0) > 110);
+  assert.equal(H.isHardSwerve(H.rotationDps(90, 90, 0)), true);
   assert.equal(H.rotationDps(80, null, 0), null);
   assert.equal(H.rotationDps(Number.NaN, 0, 0), null);
 
   const bearings = [{ t: 0, hdg: 0, acc: 5 }, { t: 1000, hdg: 12, acc: 5 }];
-  assert.equal(H.keepSwerve(90, 20 / 3.6, H.headingTurn(bearings, 1000), 9000), true);
-  assert.equal(H.keepSwerve(90, 14 / 3.6, H.headingTurn(bearings, 1000), 9000), false);
-  assert.equal(H.keepSwerve(80, 30 / 3.6, H.headingTurn(bearings, 1000), 9000), false);
-  assert.equal(H.keepSwerve(90, 30 / 3.6, H.headingTurn([{ t: 0, hdg: 0, acc: 5 }, { t: 1000, hdg: 4, acc: 5 }], 1000), 9000), false);
-  assert.equal(H.keepSwerve(90, 30 / 3.6, H.headingTurn(bearings, 1000), 8000), false);
+  assert.equal(H.keepSwerve(120, 30 / 3.6, H.headingTurn(bearings, 1000), 9000), true);
+  assert.equal(H.keepSwerve(120, 24 / 3.6, H.headingTurn(bearings, 1000), 9000), false);
+  assert.equal(H.keepSwerve(110, 30 / 3.6, H.headingTurn(bearings, 1000), 9000), false);
+  assert.equal(H.keepSwerve(120, 30 / 3.6, H.headingTurn([{ t: 0, hdg: 0, acc: 5 }, { t: 1000, hdg: 4, acc: 5 }], 1000), 9000), false);
+  assert.equal(H.keepSwerve(120, 30 / 3.6, H.headingTurn(bearings, 1000), 8000), false);
   const state = { last: 0 };
-  assert.equal(H.noteSwerve(state, { t: 1000, dps: 90, speedMps: 6 }, bearings).kind, 'swerve');
-  assert.equal(H.noteSwerve(state, { t: 5000, dps: 120, speedMps: 6 }, [{ t: 4000, hdg: 12, acc: 5 }, { t: 5000, hdg: 30, acc: 5 }]), null);
+  assert.equal(H.noteSwerve(state, { t: 1000, dps: 120, speedMps: 8 }, bearings).kind, 'swerve');
+  assert.equal(H.noteSwerve(state, { t: 5000, dps: 150, speedMps: 8 }, [{ t: 4000, hdg: 12, acc: 5 }, { t: 5000, hdg: 30, acc: 5 }]), null);
 });
 
 test('a bump while stopped or during a mount snap is not a road bump', () => {
