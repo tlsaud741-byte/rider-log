@@ -756,7 +756,7 @@ $('#incList').onclick = async e => { const b = e.target.closest('[data-del]'); i
 
 /* ---------- 하루 km 목표 + 중간 알림 ---------- */
 // 알림 계산은 GoalAlert.java 와 같은 규칙. 안드로이드 앱에서는 앱 서비스가 울리고(화면 꺼져도), 웹앱에서는 여기서 울림(화면 켜져 있을 때).
-const KG = () => ({ km: num(localStorage.getItem('gKm'), 0), mode: localStorage.getItem('gStep') || 'p', voice: localStorage.getItem('gVoice') !== '0' });
+const KG = () => ({ km: num(localStorage.getItem('gKm'), 0), mode: localStorage.getItem('gStep') || 'p', voice: localStorage.getItem('gVoice') !== '0', inc: localStorage.getItem('gInc') === '1' });
 const kgStepM = g => !(g.km > 0) || g.mode === '0' ? 0 : g.mode === 'p' ? g.km * 250 : Number(g.mode) * 1000;
 const kmS = m => { const k = Math.round(m / 100) / 10; return Number.isInteger(k) ? String(k) : k.toFixed(1); };
 const manwon = w => { w = Math.round(w / 1000) * 1000; if (w < 10000) return won(w) + '원'; const man = Math.floor(w / 10000), chun = Math.floor(w % 10000 / 1000); return man + '만' + (chun ? ' ' + chun + '천' : '') + ' 원'; };
@@ -792,14 +792,14 @@ async function kgArm() {
   const g = KG(), trips = await dayRange('trips', today());
   kgBase = trips.filter(t => t.id !== S.trip).reduce((a, t) => a + (t.dist || 0), 0);
   const st = kgStepM(g); kgNext = st ? (Math.floor((kgBase + S.dist) / st) + 1) * st : 0;
-  if (NATIVE && Android.setGoal) { try { Android.setGoal(g.km, g.mode, kgBase / 1000, kgPer.net, g.voice); } catch (e) { } }
+  if (NATIVE && Android.setGoal) { try { Android.setGoal(g.km, g.mode, kgBase / 1000, g.inc ? kgPer.net : 0, g.voice); } catch (e) { } }
   kgRecUI(kgBase + (S.rec ? S.dist : 0));
 }
 function kgCheck() {
   if (NATIVE || !kgNext) return;
   const g = KG(), st = kgStepM(g), tot = kgBase + S.dist; if (!st || tot < kgNext) return;
   const r = Math.floor(tot / st) * st; kgNext = r + st;
-  const [show, say] = kgText(r, g, kgPer.net); kgFire(show, say, g.voice);
+  const [show, say] = kgText(r, g, g.inc ? kgPer.net : 0); kgFire(show, say, g.voice);
 }
 function kgLine(tot, g) {
   const G = g.km * 1000, p = Math.min(100, tot / G * 100), st = kgStepM(g);
@@ -839,14 +839,15 @@ async function kgEstUI() {
   $('#kgEst').textContent = t;
   $('#kgNote').textContent = NATIVE ? '안드로이드 앱은 화면을 꺼도, 배달앱을 쓰는 중에도 알림·진동·목소리로 알려 줘요.' : '아이폰 웹앱은 화면이 켜져 있을 때만 소리로 알려 줄 수 있어요(아이폰은 진동 불가). 무음 스위치를 켜 두면 소리가 안 나요.';
 }
-$('#gKm').value = localStorage.getItem('gKm') || ''; $('#gStep').value = localStorage.getItem('gStep') || 'p'; $('#gVoice').checked = localStorage.getItem('gVoice') !== '0';
-$('#gKm').onchange = $('#gStep').onchange = $('#gVoice').onchange = () => {
+$('#gKm').value = localStorage.getItem('gKm') || ''; $('#gStep').value = localStorage.getItem('gStep') || 'p'; $('#gVoice').checked = localStorage.getItem('gVoice') !== '0'; $('#gInc').checked = localStorage.getItem('gInc') === '1';
+$('#gKm').onchange = $('#gStep').onchange = $('#gVoice').onchange = $('#gInc').onchange = () => {
+  localStorage.setItem('gInc', $('#gInc').checked ? '1' : '0');
   localStorage.setItem('gKm', $('#gKm').value); localStorage.setItem('gStep', $('#gStep').value); localStorage.setItem('gVoice', $('#gVoice').checked ? '1' : '0');
   kgArm().catch(() => { }); renderIncome();
 };
 $('#kgTest').onclick = () => {
   kgUnlock(); const g = KG(); const gg = g.km > 0 ? g : { ...g, km: 40, mode: 'p' };
-  const [show, say] = kgText(gg.km * 500, { ...gg, mode: 'p' }, kgPer.net); kgFire(show, say, g.voice);
+  const [show, say] = kgText(gg.km * 500, { ...gg, mode: 'p' }, g.inc ? kgPer.net : 0); kgFire(show, say, g.voice);
 };
 $('#kgPop').onclick = () => $('#kgPop').hidden = true;
 $('#kgGo').onclick = e => { e.preventDefault(); show('inc'); setTimeout(() => $('#kgCard').scrollIntoView({ behavior: 'smooth' }), 50); };
