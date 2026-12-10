@@ -151,7 +151,7 @@ test('clip match uses filename time in Korea and the phone-to-camera skew', () =
 test('storage names and the signing key stay put', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const keys = [...app.matchAll(/localStorage\.(?:getItem|setItem|removeItem)\(\s*'([^']*)'/g)].map(m => m[1]);
-  const pin = ['dFee', 'dIns', 'dTax', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'golmokDong', 'hexOn', 'interT', 'openTrip', 'plat', 'rawOn', 'sens2', 'tipDone'];
+  const pin = ['dFee', 'dIns', 'dTax', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'gWeek', 'golmokDong', 'hexOn', 'interT', 'openTrip', 'plat', 'rawOn', 'sens2', 'stlP', 'tipDone'];
   for (const key of keys) assert.ok(pin.includes(key), key);
   for (const key of pin) assert.ok(app.includes("'" + key + "'"), key);
   assert.match(app, /indexedDB\.open\('golmok', 1\)/);

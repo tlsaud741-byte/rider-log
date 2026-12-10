@@ -636,6 +636,47 @@ $('#iSave').onclick = async () => {
   await put('income', { t: tOf(k), day: k, kind: 'inc', plat, cnt, amt, promo, memo: $('#iMemo').value.trim() });
   $('#iAmt').value = $('#iPromo').value = $('#iMemo').value = ''; $('#iCnt').value = 1; toast(plat + ' ' + won(amt + promo) + '원 저장'); renderIncome();
 };
+/* 스크린샷 수입 입력: 읽기는 shot.js, 저장 전에 사용자가 고친다 */
+let shotRows = [];
+function paintShot() {
+  $('#shotRows').innerHTML = shotRows.map((r, i) => '<li style="display:block"><b>' + esc(r.plat) + '</b> <input type="date" data-i="' + i + '" data-f="day" value="' + esc(r.day) + '" style="width:auto">'
+    + '<div class="row"><div><label>건수</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="cnt" value="' + r.cnt + '"></div>'
+    + '<div><label>배달료(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="amt" value="' + r.amt + '"></div>'
+    + '<div><label>보너스(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="promo" value="' + r.promo + '"></div></div></li>').join('');
+}
+$('#shotBtn').onclick = () => $('#shotFile').click();
+$('#shotRows').oninput = e => { const t = e.target, r = shotRows[Number(t.dataset.i)]; if (!r) return; r[t.dataset.f] = t.dataset.f === 'day' ? t.value : (Number(t.value) || 0); };
+$('#shotNo').onclick = () => { shotRows = []; $('#shotOut').hidden = true; $('#shotMsg').textContent = ''; };
+$('#shotFile').onchange = async () => {
+  const files = [...$('#shotFile').files]; $('#shotFile').value = ''; if (!files.length) return;
+  const msg = $('#shotMsg'); $('#shotOut').hidden = true;
+  const results = [];
+  try {
+    for (let i = 0; i < files.length; i++) {
+      msg.textContent = '읽는 중… (' + (i + 1) + '/' + files.length + ') 처음에는 글자 데이터를 받느라 1분쯤 걸려요.';
+      const text = await GolmokShot.read(files[i], m => { if (m.status === 'recognizing text') msg.textContent = '읽는 중… (' + (i + 1) + '/' + files.length + ') ' + Math.round(m.progress * 100) + '%'; });
+      results.push(GolmokShot.parse(text));
+    }
+  } catch (err) { msg.textContent = '글자를 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.'; return; }
+  const b = GolmokShot.build(results);
+  if (!b.rows.length) { msg.textContent = '배민·쿠팡 수입 화면을 찾지 못했어요. "내 수입" 화면이나 배민 홈 화면을 캡처해 주세요.'; return; }
+  shotRows = b.rows; paintShot();
+  msg.textContent = (b.ok ? '✅ ' : '⚠️ ') + b.notes.join(' ') + ' 숫자를 눈으로 확인하고 저장하세요.';
+  $('#shotOut').hidden = false;
+};
+$('#shotSave').onclick = async () => {
+  let n = 0;
+  for (const r of shotRows) {
+    if (!r.amt && !r.promo) continue;
+    const k = r.day || today();
+    // 같은 날 같은 앱을 스크린샷으로 또 넣으면 먼저 넣은 것을 바꾼다 (두 번 세지 않게)
+    for (const o of await dayRange('income', k)) if (o.kind === 'inc' && o.plat === r.plat && o.memo === '스크린샷') await del('income', o.id);
+    await put('income', { t: tOf(k), day: k, kind: 'inc', plat: r.plat, cnt: r.cnt || 0, amt: r.amt || 0, promo: r.promo || 0, memo: '스크린샷' });
+    n++;
+  }
+  shotRows = []; $('#shotOut').hidden = true; $('#shotMsg').textContent = '';
+  toast(n + '일치 수입을 저장했어요.'); renderIncome();
+};
 $('#cSave').onclick = async () => {
   const amt = Number($('#cAmt').value); if (!amt) { toast('금액을 적어 주세요.'); return; }
   const k = $('#iDate').value || today();
@@ -678,6 +719,7 @@ async function renderIncome() {
   const all = await range('income'); all.sort((a, b) => b.t - a.t);
   $('#incList').innerHTML = all.length ? all.slice(0, 150).map(x => '<li><div><b>' + esc(x.day) + '</b> ' + esc(x.plat) + (x.kind === 'cost' ? ' <span class="mut">비용</span>' : (x.cnt ? ' · ' + esc(x.cnt) + '건' : '')) + (x.memo ? '<br><span class="mut">' + esc(x.memo) + '</span>' : '') + '</div><span class="amt' + (x.kind === 'cost' ? ' danger' : '') + '">' + (x.kind === 'cost' ? '−' : '') + won(x.amt + (x.promo || 0)) + '원</span><button class="x" data-del="' + x.id + '">지우기</button></li>').join('') : '<li class="empty">아직 내역이 없어요. 위에서 오늘 번 돈을 적어 보세요.</li>';
   await renderDash();
+  await renderStl().catch(() => { });
   renderToday();
 }
 function grossOf(rows) { return rows.filter(r => r.kind !== 'cost').reduce((a, r) => a + (r.amt || 0) + (r.promo || 0), 0); }
@@ -719,6 +761,127 @@ async function renderDash() {
   $('#weekBars').setAttribute('aria-label', labels.map((l, i) => l + ' ' + won(byDay[i]) + '원').join(', '));
   $('#weekNote').hidden = weekGross > 0;
 }
+/* ===== 정산 보기: 일·주·월·년 (같은 자료를 기준만 바꿔 보여 준다. 새 저장 자료는 주간 목표 'gWeek' 하나뿐) ===== */
+let stlP = localStorage.getItem('stlP') || 'month', stlOff = 0, stlM = 'amt', stlPromo = true, stlSel = '';
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const pcol = p => ({ '배민': '#2AC1BC', '쿠팡이츠': '#5B9DFF' }[p] || '#9AA0A8');
+const kOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const nz = n => n ? won(n) : '–';
+function stlSpan() {
+  const t = new Date(), base = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  let a, b, label;
+  if (stlP === 'day') { a = new Date(base); a.setDate(a.getDate() + stlOff); b = new Date(a); label = (a.getMonth() + 1) + '월 ' + a.getDate() + '일 (' + DOW[a.getDay()] + ')'; }
+  else if (stlP === 'week') { a = new Date(base); a.setDate(a.getDate() - ((base.getDay() + 6) % 7) + stlOff * 7); b = new Date(a); b.setDate(b.getDate() + 6); label = (a.getMonth() + 1) + '.' + pad(a.getDate()) + ' ~ ' + (b.getMonth() + 1) + '.' + pad(b.getDate()) + ' (월~일)'; }
+  else if (stlP === 'month') { a = new Date(base.getFullYear(), base.getMonth() + stlOff, 1); b = new Date(a.getFullYear(), a.getMonth() + 1, 0); label = a.getFullYear() + '년 ' + (a.getMonth() + 1) + '월'; }
+  else { a = new Date(base.getFullYear() + stlOff, 0, 1); b = new Date(a.getFullYear(), 11, 31); label = a.getFullYear() + '년'; }
+  return { a, b, label, base };
+}
+function stlAgg(map, a, b) {
+  const o = { a: 0, p: 0, c: 0, days: 0, byP: {} };
+  for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
+    const x = map[kOf(d)]; if (!x) continue;
+    o.a += x.a; o.p += x.p; o.c += x.c; if (x.a + x.p > 0) o.days++;
+    for (const [p, v] of Object.entries(x.byP)) { const q = o.byP[p] ||= { a: 0, p: 0, c: 0 }; q.a += v.a; q.p += v.p; q.c += v.c; }
+  }
+  return o;
+}
+function stlDed(g) { const d = D(), tax = Math.floor(g * d.tax / 100 / 10) * 10, ins = Math.round(g * d.ins / 100), fee = Math.round(g * d.fee / 100); return { tax, ins, fee, sum: tax + ins + fee, pay: g - tax - ins - fee, rate: d.tax + d.ins + d.fee }; }
+function stlVal(x) { if (!x) return 0; const g = x.a + (stlPromo ? x.p : 0); return stlM === 'cnt' ? x.c : stlM === 'unit' ? (x.c ? Math.round(g / x.c) : 0) : g; }
+function stlFmt(v) { if (!v) return ''; return stlM === 'cnt' ? String(v) : stlM === 'unit' ? (v / 1000).toFixed(1) : (v / 10000).toFixed(1); }
+const stlUnitTxt = () => stlM === 'cnt' ? '단위: 건' : stlM === 'unit' ? '단위: 천원 (건당)' : '단위: 만원';
+const stlMetricBtns = () => '<div class="stlSeg" role="group" aria-label="보기 기준">' + [['amt', '금액'], ['cnt', '건수'], ['unit', '단가']].map(([k, l]) => '<button type="button" data-act="m" data-v="' + k + '"' + (stlM === k ? ' class="sel"' : '') + '>' + l + '</button>').join('') + '</div>';
+function stlDetail(o) {
+  const g = o.a + o.p, de = stlDed(g), u = o.c ? Math.round(g / o.c) : 0;
+  const r = (l, v, c = '') => '<div class="' + c + '"><span>' + l + '</span><b>' + v + '</b></div>';
+  return '<div class="stlDet"><div>' + r('배달금액', won(g) + '원') + r('프로모션', won(o.p) + '원') + r('배달건수', o.c + '건') + r('배달단가', won(u) + '원') + r('하루 평균', o.days ? won(g / o.days) + '원' : '–') + '</div><div>' +
+    r('원천세', won(de.tax) + '원') + (de.ins ? r('고용·산재보험', won(de.ins) + '원') : '') + (de.fee ? r('기타 수수료', won(de.fee) + '원') : '') + r('공제합계', won(de.sum) + '원', 'neg') + r('지급예정', won(de.pay) + '원', 'pay') + '</div></div>';
+}
+function stlPlatRows(o) {
+  const es = Object.entries(o.byP).sort((x, y) => (y[1].a + y[1].p) - (x[1].a + x[1].p));
+  if (!es.length) return '<p class="mut">이 기간에 적은 수입이 없어요.</p>';
+  return es.map(([p, v]) => { const g = v.a + v.p; return '<div class="stlPl"><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(g) + '원</b><span>' + v.c + '건 (' + won(v.c ? g / v.c : 0) + ')</span>' + (v.p ? '<em>+' + won(v.p) + '</em>' : '') + '</div>'; }).join('');
+}
+async function renderStl() {
+  const box = $('#stlBody'); if (!box) return;
+  $$('#stlP button').forEach(b => b.classList.toggle('sel', b.dataset.v === stlP));
+  const { a, b, label, base } = stlSpan();
+  $('#stlLbl').textContent = label + (stlOff === 0 ? ' · 이번' + ({ day: ' 날', week: ' 주', month: ' 달', year: ' 해' }[stlP]) : '');
+  $('#stlNext').disabled = stlOff >= 0;
+  const [rows, trips] = await Promise.all([range('income'), range('trips', a.getTime(), b.getTime() + 864e5 - 1)]);
+  const map = {};
+  for (const r of rows) {
+    if (r.kind === 'cost') continue;
+    const k = r.day || dayKey(r.t), x = map[k] ||= { a: 0, p: 0, c: 0, byP: {}, list: [] }, q = x.byP[r.plat] ||= { a: 0, p: 0, c: 0 };
+    x.a += r.amt || 0; x.p += r.promo || 0; x.c += r.cnt || 0; q.a += r.amt || 0; q.p += r.promo || 0; q.c += r.cnt || 0; x.list.push(r);
+  }
+  const o = stlAgg(map, a, b), g = o.a + o.p, de = stlDed(g), d = D();
+  let ms = 0, dist = 0; for (const t of trips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
+  const gWeek = num(localStorage.getItem('gWeek'), 0);
+  const goal = stlP === 'month' ? d.goal : stlP === 'week' ? gWeek : 0;
+  const pct = goal > 0 ? Math.min(100, g / goal * 100) : 0;
+  // 남은 날 (지금 보는 기간이 이번일 때만)
+  let rem = 0; if (stlOff === 0 && (stlP === 'month' || stlP === 'week')) { for (const x = new Date(base); x <= b; x.setDate(x.getDate() + 1)) { if (x > base || !(map[kOf(x)] && map[kOf(x)].a + map[kOf(x)].p > 0)) rem++; } }
+  let h = '<div class="stlTotal"><i style="width:' + pct + '%"></i><span class="pc">' + (goal > 0 ? pct.toFixed(0) + '%' : '') + '</span><div class="tt"><b>' + won(g) + '원</b><small>' + o.c + '건 (' + won(o.c ? g / o.c : 0) + ')</small></div></div>';
+  h += '<div class="stlTop"><div class="stlPls">' + stlPlatRows(o) + '</div><div class="stlDd"><div><span>공제 ' + de.rate.toFixed(1).replace('.0', '') + '%</span><b class="neg">−' + won(de.sum) + '원</b></div><div><span>실수령 예상</span><b>' + won(de.pay) + '원</b></div></div></div>';
+  const st = (l, v, s = '') => '<div><span>' + l + '</span><b>' + v + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</div>';
+  h += '<div class="stlStats">' + (stlP === 'day'
+    ? st('건당 평균', o.c ? won(g / o.c) : '–') + st('운행거리', (dist / 1000).toFixed(1) + 'km') + st('운행시간', hms(ms)) + st('시간당', ms > 18e5 && g ? won(g / (ms / 36e5)) : '–')
+    : st('일평균', o.days ? won(g / o.days) : '–', o.days + '일') + (stlP === 'year' ? st('건당 평균', o.c ? won(g / o.c) : '–') : st('남은일평균', goal > 0 && rem ? won(Math.max(0, goal - g) / rem) : '–', goal > 0 && rem ? rem + '일' : (goal > 0 ? '' : '목표 없음'))) + st('운행거리', (dist / 1000).toFixed(1) + 'km') + st('운행시간', hms(ms))) + '</div>';
+  if (stlP === 'month') {
+    const first = a.getDay(), n = b.getDate(); let vals = []; for (let i = 1; i <= n; i++) vals.push(stlVal(map[kOf(new Date(a.getFullYear(), a.getMonth(), i))]));
+    const mx = Math.max(...vals, 1), tk = today();
+    h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 프로모 포함</label></div><p class="mut" style="text-align:right;margin:0 2px 4px">' + stlUnitTxt() + '</p>';
+    h += '<div class="stlCal">' + DOW.map((w, i) => '<b class="w' + (i === 0 ? ' su' : i === 6 ? ' sa' : '') + '">' + w + '</b>').join('');
+    for (let i = 0; i < first; i++) h += '<span></span>';
+    for (let i = 1; i <= n; i++) {
+      const k = kOf(new Date(a.getFullYear(), a.getMonth(), i)), v = vals[i - 1], dw = (first + i - 1) % 7;
+      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><i style="height:' + (v ? Math.max(8, Math.round(v / mx * 100)) : 0) + '%"></i><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em><strong>' + stlFmt(v) + '</strong></button>';
+    }
+    h += '</div>';
+    if (stlSel && map[stlSel] && stlSel >= kOf(a) && stlSel <= kOf(b)) {
+      const x = map[stlSel], pd = new Date(dayStart(stlSel));
+      h += '<div class="stlPop"><h3>' + (pd.getMonth() + 1) + '월 ' + pd.getDate() + '일 (' + DOW[pd.getDay()] + ')</h3>' + Object.entries(x.byP).map(([p, v]) => '<div><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(v.a + v.p) + '원</b>' + (v.p ? '<em>+' + won(v.p) + '</em>' : '') + '<span>' + v.c + '건 (' + won(v.c ? (v.a + v.p) / v.c : 0) + ')</span></div>').join('') + '<div class="tot"><span class="n">합계</span><b>' + won(x.a + x.p) + '원</b>' + (x.p ? '<em>+' + won(x.p) + '</em>' : '') + '<span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')</span></div></div>';
+    } else if (stlSel) h += '<p class="mut">' + stlSel.slice(5).replace('-', '월 ') + '일에는 적은 수입이 없어요.</p>';
+    else h += '<p class="mut">날짜를 누르면 앱별 내역이 나와요.</p>';
+  } else if (stlP === 'week') {
+    h += '<label class="stlGoal"><span>주간 목표</span><input type="number" inputmode="numeric" id="gWeek" value="' + (gWeek || '') + '" placeholder="예: 1500000"></label>';
+    h += '<div class="stlDays">' + [0, 1, 2, 3, 4, 5, 6].map(i => { const dd = new Date(a); dd.setDate(dd.getDate() + i); const k = kOf(dd), x = map[k], dw = dd.getDay(); return '<div class="dayRow' + (k === today() ? ' now' : '') + '"><span class="dn ' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + pad(dd.getMonth() + 1) + '.' + pad(dd.getDate()) + ' ' + DOW[dw] + '</span>' + (x && x.a + x.p ? '<b>' + won(x.a + x.p) + '원</b><span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')</span>' + (x.p ? '<em>+' + won(x.p) + '</em>' : '') : '<span class="none">–</span>') + '</div>'; }).join('') + '</div>';
+  } else if (stlP === 'day') {
+    const x = map[kOf(a)];
+    h += '<h3 class="stlH">적은 내역</h3>' + (x ? x.list.map(r => '<div class="dayRow"><span class="dn"><i class="dot" style="background:' + pcol(r.plat) + '"></i>' + esc(r.plat) + '</span><b>' + won((r.amt || 0) + (r.promo || 0)) + '원</b><span>' + (r.cnt || 0) + '건</span>' + (r.promo ? '<em>+' + won(r.promo) + '</em>' : '') + (r.memo ? '<small class="mut">' + esc(r.memo) + '</small>' : '') + '</div>').join('') : '<p class="mut">이 날은 적은 수입이 없어요. 아래 "수입 적기"나 "스크린샷으로 입력"을 쓰세요.</p>');
+  } else {
+    const y = a.getFullYear(), mAgg = yy => [...Array(12)].map((_, m) => stlAgg(map, new Date(yy, m, 1), new Date(yy, m + 1, 0)));
+    // 작년 자료는 범위 밖일 수 있으니 따로 모은다
+    const all = {}; for (const r of rows) { if (r.kind === 'cost') continue; const k = r.day || dayKey(r.t), x = all[k] ||= { a: 0, p: 0, c: 0, byP: {} }; x.a += r.amt || 0; x.p += r.promo || 0; x.c += r.cnt || 0; }
+    const cur = [...Array(12)].map((_, m) => stlAgg(all, new Date(y, m, 1), new Date(y, m + 1, 0))), prev = [...Array(12)].map((_, m) => stlAgg(all, new Date(y - 1, m, 1), new Date(y - 1, m + 1, 0)));
+    const v = x => stlVal({ a: x.a, p: x.p, c: x.c }), mx = Math.max(...cur.map(v), ...prev.map(v), 1);
+    const tot = arr => arr.reduce((s, x) => ({ a: s.a + x.a, p: s.p + x.p, c: s.c + x.c }), { a: 0, p: 0, c: 0 });
+    const tc = tot(cur), tp = tot(prev), tv = x => stlM === 'cnt' ? x.c + '건' : stlM === 'unit' ? won(x.c ? (x.a + (stlPromo ? x.p : 0)) / x.c : 0) + '원' : won(x.a + (stlPromo ? x.p : 0)) + '원';
+    h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 프로모 포함</label></div>';
+    h += '<div class="stlLegend"><div><i style="background:var(--lime)"></i>' + String(y).slice(2) + '년 <b>' + tv(tc) + '</b></div><div><i style="background:#6E747C"></i>' + String(y - 1).slice(2) + '년 <b>' + tv(tp) + '</b></div></div><p class="mut" style="text-align:right;margin:0 2px">' + stlUnitTxt() + '</p>';
+    h += '<div class="yBars">' + cur.map((x, m) => '<button type="button" data-act="gom" data-m="' + m + '"><div class="pair"><i class="o" style="height:' + (v(prev[m]) ? Math.max(4, Math.round(v(prev[m]) / mx * 100)) : 0) + '%"></i><i class="n" style="height:' + (v(x) ? Math.max(4, Math.round(v(x) / mx * 100)) : 0) + '%"></i></div><span>' + (m + 1) + '</span></button>').join('') + '</div>';
+    h += '<h3 class="stlH">월별 내역</h3>';
+    const lst = cur.map((x, m) => [x, m]).filter(([x]) => x.a + x.p > 0).reverse();
+    h += lst.length ? lst.map(([x, m]) => '<button type="button" class="monRow" data-act="gom" data-m="' + m + '"><span class="dn">' + String(y).slice(2) + '년 ' + pad(m + 1) + '월</span><b>' + won(x.a + x.p) + '원</b><span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')</span></button>').join('') : '<p class="mut">이 해에는 적은 수입이 없어요.</p>';
+  }
+  if (stlP !== 'day') h += '<details class="stlMore"' + (stlP === 'week' ? ' open' : '') + '><summary>' + (stlP === 'week' ? '앱별 이번 주 정산' : '공제·지급 자세히') + '</summary>' + (stlP === 'week' && Object.keys(o.byP).length ? Object.entries(o.byP).map(([p, v]) => '<h3 class="stlH"><i class="dot" style="background:' + pcol(p) + '"></i>' + esc(p) + '</h3>' + stlDetail({ a: v.a, p: v.p, c: v.c, days: Object.keys(map).filter(k => k >= kOf(a) && k <= kOf(b) && map[k].byP[p] && map[k].byP[p].a + map[k].byP[p].p > 0).length })).join('') : stlDetail(o)) + '</details>';
+  else h += '<details class="stlMore"><summary>공제·지급 자세히</summary>' + stlDetail(o) + '</details>';
+  box.innerHTML = h;
+}
+$('#stl').addEventListener('click', e => {
+  const t = e.target.closest('[data-act],#stlNext,#stlPrev,#stlNow,#stlP button'); if (!t) return;
+  if (t.id === 'stlNext') stlOff++; else if (t.id === 'stlPrev') stlOff--; else if (t.id === 'stlNow') { stlOff = 0; stlSel = ''; }
+  else if (t.parentElement && t.parentElement.id === 'stlP') { stlP = t.dataset.v; stlOff = 0; stlSel = ''; localStorage.setItem('stlP', stlP); }
+  else {
+    const a = t.dataset.act;
+    if (a === 'm') stlM = t.dataset.v;
+    else if (a === 'sel') stlSel = stlSel === t.dataset.k ? '' : t.dataset.k;
+    else if (a === 'gom') { const s = stlSpan(); stlOff = (s.a.getFullYear() - s.base.getFullYear()) * 12 + Number(t.dataset.m) - s.base.getMonth(); stlP = 'month'; stlSel = ''; localStorage.setItem('stlP', stlP); }
+    else if (a === 'promo') { stlPromo = t.checked; }
+  }
+  renderStl();
+});
+$('#stl').addEventListener('change', e => { if (e.target.id === 'gWeek') { localStorage.setItem('gWeek', e.target.value); renderStl(); } });
 $('#todayRec').onclick = () => { $('#mapDate').value = today(); show('map'); };
 $('#incList').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; if (await ask('이 내역을 지울까요?', '되돌릴 수 없어요.')) { await del('income', Number(b.dataset.del)); renderIncome(); } };
 

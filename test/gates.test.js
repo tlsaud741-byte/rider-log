@@ -33,7 +33,7 @@ test('서비스워커 캐시 이름은 화면 파일이 바뀔 때 같이 바뀌
   const crypto = require('node:crypto');
   const sw = read('sw.js');
   const h = crypto.createHash('sha256');
-  for (const f of ['index.html', 'app.js', 'hazard.js', 'h3.js']) h.update(f).update(read(f));
+  for (const f of ['index.html', 'app.js', 'hazard.js', 'shot.js', 'h3.js']) h.update(f).update(read(f));
   const pin = (sw.match(/\/\/ 화면 해시: ([0-9a-f]{12})/) || [])[1];
   const V = (sw.match(/const V = '([^']+)'/) || [])[1];
   assert.ok(pin && V, 'sw.js 맨 위에 "// 화면 해시: <12자>" 와 const V 가 있어야 해요');
