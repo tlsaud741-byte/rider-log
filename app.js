@@ -911,12 +911,9 @@ async function renderPay() {
   const days = Object.keys(by).sort();
   if (!days.length) { box.hidden = true; return; }
   let total = 0;
-  const lbl = k => { const d = new Date(dayStart(k)), n = Math.round((d - new Date(dayStart(tk))) / 864e5); return (n === 0 ? '오늘' : n === 1 ? '내일' : (d.getMonth() + 1) + '.' + d.getDate()) + '<small> ' + (d.getMonth() + 1) + '.' + d.getDate() + ' ' + DOW[d.getDay()] + '</small>'; };
-  const rowsH = days.map(k => {
-    const parts = Object.entries(by[k]).map(([p, g]) => [p, stlDed(g).pay]); const sum = parts.reduce((s, x) => s + x[1], 0); total += sum;
-    return '<div class="pr"><span class="d">' + lbl(k) + '</span><span class="pl">' + parts.map(([p, v]) => '<i style="background:' + pcol(p) + '"></i>' + esc(p) + ' ' + won(v)).join('<br>') + '</span><b>' + won(sum) + '</b></div>';
-  }).join('');
-  box.innerHTML = '<div class="ph"><b>입금 예정</b><span>총 <em>' + won(total) + '원</em></span></div>' + rowsH + '<p class="mut pn">공제를 뺀 예상 금액이에요. 배민은 월·화→목·금, 수·목→다음 주 월·화, 금~일→수 / 쿠팡은 수~화 한 주 분을 금요일에 지급해요. 휴일이면 다음 영업일로 미뤄요.</p>';
+  const lbl = k => { const d = new Date(dayStart(k)), n = Math.round((d - new Date(dayStart(tk))) / 864e5); return n === 0 ? '오늘지급' : (d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' + DOW[d.getDay()]; };
+  const rowsH = days.map(k => { const sum = Object.values(by[k]).reduce((s, g) => s + stlDed(g).pay, 0); total += sum; return '<div class="pr"><span>' + lbl(k) + '</span><b>' + won(sum) + '</b></div>'; }).join('');
+  box.innerHTML = '<div class="ph">일정산 지급예정</div>' + rowsH + '<div class="pr tot"><span>총미지급</span><b>' + won(total) + '</b></div>';
   box.hidden = false;
 }
 { const sh = $('#addSheet'), op = () => sh.classList.add('show'), cl = () => sh.classList.remove('show');
