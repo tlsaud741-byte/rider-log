@@ -1109,13 +1109,13 @@ function strokeRoute(g, segs, project, hide) {
   g.save();
   g.beginPath(); g.rect(0, BRAG_MAP.top - 8, 1080, BRAG_MAP.bot - BRAG_MAP.top + 16); g.clip();
   g.lineCap = g.lineJoin = 'round';
-  const passes = [[28, 0.22], [10, 1]];
+  const passes = [[12, 0.12], [4, 0.8]]; // 가는 선: 여러 번 지난 길은 겹쳐서 더 진하게 보인다
   for (const s of segs) {
     const cum = pathCum(s), tot = cum[cum.length - 1];
     for (const [width, base] of passes) {
       g.lineWidth = width;
       if (!hide) {
-        g.strokeStyle = base < 1 ? 'rgba(198,255,61,.22)' : '#C6FF3D';
+        g.strokeStyle = 'rgba(198,255,61,' + base + ')';
         g.beginPath();
         s.forEach((p, i) => { const [x, y] = project(p); i ? g.lineTo(x, y) : g.moveTo(x, y); });
         g.stroke();
@@ -1307,8 +1307,8 @@ async function renderMap() {
   let seg = [], prev = null;
   const push = () => {
     if (seg.length < 2) return;
-    L.polyline(seg, { color: '#C6FF3D', weight: 14, opacity: .28, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
-    L.polyline(seg, { color: '#C6FF3D', weight: 5, opacity: .95, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+    L.polyline(seg, { color: '#C6FF3D', weight: 9, opacity: .16, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+    L.polyline(seg, { color: '#C6FF3D', weight: 3, opacity: .85, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
   };
   for (const p of pts) {
     if (p.acc > 50) continue;
