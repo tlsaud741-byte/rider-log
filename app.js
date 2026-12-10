@@ -66,7 +66,7 @@ async function flush() { if (!buf.length) return; const items = buf; buf = []; c
 setInterval(() => flush().catch(e => toast('저장 오류: ' + e.message)), 5000);
 
 /* ---------- 기록 상태 ---------- */
-const S = { rec: false, trip: null, watch: null, last: null, lastGood: null, dist: 0, bumps: 0, stops: 0, fix: null, wake: null, timer: null, hiddenAt: 0 };
+const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip: null, watch: null, last: null, lastGood: null, dist: 0, bumps: 0, stops: 0, fix: null, wake: null, timer: null, hiddenAt: 0 };
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0 };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0 };
 let bbSkewMem = 0, bbSkewSet = false;
@@ -76,7 +76,7 @@ const NATIVE = !!window.Android; // 안드로이드 앱 안에서 열렸는지
 if (NATIVE) document.documentElement.classList.add('native');
 const R = { k: 0, t: 0, x: [], y: [], z: [], gx: [], gy: [], gz: [] };
 function rawPush(a, g) {
-  if (!S.rec || !rawOn) return;
+  if (!S.rec || S.paused || !rawOn) return;
   if (R.k++ % 3) return; // 아이폰 60회/초 → 20회/초
   const now = Date.now(); if (!R.t) R.t = now;
   R.x.push(+a.x.toFixed(3)); R.y.push(+a.y.toFixed(3)); R.z.push(+a.z.toFixed(3));
@@ -94,14 +94,14 @@ function onMotion(e) {
   rawPush(a, g && g.x != null ? g : null);
   if (!M.on) { M.on = true; setPill('#pSen', '센서 켜짐', 'on'); }
   const now = Date.now();
-  if (!NATIVE && S.rec && GolmokHazard.isBump(m, sens) && GolmokHazard.quietOpen(now, M.lastBump, GolmokHazard.BUMP_QUIET_MS)) {
+  if (!NATIVE && S.rec && !S.paused && GolmokHazard.isBump(m, sens) && GolmokHazard.quietOpen(now, M.lastBump, GolmokHazard.BUMP_QUIET_MS)) {
     M.lastBump = now; S.bumps++; $('#nBump').textContent = S.bumps;
     const f = S.fix;
     const rec = { t: now, trip: S.trip, kind: 'bump', g: +(m / 9.81).toFixed(2), ms2: +m.toFixed(2), lat: f?.lat ?? null, lon: f?.lon ?? null, acc: f?.acc ?? null, spd: f?.spd ?? null };
     put('bumps', rec);
     showLiveHz(rec);
   }
-  if (!NATIVE && S.rec && e.rotationRate) {
+  if (!NATIVE && S.rec && !S.paused && e.rotationRate) {
     const rr = e.rotationRate;
     const dps = GolmokHazard.rotationDps(rr.alpha, rr.beta, rr.gamma);
     if (dps != null && GolmokHazard.isHardSwerve(dps) && GolmokHazard.quietOpen(now, HZ.lastSwerve, GolmokHazard.EVENT_QUIET_MS)) {
@@ -124,6 +124,7 @@ function onPos(p) {
   setPill('#pGps', 'GPS ' + f.acc + 'm', f.acc <= 20 ? 'on' : f.acc <= 50 ? 'mid' : 'bad');
   $('#nAcc').textContent = f.acc;
   if (!S.rec) return;
+  if (S.paused) { S.lastGood = null; S.last = null; return; } // 일시정지 중에는 점을 남기지 않는다
   // 화면이 꺼졌다 돌아온 경우: 빠진 구간 기록
   if (S.last && t - S.last.t > 20000) addGap(S.last.t, t);
   let fallback = null;
@@ -201,6 +202,24 @@ function battWarn(st) {
   const e = $('#battWarn'); if (!e) return;
   e.hidden = st.battOk !== false;
 }
+const activeMs = () => { const n = Date.now(); return n - S.t0 - S.pausedMs - (S.paused ? n - S.pauseAt : 0); };
+function paintPause() {
+  const pb = $('#pauseBtn'), hint = $('#recHint');
+  document.body.classList.toggle('is-paused', !!(S.rec && S.paused));
+  if (pb) { pb.hidden = !S.rec; pb.classList.toggle('on', S.paused); pb.setAttribute('aria-pressed', S.paused ? 'true' : 'false'); pb.textContent = S.paused ? '▶ 운행 다시 시작' : '⏸ 일시정지'; }
+  if (hint && S.rec) hint.textContent = S.paused ? '일시정지 중 · 기록하지 않아요' : '정지하려면 길게 누르세요';
+}
+function resetPause() { Object.assign(S, { paused: false, pausedMs: 0, pauseAt: 0, pauses: [] }); }
+function endPause() { if (S.paused) { const n = Date.now(); S.pausedMs += n - S.pauseAt; S.pauses.push([S.pauseAt, n]); S.paused = false; } }
+function togglePause() {
+  if (!S.rec) return;
+  const n = Date.now();
+  if (!S.paused) { S.paused = true; S.pauseAt = n; S.lastGood = null; S.last = null; HZ.prev = null; }
+  else endPause();
+  if (NATIVE) { try { Android.pause && Android.pause(S.paused); } catch (e) { } }
+  paintPause();
+  toast(S.paused ? '일시정지했어요. 다시 누르면 같은 기록으로 이어져요.' : '운행을 다시 시작했어요.');
+}
 function setRecFace(on) {
   const b = $('#recBtn');
   b.classList.toggle('on', !!on);
@@ -213,12 +232,14 @@ function setRecFace(on) {
   document.body.classList.toggle('is-rec', !!on);
   const badge = $('#recBadge');
   if (badge) badge.hidden = !on;
+  paintPause();
 }
-function nativeUiOn(t0) {
+function nativeUiOn(t0, pausedNow) {
   S.rec = true; S.t0 = t0;
+  if (pausedNow && !S.paused) { S.paused = true; S.pauseAt = Date.now(); } else if (!pausedNow) resetPause();
   setRecFace(true);
   $('#nTime').textContent = hmsLive(0);
-  clearInterval(S.timer); S.timer = setInterval(() => { $('#nTime').textContent = hmsLive(Date.now() - S.t0); }, 1000);
+  clearInterval(S.timer); S.timer = setInterval(() => { $('#nTime').textContent = hmsLive(activeMs()); }, 1000);
   clearInterval(syncT); syncT = setInterval(() => syncNative().catch(() => { }), 3000);
   $('#wakeMsg').textContent = '화면을 꺼도, 배달앱을 써도 계속 기록돼요. 위쪽 알림에 ‘골목기록 기록 중’이 보이면 정상이에요.';
 }
@@ -226,7 +247,7 @@ window.nativeMsg = m => toast(m, 7000);
 window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
 window.nativeResume = () => { if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
 async function restoreNative(st) {
-  S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now()); await syncNative(); kgArm().catch(() => { });
+  S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now(), !!st.paused); await syncNative(); kgArm().catch(() => { });
 }
 async function startNativeRec() {
   const t = Date.now();
@@ -242,12 +263,13 @@ async function startNativeRec() {
 }
 async function stopNativeRec() {
   const st = nstat();
+  endPause(); if (NATIVE) { try { Android.pause && Android.pause(false); } catch (e) { } }
   Android.stop(); clearInterval(syncT); clearInterval(S.timer); S.rec = false;
   await new Promise(r => setTimeout(r, 600));
   await syncNative(); await flush();
   const tr = (await range('trips')).find(x => x.id === S.trip);
   const skew = bbSkewSet ? { bbSkewMs: bbSkewMem } : {};
-  await put('trips', { ...(tr || { t: S.t0 }), id: S.trip, end: Date.now(), dist: Math.round(st.dist || S.dist || 0), src: 'android', ...skew });
+  await put('trips', { ...(tr || { t: S.t0 }), id: S.trip, end: Date.now(), dist: Math.round(st.dist || S.dist || 0), src: 'android', ...skew, ...(S.pauses.length ? { pauses: S.pauses } : {}) });
   localStorage.removeItem('openTrip');
   setRecFace(false);
   setPill('#pSen', '센서 꺼짐'); setPill('#pGps', 'GPS 대기');
@@ -263,6 +285,7 @@ async function startRec() {
   const t = Date.now();
   S.trip = await put('trips', { t, end: null, dist: 0 });
   Object.assign(S, { rec: true, last: null, lastGood: null, dist: 0, bumps: 0 });
+  resetPause();
   await kgArm().catch(() => { });
   HZ.prev = null; HZ.lastBrake = 0; HZ.lastSwerve = 0;
   takeMotion();
@@ -271,15 +294,16 @@ async function startRec() {
   try { navigator.storage?.persist?.(); } catch (e) { }
   setRecFace(true);
   $('#nDist').textContent = '0.0'; $('#nBump').textContent = '0'; $('#nTime').textContent = hmsLive(0);
-  S.timer = setInterval(() => { $('#nTime').textContent = hmsLive(Date.now() - t); }, 1000);
+  S.timer = setInterval(() => { $('#nTime').textContent = hmsLive(activeMs()); }, 1000);
   S.t0 = t;
   toast('기록을 시작했어요. 화면을 켜 둔 채로 다니세요.');
 }
 async function stopRec() {
   if (NATIVE) return stopNativeRec();
-  S.rec = false; clearInterval(S.timer); rawFlush(); await flush();
+  endPause(); S.rec = false; clearInterval(S.timer); rawFlush(); await flush();
   const skew = bbSkewSet ? { bbSkewMs: bbSkewMem } : {};
-  await put('trips', { id: S.trip, t: S.t0, end: Date.now(), dist: Math.round(S.dist), ...skew });
+  const pz = S.pauses.length ? { pauses: S.pauses } : {};
+  await put('trips', { id: S.trip, t: S.t0, end: Date.now(), dist: Math.round(S.dist), ...skew, ...pz });
   localStorage.removeItem('openTrip'); wakeOff();
   setRecFace(false);
   toast('저장했어요. ' + (S.dist / 1000).toFixed(1) + 'km');
@@ -352,6 +376,8 @@ $('#recBtn').onclick = async () => {
   kgUnlock();
   startRec().catch(e => toast('시작 실패: ' + e.message));
 };
+
+$('#pauseBtn').onclick = () => togglePause();
 
 document.addEventListener('visibilitychange', async () => {
   if (NATIVE) { if (!document.hidden && S.rec) syncNative().catch(() => { }); return; }
@@ -931,7 +957,33 @@ function findVisits(pts, gaps = []) {
 }
 
 /* ---------- 지도 ---------- */
-let map, layer, live = null, mapBounds = null;
+let map, layer, hexLayer, live = null, mapBounds = null;
+const HEX_RES = 11; // H3 해상도 11 = 한 변 약 25m
+let hexOn = localStorage.getItem('hexOn') !== '0';
+/* 달린 곳을 25m 육각형 칸으로 센다: 점 사이가 벌어져 있으면 10m마다 채워서 지나간 칸을 빠뜨리지 않는다 */
+function hexCover(pts) {
+  const cells = new Map();
+  if (typeof h3 === 'undefined') return cells;
+  let prev = null;
+  const add = (lat, lon) => { const c = h3.latLngToCell(lat, lon, HEX_RES); cells.set(c, (cells.get(c) || 0) + 1); };
+  for (const p of pts) {
+    if (p.acc > 35) continue;
+    if (prev && prev.trip === p.trip && p.t - prev.t <= 60000) {
+      const d = hav(prev, p);
+      if (d > 10 && d < 500) { const n = Math.floor(d / 10); for (let i = 1; i < n; i++) { const f = i / n; add(prev.lat + (p.lat - prev.lat) * f, prev.lon + (p.lon - prev.lon) * f); } }
+    }
+    add(p.lat, p.lon); prev = p;
+  }
+  return cells;
+}
+function drawHex(cells) {
+  hexLayer.clearLayers();
+  if (!hexOn) return;
+  for (const [c, n] of cells) {
+    const b = h3.cellToBoundary(c);
+    L.polygon(b, { color: '#C6FF3D', weight: 1, opacity: .5, fillColor: '#C6FF3D', fillOpacity: Math.min(.4, .12 + n * .01), interactive: false }).addTo(hexLayer);
+  }
+}
 function ensureMap() {
   if (map) return;
   map = L.map('map', { zoomControl: false }).setView([37.5663, 126.9019], 14); // 마포구청 근처
@@ -943,6 +995,7 @@ function ensureMap() {
   }).addTo(map);
   let tileFail = false;
   tiles.on('tileerror', () => { if (tileFail) return; tileFail = true; toast('지도를 불러오지 못했어요. 인터넷을 확인해 주세요.', 5000); });
+  hexLayer = L.layerGroup().addTo(map);
   layer = L.layerGroup().addTo(map);
 }
 async function renderMap() {
@@ -981,6 +1034,7 @@ async function renderMap() {
     if (v.walk) { L.polyline([[v.plat, v.plon], [v.elat, v.elon]], { color: '#C6FF3D', weight: 2, opacity: .75, dashArray: '2 7' }).addTo(layer); L.marker([v.elat, v.elon], { icon: L.divIcon({ className: 'vIco', html: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#C6FF3D" d="M7 3h8a2 2 0 0 1 2 2v16H7V3zm6.2 9.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>', iconSize: [22, 22] }) }).bindPopup('입구 추정<br>' + pop).addTo(layer); }
     L.marker([v.plat, v.plon], { icon: L.divIcon({ className: 'vIco vP', html: 'P', iconSize: [24, 24] }) }).bindPopup('오토바이 세운 곳 추정<br>' + pop).addTo(layer);
   }
+  const hexCells = hexCover(pts); drawHex(hexCells); lastHex = hexCells;
   mapBounds = ll.length ? L.latLngBounds(ll) : null;
   if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30], maxZoom: 17 }); else if (S.fix) map.setView([S.fix.lat, S.fix.lon], 16);
   let dist = 0, last = null; for (const p of pts) { if (p.acc > 35) continue; if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500) dist += d; } last = p; }
@@ -988,11 +1042,15 @@ async function renderMap() {
   $('#mapTitle').textContent = k + ' 기록';
   const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length;
   $('#mapSum').textContent = pts.length ? '약 ' + (dist / 1000).toFixed(1) + 'km · 위치 점 ' + pts.length + '개 · 최고 ' + A.vmax + 'km/h · 정차 ' + A.halts.length + '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분) · 급감속 ' + A.decels.length + '번 · 충격 ' + nBump + '번 · 급제동 ' + nBrake + '번 · 급핸들 ' + nSw + '번 · 배달 방문 추정 ' + V.length + '곳 · 도착 기록 ' + stops.length + '곳' + (gm ? ' · 빠진 시간 약 ' + Math.round(gm) + '분' : '') : '이날은 경로 기록이 없어요.';
+  if (hexCells.size) $('#mapSum').textContent += ' · 지나간 칸 ' + hexCells.size + '개(25m 육각형)';
   const hzList = $('#hzList');
   if (hzList) hzList.innerHTML = bumps.length ? bumps.slice().sort((a, b) => a.t - b.t).map(b => '<li><div><b>' + esc(hzText(b)) + '</b></div></li>').join('') : '<li class="empty">이날 위험 순간이 없어요.</li>';
   $('#stopList').innerHTML = stops.length ? stops.map(s => '<li>' + (s.photo ? '<img class="thumb" data-sid="' + s.id + '" alt="">' : '<span class="thumb"></span>') + '<div><b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br><span class="mut">' + esc(s.memo) + '</span>' : '') + '</div><button class="x" data-sdel="' + s.id + '">지우기</button></li>').join('') : '<li class="empty">이날 도착 기록이 없어요.</li>';
   for (const s of stops) if (s.photo) { const i = $('[data-sid="' + s.id + '"]'); if (i) i.src = URL.createObjectURL(s.photo); }
 }
+let lastHex = new Map();
+$('#hexBtn').onclick = () => { hexOn = !hexOn; localStorage.setItem('hexOn', hexOn ? '1' : '0'); $('#hexBtn').setAttribute('aria-pressed', hexOn ? 'true' : 'false'); if (hexLayer) drawHex(lastHex); };
+$('#hexBtn').setAttribute('aria-pressed', hexOn ? 'true' : 'false');
 $('#mapDate').value = today();
 $('#mapDate').onchange = renderMap;
 $('#mapFit').onclick = () => { if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30] }); };

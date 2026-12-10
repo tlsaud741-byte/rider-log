@@ -28,7 +28,7 @@ jobs:
           rm -rf build-src && mkdir build-src && tar xzf android.tar.gz -C build-src
           A=build-src/android/app/src/main/assets/www
           mkdir -p $A/lib
-          cp index.html app.js hazard.js shop.json $A/
+          cp index.html app.js hazard.js h3.js shop.json manifest.webmanifest icon-180.png icon-192.png $A/
           curl -sfL -o $A/lib/leaflet.js https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js
           curl -sfL -o $A/lib/leaflet.css https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css
           curl -sfL -o $A/lib/jszip.min.js https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js
