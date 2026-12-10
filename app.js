@@ -1811,8 +1811,8 @@ $('#shopCats').onclick = e => { const b = e.target.closest('button'); if (!b) re
 document.body.appendChild($('#addSheet')); // 정산 탭 밖(홈·리포트)에서도 열리게
 const openAdd = () => $('#addSheet').classList.add('show');
 async function renderHome() {
-  const k = today(), [df, dt] = perRange('day');
-  const [rows, trips, pts, gaps] = await Promise.all([range('income', df, dt), range('trips', df, dt), dayRange('points', k), dayRange('gaps', k)]);
+  const [df, dt] = perRange('day');
+  const [rows, trips] = await Promise.all([range('income', df, dt), range('trips', df, dt)]);
   const gross = grossOf(rows), de = stlDed(gross);
   let ms = 0, dist = 0; for (const t of trips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
   if (S.rec) dist = Math.max(dist, kgBase + S.dist);
@@ -1822,7 +1822,7 @@ async function renderHome() {
   $('#hTime').textContent = hms(ms);
   $('#hHour').textContent = ms > 18e4 && gross ? won(Math.round(de.pay / (ms / 36e5))) : '–';
   const typed = rows.filter(r => r.kind !== 'cost').reduce((s, r) => s + (r.cnt || 0), 0);
-  $('#hCnt').textContent = typed || GolmokHazard.deliveryCount(findVisits(pts, gaps));
+  $('#hCnt').textContent = typed || '–'; // 정산에 등록한 건수만 (자동 추정은 숫자로 내세우지 않는다)
   const g = KG(); $('#hGoal').hidden = !(g.km > 0); $('#hGoalHint').hidden = g.km > 0;
   if (g.km > 0) { const [p, a, b] = kgLine(dist, g); $('#hGoalBar').style.width = p + '%'; $('#hGoalTxt').innerHTML = esc(a) + '<small>' + esc(b) + '</small>'; }
   const pc = $('#payCard');
@@ -1868,22 +1868,22 @@ function routeSvg(pts) {
 async function rideReport(id) {
   const tr = (await range('trips')).find(x => x.id === id); if (!tr) return;
   const end = tr.end || Date.now();
-  const [pa, ba, gaps, dayTrips] = await Promise.all([range('points', tr.t - 1000, end + 5000), range('bumps', tr.t - 1000, end + 5000), range('gaps', tr.t - 1000, end + 5000), dayRange('trips', dayKey(tr.t))]);
-  const pts = pa.filter(p => p.trip == null || p.trip === id), bumps = ba.filter(b => b.trip == null || b.trip === id);
+  const [pa, sa, dayTrips] = await Promise.all([range('points', tr.t - 1000, end + 5000), range('stops', tr.t - 1000, end + 5000), dayRange('trips', dayKey(tr.t))]);
+  const pts = pa.filter(p => p.trip == null || p.trip === id), stops = sa.filter(x => x.trip == null || x.trip === id);
   const ms = Math.max(0, end - tr.t - (tr.pauses || []).reduce((s, [x, y]) => s + (y - x), 0)), km = (tr.dist || 0) / 1000;
   $('#rT').textContent = tstr(tr.t) + ' – ' + tstr(end);
   $('#rKm').textContent = km.toFixed(1);
   $('#rTime').textContent = hms(ms);
   $('#rSpd').textContent = ms > 6e4 && km > 0.05 ? (km / (ms / 36e5)).toFixed(0) : '–';
-  $('#rCnt').textContent = GolmokHazard.deliveryCount(findVisits(pts, gaps));
-  $('#rHz').textContent = bumps.filter(b => hzKind(b) !== 'bump').length;
-  $('#rBump').textContent = bumps.filter(b => hzKind(b) === 'bump').length;
+  const vmax = analyze(pts).vmax; $('#rMax').textContent = vmax > 0 ? Math.round(vmax) : '–';
+  $('#rStop').textContent = stops.length;
   $('#rCell').textContent = hexCover(pts).size;
   $('#rMap').innerHTML = routeSvg(pts);
   const g = KG(), tot = dayTrips.reduce((s, t) => s + (t.id === id ? (tr.dist || 0) : (t.dist || 0)), 0);
+  $('#rDay').textContent = (tot / 1000).toFixed(1);
   $('#rGoal').hidden = !(g.km > 0);
   if (g.km > 0) { const [p, a, b] = kgLine(tot, g); $('#rGoalBar').style.width = p + '%'; $('#rGoalTxt').innerHTML = esc(a) + '<small>' + esc(b) + '</small>'; }
-  $('#rNote').textContent = '배달 건수는 멈춘 곳을 보고 짐작한 값이에요. 지나간 칸은 약 25m 크기 격자예요.';
+  $('#rNote').textContent = '지나간 칸은 약 25m 크기 격자예요. 배달 건수는 수입 넣기에서 적은 값만 써요.';
   const sh = $('#rptSheet'); sh.classList.add('show');
   const pick = await new Promise(res => {
     $('#rClose').onclick = () => res('close'); $('#rInc').onclick = () => res('inc'); $('#rBrag').onclick = () => res('brag');
