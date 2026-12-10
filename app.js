@@ -123,7 +123,7 @@ function setPill(sel, text, cls) { const e = $(sel); e.textContent = text; e.cla
 function onPos(p) {
   const c = p.coords, t = p.timestamp || Date.now();
   const f = { lat: c.latitude, lon: c.longitude, acc: Math.round(c.accuracy), alt: c.altitude, spd: c.speed, hdg: c.heading };
-  S.fix = { ...f, t };
+  S.fix = { ...f, t }; meSet(S.fix);
   setPill('#pGps', 'GPS ' + f.acc + 'm', f.acc <= 20 ? 'on' : f.acc <= 50 ? 'mid' : 'bad');
   $('#nAcc').textContent = f.acc;
   if (!S.rec) return;
@@ -179,7 +179,7 @@ async function syncNative() {
   try { arr = JSON.parse(Android.drain()); } catch (e) { return; }
   for (const x of arr) {
     const k = x.k; delete x.k;
-    if (k === 'p') { buf.push(x); S.last = x; S.fix = { lat: x.lat, lon: x.lon, acc: x.acc, t: x.t }; if (live) live.addPoint(x); noteFix(x); }
+    if (k === 'p') { buf.push(x); S.last = x; S.fix = { lat: x.lat, lon: x.lon, acc: x.acc, t: x.t }; meSet(S.fix); if (live) live.addPoint(x); noteFix(x); }
     else if (k === 'b') await put('bumps', x);
     else if (k === 'h') {
       if (x.kind === 'swerve' && !GolmokHazard.quietOpen(x.t, HZ.last, GolmokHazard.SWERVE_COOLDOWN_MS)) continue;
@@ -1438,7 +1438,7 @@ function analyze(pts) {
 function findVisits(pts, gaps = []) { return GolmokHazard.findVisits(pts, gaps); }
 
 /* ---------- 지도 ---------- */
-let map, layer, hexLayer, live = null, mapBounds = null;
+let map, layer, hexLayer, meLayer, meDot = null, meRing = null, meWatchId = null, meWant = false, live = null, mapBounds = null;
 const HEX_RES = 11; // H3 해상도 11 = 한 변 약 25m
 let hexOn = localStorage.getItem('hexOn') !== '0';
 /* 달린 곳을 25m 육각형 칸으로 센다: 점 사이가 벌어져 있으면 10m마다 채워서 지나간 칸을 빠뜨리지 않는다 */
@@ -1478,6 +1478,7 @@ function ensureMap() {
   tiles.on('tileerror', () => { if (tileFail) return; tileFail = true; toast('지도를 불러오지 못했어요. 인터넷을 확인해 주세요.', 5000); });
   hexLayer = L.layerGroup().addTo(map);
   layer = L.layerGroup().addTo(map);
+  meLayer = L.layerGroup().addTo(map);
 }
 async function renderMap() {
   ensureMap(); setTimeout(() => map.invalidateSize(), 50);
@@ -1533,6 +1534,27 @@ async function renderMap() {
   $('#stopList').innerHTML = stops.length ? stops.map(s => '<li>' + (s.photo ? '<img class="thumb" data-sid="' + s.id + '" alt="">' : '<span class="thumb"></span>') + '<div><b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br><span class="mut">' + esc(s.memo) + '</span>' : '') + '</div><button class="x" data-sdel="' + s.id + '">지우기</button></li>').join('') : '<li class="empty">이날 도착 기록이 없어요.</li>';
   for (const s of stops) if (s.photo) { const i = $('[data-sid="' + s.id + '"]'); if (i) i.src = URL.createObjectURL(s.photo); }
 }
+/* ---------- 내 위치: 파란 점 + 오차 원 (기록 중이 아니어도 지도 탭을 보는 동안 켜진다) ---------- */
+function meSet(f) {
+  if (!map || !meLayer || !f) return;
+  const ll = [f.lat, f.lon];
+  if (!meDot) {
+    meRing = L.circle(ll, { radius: f.acc || 20, color: '#2f7bff', weight: 1, opacity: .6, fillColor: '#2f7bff', fillOpacity: .12, interactive: false }).addTo(meLayer);
+    meDot = L.marker(ll, { icon: L.divIcon({ className: 'meIco', html: '<i></i>', iconSize: [22, 22] }), zIndexOffset: 2000, interactive: false, keyboard: false }).addTo(meLayer);
+  } else { meDot.setLatLng(ll); meRing.setLatLng(ll); meRing.setRadius(f.acc || 20); }
+  if (meWant) { meWant = false; map.setView(ll, Math.max(map.getZoom(), 17)); }
+}
+function meStart() {
+  if (meWatchId != null || S.watch != null || S.rec || !navigator.geolocation) return;
+  meWatchId = navigator.geolocation.watchPosition(p => { const c = p.coords; meSet({ lat: c.latitude, lon: c.longitude, acc: Math.round(c.accuracy), t: p.timestamp || Date.now() }); S.fix = { lat: c.latitude, lon: c.longitude, acc: Math.round(c.accuracy), t: p.timestamp || Date.now() }; },
+    e => { if (e.code === 1) toast('위치 허용이 필요해요. 폰 설정에서 위치를 허용해 주세요.', 5000); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+function meStop() { if (meWatchId != null) { navigator.geolocation.clearWatch(meWatchId); meWatchId = null; } }
+$('#meBtn').onclick = () => {
+  ensureMap(); meStart();
+  if (S.fix && Date.now() - S.fix.t < 120000) { meSet(S.fix); map.setView([S.fix.lat, S.fix.lon], Math.max(map.getZoom(), 17)); }
+  else { meWant = true; toast('내 위치를 찾는 중이에요…', 3000); }
+};
 let lastHex = new Map();
 $('#hexBtn').onclick = () => { hexOn = !hexOn; localStorage.setItem('hexOn', hexOn ? '1' : '0'); $('#hexBtn').setAttribute('aria-pressed', hexOn ? 'true' : 'false'); if (hexLayer) drawHex(lastHex); };
 $('#hexBtn').setAttribute('aria-pressed', hexOn ? 'true' : 'false');
@@ -1776,7 +1798,8 @@ function show(t) {
   $$('nav button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('sel', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $$('section.tab').forEach(s => s.classList.toggle('show', s.id === 't-' + t));
   window.scrollTo(0, 0);
-  if (t === 'map') renderMap(); if (t === 'inc') renderIncome(); if (t === 'data') { renderStorage(); paintBbExtra(); paintDoorCard(); } if (t === 'shop') renderShop().catch(() => { $('#shopList').innerHTML = '<p class="mut">목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });
+  if (t === 'map') { renderMap(); meStart(); if (S.fix && Date.now() - S.fix.t < 120000) meSet(S.fix); } else meStop();
+  if (t === 'inc') renderIncome(); if (t === 'data') { renderStorage(); paintBbExtra(); paintDoorCard(); } if (t === 'shop') renderShop().catch(() => { $('#shopList').innerHTML = '<p class="mut">목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });
 }
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
 

@@ -44,6 +44,9 @@ adb shell input tap 540 200; sleep 1
 
 tap "자료" 0.89 0.875; shot 02-data; dump 02-data
 
+# 내 위치 점: 기록 안 하는 상태로 지도 탭을 열고, 버튼(전체 보기 옆)도 눌러 본다
+tap "지도" 0.5 0.875; sleep 5; shot 02m-map-norec
+adb shell input tap 700 330; sleep 3; shot 02n-map-me-btn
 tap "기록" 0.30 0.875; shot 03-rec; dump 03-rec
 tap "REC" 0.5 0.755; sleep 8; shot 04-rec-on; dump 04-rec-on
 adb shell input swipe 540 1500 540 500 550; sleep 2; shot 04b-rec-scrolled
