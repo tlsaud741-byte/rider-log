@@ -309,6 +309,31 @@ a{color:var(--lime)}
 .dayRow{padding:13px 4px}
 .stlMore{border-top:0}
 .stlMore summary{min-height:44px;color:var(--mut);font-size:14px}
+
+/* 2차: 오늘 막대, + 버튼, 접는 설정 */
+.todayBar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px}
+.todayBar .tl{display:flex;flex-direction:column;min-width:0}
+.todayBar .tl .hi{margin:0;font-size:12px}
+.todayBar .tl b{font-size:clamp(24px,7.5vw,32px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+.todayBar .tl .mut{font-size:12.5px}
+.todayBar .tr{display:flex;flex-direction:column;gap:2px;text-align:right;font-size:12.5px;color:var(--mut)}
+.todayBar .tr b{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:650;display:flex;align-items:center;gap:6px;min-height:56px;padding:0 20px 0 16px;border-radius:99px;background:var(--lime);color:var(--ink-on);border:0;font-weight:800;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.2)}
+.fold{margin-bottom:10px;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
+.fold>summary{min-height:52px;display:flex;align-items:center;padding:0 16px;font-weight:700;cursor:pointer;color:var(--mut);list-style:none}
+.fold>summary::after{content:"›";margin-left:auto;font-size:22px;transition:transform .2s}
+.fold[open]>summary::after{transform:rotate(90deg)}
+.fold>.card{margin:0 8px 10px;box-shadow:none}
+.sheetHd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sheetHd button{min-height:44px;padding:0 14px}
+#addSheet .card{box-shadow:none}
+.wkRow{display:grid;grid-template-columns:3.4em 1fr auto;gap:10px;align-items:center;padding:7px 2px;font-variant-numeric:tabular-nums}
+.wkRow .dn{font-size:14px;font-weight:800}
+.wkRow .tr{height:22px;border-radius:7px;background:#101216;overflow:hidden}
+.wkRow .tr i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#8CD22A,var(--lime))}
+.wkRow.now .dn{color:var(--lime)}
+.wkRow .v{text-align:right;font-size:14px;font-weight:800;min-width:5.6em}.wkRow .v small{display:block;font-weight:500;color:var(--mut);font-size:11.5px}
+.stlGoal{margin-top:12px}.stlGoal input{min-height:40px;font-size:15px}
 </style>
 </head>
 <body>
@@ -388,27 +413,9 @@ a{color:var(--lime)}
   <p>사파리 공유 버튼 → <b>홈 화면에 추가</b>. 다음부터는 골목기록 아이콘으로 여세요. 자료가 더 오래 남아요.</p>
   <button id="hideTip" class="full" type="button">알겠어요</button>
  </div>
- <div class="card">
-  <p class="hi">오늘도 안전운행</p>
-  <b id="todayEarn">0원</b>
-  <span class="earnLbl">오늘의 수입</span>
- </div>
- <div class="stat3">
-  <div class="mini">
-   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="17" r="2"/><circle cx="18" cy="7" r="2"/><path d="M8 16c2-1 3-5 6-6"/></svg>
-   <b><span id="todayDist">0.0</span><small>km</small></b>
-   <span>주행거리</span>
-  </div>
-  <div class="mini">
-   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4h3"/></svg>
-   <b><span id="todayTime">0:00</span></b>
-   <span>운행시간</span>
-  </div>
-  <div class="mini">
-   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M7 7.5c1.2-1.6 2.6-2 5-2s3.8.6 5 2-1.2 2.4-5 2.4-5.2.6-5 2.6 2.4 2.5 5 2.5 3.8-.4 5-2"/></svg>
-   <b><span id="todayHour">–</span></b>
-   <span>시간당 수입</span>
-  </div>
+ <div class="card todayBar">
+  <div class="tl"><span class="hi">오늘</span><b id="todayEarn">0원</b><span class="mut" id="todayCnt"></span></div>
+  <div class="tr"><span><b id="todayDist">0.0</b>km</span><span><b id="todayTime">0:00</b></span><span>시간당 <b id="todayHour">–</b></span></div>
  </div>
  <div class="card" hidden>
   <div class="weekTop">
@@ -429,6 +436,7 @@ a{color:var(--lime)}
   <div id="stlBody"></div>
  </div>
  <div class="adslot web-only" data-slot="inc" style="margin-top:12px"></div>
+ <details class="fold"><summary>실수령 계산 상세</summary>
  <div class="card pay">
   <h2>실수령</h2>
   <div class="seg" id="per"><button type="button" data-p="day" class="sel">오늘</button><button type="button" data-p="week">이번 주</button><button type="button" data-p="month">이번 달</button></div>
@@ -445,6 +453,35 @@ a{color:var(--lime)}
   <p class="mut" id="autoTxt"></p>
   <button class="lane full" id="brag1" type="button" style="margin-top:10px">오늘 기록 이미지</button>
  </div>
+ </details>
+ <details class="fold"><summary>목표·공제 설정</summary>
+ <div class="card" id="kgCard">
+  <h2>하루 km 목표</h2>
+  <p class="mut">배달 수입은 결국 달린 거리에 따라 정해져요. 하루에 달릴 거리를 정하면 기록 중에 중간중간 알려 드려요. 누를 필요 없어요.</p>
+  <div class="row"><div><label for="gKm">하루 목표(km)</label><input type="number" inputmode="decimal" id="gKm" min="0" placeholder="예: 60"></div>
+  <div><label for="gStep">언제 알려 줄까요</label><select id="gStep"><option value="p">25%마다 (4번)</option><option value="5">5km마다</option><option value="10">10km마다</option><option value="0">알리지 않기</option></select></div></div>
+  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="gVoice" style="width:26px;min-height:26px;flex:none"> 목소리로 읽어 주기 (이어폰·헬멧 스피커 추천)</label>
+  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="gInc" style="width:26px;min-height:26px;flex:none"> 알림에 ‘지금까지 번 돈’도 말하기 (수입을 적어 둔 경우만, 기본은 꺼짐)</label>
+  <p class="mut" id="kgEst"></p>
+  <button class="full" id="kgTest" style="margin-top:6px">🔔 알림 미리 듣기</button>
+  <p class="mut" id="kgNote"></p>
+ </div>
+ <div class="card">
+  <h2>공제 설정</h2>
+  <p class="mut">정산서에서 떼는 비율이에요. 내 정산서와 다르면 고치세요.</p>
+  <div class="row"><div><label for="dTax">원천세(%)</label><input type="number" inputmode="decimal" step="0.1" id="dTax"></div>
+  <div><label for="dIns">고용·산재보험(%)</label><input type="number" inputmode="decimal" step="0.1" id="dIns"></div></div>
+  <div class="row"><div><label for="dFee">기타 수수료(%)</label><input type="number" inputmode="decimal" step="0.1" id="dFee"></div>
+  <div><label for="gMon">이번 달 목표(원)</label><input type="number" inputmode="numeric" id="gMon" placeholder="예: 3000000"></div></div>
+  <p class="mut">기본값은 원천세 3.3%예요. 보험 1%는 대략값이라 정산서 숫자에 맞추세요.</p>
+ </div>
+ </details>
+ <details class="fold"><summary>전체 내역 · 지우기</summary>
+ <div class="card"><h2>내역</h2><ul class="list" id="incList"></ul></div>
+ </details>
+ <button type="button" class="fab" id="fab" aria-label="수입 넣기"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>수입 넣기</span></button>
+ <div class="sheet" id="addSheet"><div class="in">
+  <div class="sheetHd"><h2 style="margin:0">수입 넣기</h2><button type="button" id="addClose" aria-label="닫기">닫기</button></div>
  <div class="card" id="shotCard">
   <h2>스크린샷으로 입력</h2>
   <p class="mut">배민·쿠팡 수입 화면을 캡처해서 올리면 금액을 읽어 와요. 쿠팡은 "내 수입" 화면과 미션 보너스 화면을 같이 올리면 합계로 맞는지 확인해 줘요. 사진은 폰 밖으로 나가지 않아요.</p>
@@ -473,27 +510,7 @@ a{color:var(--lime)}
   <div><label for="cAmt">금액(원)</label><input type="number" inputmode="numeric" id="cAmt" min="0" placeholder="예: 12000"></div></div>
   <button class="full" id="cSave" type="button" style="margin-top:12px">비용 저장</button>
  </div>
- <div class="card" id="kgCard">
-  <h2>하루 km 목표</h2>
-  <p class="mut">배달 수입은 결국 달린 거리에 따라 정해져요. 하루에 달릴 거리를 정하면 기록 중에 중간중간 알려 드려요. 누를 필요 없어요.</p>
-  <div class="row"><div><label for="gKm">하루 목표(km)</label><input type="number" inputmode="decimal" id="gKm" min="0" placeholder="예: 60"></div>
-  <div><label for="gStep">언제 알려 줄까요</label><select id="gStep"><option value="p">25%마다 (4번)</option><option value="5">5km마다</option><option value="10">10km마다</option><option value="0">알리지 않기</option></select></div></div>
-  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="gVoice" style="width:26px;min-height:26px;flex:none"> 목소리로 읽어 주기 (이어폰·헬멧 스피커 추천)</label>
-  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="gInc" style="width:26px;min-height:26px;flex:none"> 알림에 ‘지금까지 번 돈’도 말하기 (수입을 적어 둔 경우만, 기본은 꺼짐)</label>
-  <p class="mut" id="kgEst"></p>
-  <button class="full" id="kgTest" style="margin-top:6px">🔔 알림 미리 듣기</button>
-  <p class="mut" id="kgNote"></p>
- </div>
- <div class="card">
-  <h2>공제 설정</h2>
-  <p class="mut">정산서에서 떼는 비율이에요. 내 정산서와 다르면 고치세요.</p>
-  <div class="row"><div><label for="dTax">원천세(%)</label><input type="number" inputmode="decimal" step="0.1" id="dTax"></div>
-  <div><label for="dIns">고용·산재보험(%)</label><input type="number" inputmode="decimal" step="0.1" id="dIns"></div></div>
-  <div class="row"><div><label for="dFee">기타 수수료(%)</label><input type="number" inputmode="decimal" step="0.1" id="dFee"></div>
-  <div><label for="gMon">이번 달 목표(원)</label><input type="number" inputmode="numeric" id="gMon" placeholder="예: 3000000"></div></div>
-  <p class="mut">기본값은 원천세 3.3%예요. 보험 1%는 대략값이라 정산서 숫자에 맞추세요.</p>
- </div>
- <div class="card"><h2>내역</h2><ul class="list" id="incList"></ul></div>
+ </div></div>
 </section>
 
 <section class="tab" id="t-shop">

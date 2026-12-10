@@ -730,6 +730,7 @@ async function renderDash() {
   let ms = 0, dist = 0; for (const t of dTrips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
   const h = ms / 36e5;
   $('#todayEarn').textContent = won(gross) + '원';
+  { const tc = dRows.filter(r => r.kind !== 'cost').reduce((s, r) => s + (r.cnt || 0), 0); $('#todayCnt').textContent = tc ? tc + '건 · 건당 ' + won(gross / tc) : '아직 적은 수입이 없어요'; }
   $('#todayDist').textContent = (dist / 1000).toFixed(1);
   $('#todayTime').textContent = hms(ms);
   $('#todayHour').textContent = h > 0.05 && gross ? won(Math.round(gross / h)) : '–';
@@ -848,7 +849,8 @@ async function renderStl() {
     else h += '<p class="mut">날짜를 누르면 앱별 내역이 나와요.</p>';
   } else if (stlP === 'week') {
     h += '<label class="stlGoal"><span>주간 목표</span><input type="number" inputmode="numeric" id="gWeek" value="' + (gWeek || '') + '" placeholder="예: 1500000"></label>';
-    h += '<div class="stlDays">' + [0, 1, 2, 3, 4, 5, 6].map(i => { const dd = new Date(a); dd.setDate(dd.getDate() + i); const k = kOf(dd), x = map[k], dw = dd.getDay(); return '<div class="dayRow' + (k === today() ? ' now' : '') + '"><span class="dn ' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + pad(dd.getMonth() + 1) + '.' + pad(dd.getDate()) + ' ' + DOW[dw] + '</span>' + (x && x.a + x.p ? '<b>' + won(x.a + x.p) + '원</b><span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')</span>' + (x.p ? '<em>+' + won(x.p) + '</em>' : '') : '<span class="none">–</span>') + '</div>'; }).join('') + '</div>';
+    const wv = [0, 1, 2, 3, 4, 5, 6].map(i => { const dd = new Date(a); dd.setDate(dd.getDate() + i); const x = map[kOf(dd)]; return { dd, x, v: x ? x.a + x.p : 0 }; }), wmx = Math.max(...wv.map(r => r.v), 1);
+    h += '<div class="stlDays">' + wv.map(({ dd, x, v }) => { const k = kOf(dd), dw = dd.getDay(); return '<div class="wkRow' + (k === today() ? ' now' : '') + '"><span class="dn ' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + DOW[dw] + ' ' + dd.getDate() + '</span><div class="tr"><i style="width:' + (v ? Math.max(3, Math.round(v / wmx * 100)) : 0) + '%"></i></div><span class="v">' + (v ? won(v) + '<small>' + x.c + '건' + (x.p ? ' · +' + won(x.p) : '') + '</small>' : '<small>–</small>') + '</span></div>'; }).join('') + '</div>';
   } else if (stlP === 'day') {
     const x = map[kOf(a)];
     h += '<h3 class="stlH">적은 내역</h3>' + (x ? x.list.map(r => '<div class="dayRow"><span class="dn"><i class="dot" style="background:' + pcol(r.plat) + '"></i>' + esc(r.plat) + '</span><b>' + won((r.amt || 0) + (r.promo || 0)) + '원</b><span>' + (r.cnt || 0) + '건</span>' + (r.promo ? '<em>+' + won(r.promo) + '</em>' : '') + (r.memo ? '<small class="mut">' + esc(r.memo) + '</small>' : '') + '</div>').join('') : '<p class="mut">이 날은 적은 수입이 없어요. 아래 "수입 적기"나 "스크린샷으로 입력"을 쓰세요.</p>');
@@ -885,6 +887,9 @@ $('#stl').addEventListener('click', e => {
   renderStl();
 });
 $('#stl').addEventListener('change', e => { if (e.target.id === 'gWeek') { localStorage.setItem('gWeek', e.target.value); renderStl(); } });
+{ const sh = $('#addSheet'), op = () => sh.classList.add('show'), cl = () => sh.classList.remove('show');
+  $('#fab').onclick = op; $('#addClose').onclick = cl; sh.onclick = e => { if (e.target === sh) cl(); };
+  sh.addEventListener('click', e => { if (e.target.closest('#iSave,#cSave,#shotSave')) setTimeout(cl, 400); }); }
 $('#todayRec').onclick = () => { $('#mapDate').value = today(); show('map'); };
 $('#incList').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; if (await ask('이 내역을 지울까요?', '되돌릴 수 없어요.')) { await del('income', Number(b.dataset.del)); renderIncome(); } };
 
