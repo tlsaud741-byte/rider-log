@@ -17,9 +17,19 @@
     return y + '-' + pad(m) + '-' + pad(d);
   }
 
+  // 카메라로 찍으면 글자가 깨진다. 비슷한 글자를 같게 보고, 쉼표 자리에 끼는 점·물음표를 정리한다.
+  function norm(t) {
+    return String(t).replace(/[왼윈]/g, '원').replace(/(\d)\?(?=[,.]\d{3})/g, '$1')
+      .replace(/(\d{1,3})\.(\d{3})(?=\s*원)/g, '$1,$2');
+  }
+  var WON = '(\\d{1,3}(?:,\\d{3})+|\\d+)\\s*원';
+  function lastAmt(line) { var all = line.match(new RegExp(WON, 'g')); return all ? toNum(new RegExp(WON).exec(all[all.length - 1])[1]) : 0; }
+
   function kind(text) {
     if (/일별\s*배달\s*수수료|미션\s*보너스|내\s*수입/.test(text)) return 'coupang';
-    if (/완료\s*건수|정산\s*내역|배달\s*미션/.test(text)) return 'baemin';
+    if (/완료\s*시\s*최대/.test(text) || (/배달\s*미션/.test(text) && (text.match(/예정|진행|보상|종료/g) || []).length >= 2)) return 'mission';
+    if (/전달\s*완료|운행일|[배매베태테]\S?[료로]\s*합/.test(text)) return 'list';
+    if (/완료\s*건수|마이\s*페이|정산\s*내역|배달\s*미션/.test(text) || /\d\s*건[^\n]*\d\s*원/.test(text)) return 'baemin';
     return '';
   }
 
@@ -56,17 +66,61 @@
     return { kind: 'coupang', total: total, totalCnt: totalCnt, days: days, bonus: bonus };
   }
 
-  function parseBaemin(text, now) {
-    var i = text.search(/완료\s*건수/), t = i >= 0 ? text.slice(i) : text;
-    var c = CNT.exec(t), a = AMT.exec(t);
-    return { kind: 'baemin', cnt: c ? Number(c[1]) : 0, amt: a ? toNum(a[1]) : 0, day: dayOf(now.getMonth() + 1, now.getDate(), now), dayKnown: false };
+  function today(now) { return dayOf(now.getMonth() + 1, now.getDate(), now); }
+
+  function parseHome(text, now) {
+    var lines = text.split(/\r?\n/), cnt = 0, amt = 0, i, m;
+    for (i = 0; i < lines.length; i++) {
+      m = /(\d{1,3})\s*건[^\n]*?(\d{1,3}(?:,\d{3})+|\d+)\s*원/.exec(lines[i]);
+      if (m && !/최대/.test(lines[i])) { cnt = Number(m[1]); amt = toNum(m[2]); break; }
+    }
+    if (!amt) { i = text.search(/완료\s*건수/); var t = i >= 0 ? text.slice(i) : text, c = CNT.exec(t), a = AMT.exec(t); cnt = c ? Number(c[1]) : 0; amt = a ? toNum(a[1]) : 0; }
+    return { kind: 'baemin', src: 'home', cnt: cnt, amt: amt, day: today(now), dayKnown: false };
+  }
+
+  // 배달내역: 운행일(날짜)·배달건·배달료 합계. 어두운 화면 사진은 글자가 많이 깨져서, 건수·날짜가 없으면 비워 둔다.
+  function parseList(text, now) {
+    var lines = text.split(/\r?\n/), amt = 0, cnt = 0, day = '', i, m;
+    for (i = 0; i < lines.length; i++) {
+      if (/[배매베태테]\S?[료로]\s*합|합\S?[계게]/.test(lines[i]) && lastAmt(lines[i])) { amt = lastAmt(lines[i]); break; }
+    }
+    m = /배달\s*건\D{0,8}?(\d{1,3})\s*건/.exec(text); if (m) cnt = Number(m[1]);
+    m = /(\d{1,2})\s*월\s*(\d{1,2})\s*[일열]/.exec(text);
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= 12 && Number(m[2]) >= 1 && Number(m[2]) <= 31) day = dayOf(Number(m[1]), Number(m[2]), now);
+    if (!day) {
+      // 주문마다 찍힌 시각(2026. 12. 10 19:42)에서 가장 많이 나온 날
+      var cntBy = {}, re = /(20\d\d)\s*[.,]\s*(\d{1,2})\s*[.,]\s*(\d{1,2})\s+\d{1,2}[:;]\d{2}/g, best = 0;
+      while ((m = re.exec(text))) { var mo = Number(m[2]), d = Number(m[3]); if (mo < 1 || mo > 12 || d < 1 || d > 31) continue; var k = m[1] + '-' + pad(mo) + '-' + pad(d); cntBy[k] = (cntBy[k] || 0) + 1; if (cntBy[k] > best) { best = cntBy[k]; day = k; } }
+      if (best < 2) day = '';
+    }
+    return { kind: 'baemin', src: 'list', cnt: cnt, amt: amt, day: day || today(now), dayKnown: !!day };
+  }
+
+  // 배달미션: "11건 18,000원" 줄. "완료 시 최대 18,000원" 안내 줄은 건너뛴다.
+  function parseMission(text, now) {
+    var lines = text.split(/\r?\n/), rows = [], seen = {};
+    for (var i = 0; i < lines.length; i++) {
+      var L = lines[i];
+      if (/최대/.test(L)) continue;
+      var m = /(\d{1,3})\s*건\D{0,60}?(\d{1,3}(?:,\d{3})+|\d+)\s*원/.exec(L);
+      if (!m) continue;
+      var near = L + ' ' + (lines[i + 1] || '') + ' ' + (lines[i + 2] || ''),
+        tm = /(\d{1,2}:\d\d)\s*[~\-]\s*(\d{1,2}:\d\d)/.exec(near),
+        key = m[1] + '|' + m[2] + '|' + (tm ? tm[0] : '');
+      if (seen[key]) continue; seen[key] = 1;
+      rows.push({ cnt: Number(m[1]), amt: toNum(m[2]), time: tm ? tm[0] : '', word: /어제/.test(near) ? '어제' : /오늘/.test(near) ? '오늘' : '' });
+    }
+    return { kind: 'baemin_mission', rows: rows };
   }
 
   function parse(text, now) {
     now = now || new Date();
+    text = norm(text);
     var k = kind(text);
     if (k === 'coupang') return parseCoupang(text, now);
-    if (k === 'baemin') return parseBaemin(text, now);
+    if (k === 'mission') return parseMission(text, now);
+    if (k === 'list') return parseList(text, now);
+    if (k === 'baemin') return parseHome(text, now);
     return null;
   }
 
@@ -104,6 +158,7 @@
   function build(results) {
     var cp = results.filter(function (r) { return r && r.kind === 'coupang'; });
     var bm = results.filter(function (r) { return r && r.kind === 'baemin'; });
+    var ms = results.filter(function (r) { return r && r.kind === 'baemin_mission'; });
     var rows = [], notes = [], ok = true;
     if (cp.length) {
       var m = mergeCoupang(cp);
@@ -113,30 +168,58 @@
       else { notes.push('쿠팡 총 수입 ' + m.total.toLocaleString('ko-KR') + '원과 읽은 합 ' + m.sum.toLocaleString('ko-KR') + '원이 달라요. 빠진 줄이 있을 수 있으니 미션 보너스 화면도 같이 올려 보세요.'); ok = false; }
       if (!m.cntOk) { notes.push('건수 합이 총 건수와 달라요.'); ok = false; }
     }
-    bm.forEach(function (r) {
-      if (!r.amt) { notes.push('배민 수입을 못 읽었어요.'); ok = false; return; }
-      rows.push({ day: r.day, plat: '배민', cnt: r.cnt, amt: r.amt, promo: 0, dayKnown: false });
-      notes.push('배민 화면에는 날짜가 없어서 오늘로 넣었어요. 어제 탭이면 날짜를 고쳐 주세요.');
-    });
+    if (bm.length || ms.length) {
+      var list = bm.filter(function (r) { return r.src === 'list'; })[0], home = bm.filter(function (r) { return r.src === 'home'; })[0] || bm.filter(function (r) { return !r.src; })[0];
+      var base = list && list.amt ? list : home && home.amt ? home : null;
+      var promo = 0, word = '';
+      ms.forEach(function (r) { r.rows.forEach(function (x) { promo += x.amt; if (x.word) word = x.word; }); });
+      if (!base && !promo) { notes.push('배민 수입을 못 읽었어요.'); ok = false; }
+      else {
+        var day = base ? base.day : today(new Date()), dayKnown = !!(base && base.dayKnown);
+        if (!base) { var t = new Date(); if (word === '어제') t.setDate(t.getDate() - 1); day = today(t); dayKnown = !!word; }
+        var cnt = (list && list.cnt) || (home && home.cnt) || 0;
+        rows.push({ day: day, plat: '배민', cnt: cnt, amt: base ? base.amt : 0, promo: promo, dayKnown: dayKnown });
+        if (list && home && list.amt && home.amt && list.amt !== home.amt) { notes.push('배민 배달내역 합계 ' + list.amt.toLocaleString('ko-KR') + '원과 홈 수입 ' + home.amt.toLocaleString('ko-KR') + '원이 달라요. 확인해 주세요.'); ok = false; }
+        if (base && !dayKnown) notes.push('배민 화면에서 날짜를 못 찾아 ' + (word === '어제' ? '어제' : '오늘') + ' 날짜로 넣었어요. 아니면 날짜를 고쳐 주세요.');
+        if (!base) notes.push('배민 배달료(홈·배달내역 화면)는 읽지 못했어요. 미션만 넣었어요.');
+        if (promo) notes.push('배민 미션 ' + promo.toLocaleString('ko-KR') + '원은 화면에 보인 금액이에요. 완료한 미션인지 확인해 주세요.');
+      }
+    }
     return { rows: rows, notes: notes, ok: ok };
   }
 
   // ---- 브라우저에서만: 사진을 선명하게 하고 글자 읽기 ----
-  // 회색 작은 글씨(건수)가 흰 바탕에서 잘 안 읽히므로, 밝은 회색 이하를 검정으로 끌어내린다.
-  function prep(file) {
-    return createImageBitmap(file).then(function (bmp) {
-      var s = Math.min(1, 1600 / bmp.width), w = Math.round(bmp.width * s), h = Math.round(bmp.height * s);
-      var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-      var cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, w, h);
-      var im = cx.getImageData(0, 0, w, h), p = im.data;
-      for (var i = 0; i < p.length; i += 4) {
-        var v = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
-        v = v < 190 ? 0 : v > 235 ? 255 : (v - 190) * 255 / 45;
-        p[i] = p[i + 1] = p[i + 2] = v;
-      }
-      cx.putImageData(im, 0, 0);
-      return new Promise(function (ok) { cv.toBlob(ok, 'image/png'); });
-    });
+  // 배경 밝기를 기준으로 그보다 꽤 어두운 것은 검정으로 끌어내린다.
+  // 흰 바탕 캡처에서는 190~235 구간이 되어, 회색 작은 글씨(건수)도 또렷해진다. 카메라 사진은 배경이 덜 밝아서 구간이 같이 내려간다.
+  // 어두운 화면(다크 모드)은 먼저 뒤집는다.
+  function gray(bmp, maxw) {
+    var s = Math.min(1, maxw / bmp.width), w = Math.round(bmp.width * s), h = Math.round(bmp.height * s);
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, w, h);
+    return cv;
+  }
+  function filt(cv, mode) {
+    var cx = cv.getContext('2d', { willReadFrequently: true }), im = cx.getImageData(0, 0, cv.width, cv.height), p = im.data, n = p.length / 4, hist = new Array(256).fill(0), i, v;
+    for (i = 0; i < p.length; i += 4) { v = Math.round(0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]); p[i] = v; hist[v]++; }
+    function pct(q, h) { var c = 0; for (var k = 0; k < 256; k++) { c += h[k]; if (c >= n * q) return k; } return 255; }
+    var inv = pct(0.5, hist) < 100;
+    if (inv) { var h2 = new Array(256).fill(0); for (i = 0; i < 256; i++) h2[255 - i] = hist[i]; hist = h2; }
+    var lo, hi;
+    if (mode === 'auto') { lo = pct(0.02, hist); hi = pct(0.98, hist); } else { hi = pct(0.8, hist) - 20; lo = hi - 45; }
+    if (hi <= lo) hi = lo + 1;
+    for (i = 0; i < p.length; i += 4) {
+      v = p[i]; if (inv) v = 255 - v;
+      v = v <= lo ? 0 : v >= hi ? 255 : (v - lo) * 255 / (hi - lo);
+      p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255;
+    }
+    var out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
+    out.getContext('2d').putImageData(im, 0, 0);
+    return out;
+  }
+  function band(cv, y, h) {
+    var out = document.createElement('canvas'), k = 1.5; out.width = Math.round(cv.width * k); out.height = Math.round(h * k);
+    out.getContext('2d').drawImage(cv, 0, y, cv.width, h, 0, 0, out.width, out.height);
+    return out;
   }
 
   var worker = null;
@@ -156,12 +239,36 @@
     }).catch(function (e) { worker = null; throw e; });
     return worker;
   }
-  function read(file, onProg) {
-    return Promise.all([prep(file), getWorker(onProg)]).then(function (a) {
-      return a[1].recognize(a[0]);
-    }).then(function (r) { return r.data.text; });
+  function ocr(w, cv) { return w.recognize(cv).then(function (r) { return r.data.text; }); }
+
+  function complete(r) {
+    if (!r) return false;
+    if (r.kind === 'coupang') return !!r.total && r.days.length > 0;
+    if (r.kind === 'baemin_mission') return r.rows.length > 0;
+    if (r.src === 'list') return !!(r.amt && r.cnt && r.dayKnown);
+    return !!(r.amt && r.cnt);
   }
 
-  g.GolmokShot = { parse: parse, build: build, read: read, kind: kind };
+  // 1차: 화면 캡처용 보정으로 한 번 읽는다. 다 읽었으면 끝.
+  // 2차(사진이라 덜 읽힌 경우만): 다른 보정으로 한 번 더, 위·중간·아래 띠로 나눠 크게 해서 또 읽고, 글자를 모두 합쳐 다시 푼다.
+  // 띠가 겹치므로 같은 줄이 두 번 나올 수 있다. 해석 식이 같은 줄은 한 번만 센다.
+  function readParse(file, onProg) {
+    return Promise.all([createImageBitmap(file), getWorker(onProg)]).then(function (a) {
+      var base = gray(a[0], 1600), w = a[1], all = '';
+      return ocr(w, filt(base, 'stretch')).then(function (t1) {
+        all = t1; var r = parse(all);
+        if (complete(r)) return r;
+        var auto = filt(base, 'auto'), H = Math.round(base.height / 3) + 150, step = Math.round((base.height - H) / 2), seq = ocr(w, auto);
+        return seq.then(function (t) {
+          all += '\n' + t;
+          var chain = Promise.resolve();
+          [0, 1, 2].forEach(function (i) { chain = chain.then(function () { return ocr(w, band(auto, i * step, Math.min(H, base.height - i * step))); }).then(function (tt) { all += '\n' + tt; }); });
+          return chain;
+        }).then(function () { return parse(all); });
+      });
+    });
+  }
+
+  g.GolmokShot = { parse: parse, build: build, readParse: readParse, kind: kind };
   if (typeof module !== 'undefined' && module.exports) module.exports = g.GolmokShot;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

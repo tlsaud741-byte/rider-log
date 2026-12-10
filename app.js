@@ -658,8 +658,7 @@ $('#shotFile').onchange = async () => {
   try {
     for (let i = 0; i < files.length; i++) {
       msg.textContent = '읽는 중… (' + (i + 1) + '/' + files.length + ') 처음에는 글자 데이터를 받느라 1분쯤 걸려요.';
-      const text = await GolmokShot.read(files[i], m => { if (m.status === 'recognizing text') msg.textContent = '읽는 중… (' + (i + 1) + '/' + files.length + ') ' + Math.round(m.progress * 100) + '%'; });
-      results.push(GolmokShot.parse(text));
+      results.push(await GolmokShot.readParse(files[i], m => { if (m.status === 'recognizing text') msg.textContent = '읽는 중… (' + (i + 1) + '/' + files.length + ') ' + Math.round(m.progress * 100) + '%'; }));
     }
   } catch (err) { msg.textContent = '글자를 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.'; return; }
   const b = GolmokShot.build(results);
