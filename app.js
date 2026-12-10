@@ -1463,7 +1463,7 @@ function findVisits(pts, gaps = []) {
   if (GolmokHazard.placeBook(placeLoad(), done).added) placeSave();
   return R;
 }
-const visitKindText = v => v.kind === 'pickup' ? '식당 픽업 추정' : v.kind === 'delivery' ? '배달 추정' : v.kind === 'creep' ? '신호 앞에서 기어간 것 추정' : '픽업인지 배달인지 모름';
+const visitKindText = v => v.kind === 'pickup' ? '식당 픽업 추정' : v.kind === 'delivery' ? '배달 추정' : v.kind === 'creep' ? '걸은 흔적 없음(신호 앞 기어감·폰 두고 간 픽업)' : '픽업인지 배달인지 모름';
 
 /* ---------- 지도 ---------- */
 let map, layer, hexLayer, meLayer, meDot = null, meRing = null, meWatchId = null, meWant = false, live = null, mapBounds = null;

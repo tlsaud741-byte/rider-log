@@ -639,10 +639,10 @@
       var v = all[i], sc = 0, why = [];
       var tkey = String(v.trip);
       if (!(tkey in firstOf)) { firstOf[tkey] = v.t; sc += 0.5; why.push('운행 첫 정차'); }
-      if (v.sec >= PICKUP_DWELL_SEC) { sc += 2; why.push('4분 넘게 머묾'); }
-      else if (v.sec >= 150) { sc += 1; why.push('2분 반 넘게 머묾'); }
-      else if (v.sec <= 140 && v.src !== 'wait') { sc -= 1; why.push('짧게 머묾'); }
-      if (v.src === 'wait') { sc += 1.5; why.push('걷지 않고 기다림'); }
+      /* 12/10 실제 주문 시각과 맞춰 보니 걸어서 다녀온 방문은 4~5분 머문 배달도 많았다(머문 시간은 픽업 증거가 아님).
+         걷지 않고 오래 기다린 곳만 픽업 쪽으로 본다. */
+      if (v.src === 'wait') { sc += 1.5; why.push('걷지 않고 기다림'); if (v.sec >= 150) { sc += 1; why.push('2분 반 넘게'); } }
+      else if (v.vibm != null && v.vibm < 0.35 && v.wsec != null && v.wsec >= 0.5 * v.walk / 1.3) { sc += 1; why.push('폰을 오토바이에 두고 다녀옴'); }
       /* 걸은 증거: 걷는 속도로 간 초가 충분한가·폰이 사람과 같이 흔들렸나. 0이면 신호 앞에서 기어간 것일 수 있다 */
       var ev = 0;
       if (v.src !== 'wait' && v.wsec != null) {
@@ -650,7 +650,7 @@
         if (v.wsec >= 0.5 * v.walk / 1.3) ev++;
         if (v.vibm != null && v.vibm >= 0.6) ev++;
         v.ev = ev;
-        if (ev === 0 && v.sec < 150) { v.kind = 'creep'; v.pscore = 0; v.conf = '보통'; v.kwhy = '걸은 흔적 없음(신호 앞에서 앞으로 간 것 추정)'; v.src = v.src || 'walk'; continue; }
+        if (ev === 0 && v.sec < 150) { v.kind = 'creep'; v.pscore = 0; v.conf = '보통'; v.kwhy = '걸은 흔적 없음(신호 앞에서 기어간 것, 또는 폰을 두고 다녀온 픽업)'; v.src = v.src || 'walk'; continue; }
         if (ev === 1) { sc -= 0.5; why.push('걸은 흔적 약함'); }
       }
       var rep = placeRepeat(c.places, v);
