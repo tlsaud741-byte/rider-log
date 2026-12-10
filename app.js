@@ -274,7 +274,8 @@ $('#updGo').onclick = () => {
   const r = Android.installUpdate(UPD.url);
   if (r === 'perm') toast('이 앱의 "앱 설치 허용"을 켜고 돌아와 다시 눌러 주세요.', 7000);
   else if (r === 'ok') toast('받는 중이에요. 끝나면 설치 화면이 떠요. 설치하면 기록은 그대로예요.', 7000);
-  else toast('업데이트를 시작하지 못했어요. 자료 탭의 다운로드 주소로 받아 주세요.', 7000);
+  else if (String(r).startsWith('browser:')) toast('브라우저로 받아요. 받은 파일을 눌러 설치해 주세요. (' + String(r).slice(8, 90) + ')', 9000);
+  else toast('업데이트를 시작하지 못했어요 (' + String(r).slice(0, 60) + '). 자료 탭의 다운로드 주소로 받아 주세요.', 9000);
 };
 $('#updX').onclick = () => { $('#updBar').hidden = true; UPD.closed = UPD.build; };
 setTimeout(() => checkUpdate(true), 4000);

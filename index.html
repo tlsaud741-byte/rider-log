@@ -183,7 +183,7 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 .good .go.off{background:#12141A;color:var(--mut)}
 .good .ptag{font-size:11px;color:var(--dim)}
 .leaflet-tile{outline:1px solid transparent}
-.updBar{position:sticky;top:0;z-index:480;display:flex;align-items:center;gap:8px;background:var(--lime);color:var(--ink-on);padding:10px 12px;font-weight:800;font-size:15px}.updBar span{flex:1}.updBar button{min-height:40px;border:0;border-radius:12px;padding:0 14px;font-weight:800;background:#14180A;color:var(--lime)}.updBar #updX{background:transparent;color:var(--ink-on);padding:0 8px}
+.updBar{position:sticky;top:0;z-index:480;display:flex;align-items:center;gap:8px;background:var(--lime);color:var(--ink-on);padding:10px 12px;font-weight:800;font-size:15px}.updBar button{min-height:40px;border:0;border-radius:12px;padding:0 14px;font-weight:800;background:#14180A;color:var(--lime)}.updBar #updX{background:transparent;color:var(--ink-on);padding:0 8px}
 .hexTip{background:#1E2128;color:#F4F5F7;border:0;font-weight:700}
 #hexBtn[aria-pressed="false"]{opacity:.55}
 .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(1.08)}
@@ -216,7 +216,7 @@ a{color:var(--lime)}
  <div id="stat"><span class="pill" id="pGps">GPS 대기</span><span class="pill" id="pSen">센서 꺼짐</span></div>
 </header>
 <div class="kgpop" id="kgPop" hidden></div>
-<div class="updBar" id="updBar" hidden><span id="updTxt"></span><button id="updGo" type="button">업데이트</button><button id="updX" type="button" aria-label="닫기">✕</button></div>
+<div class="updBar" id="updBar" hidden><b id="updTxt" style="flex:1 1 auto;color:#14180A;-webkit-text-fill-color:#14180A">새 버전이 나왔어요</b><button id="updGo" type="button">업데이트</button><button id="updX" type="button" aria-label="닫기">✕</button></div>
 <main>
 
 <section class="tab" id="t-rec">
