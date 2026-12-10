@@ -1890,6 +1890,7 @@ async function rideReport(id) {
     sh.onclick = e => { if (e.target === sh) res('close'); };
   });
   sh.classList.remove('show');
+  renderIncome().catch(() => { });
   if (pick === 'close') return;
   const other = pick === 'inc' ? $('#addSheet') : $('#bragSheet');
   if (pick === 'inc') openAdd(); else openBrag(dayKey(tr.t));

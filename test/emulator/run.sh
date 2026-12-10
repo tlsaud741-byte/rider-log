@@ -67,17 +67,10 @@ adb shell input swipe 540 1500 540 2200 550; sleep 1; shot 08d-door-hint-top
 tap "전체" 0.89 0.875; tap "자료 줄" 0.5 0.27; adb shell input swipe 540 1700 540 900 900; sleep 2; shot 08e-door-card
 tap "지도" 0.70 0.875; sleep 5; shot 08f-door-map
 
-# 운행 마침 리포트: 운행 탭에서 REC 를 길게 눌러 끝내면 리포트가 떠야 한다
-# (입구 안내 카드 때문에 REC 위치가 바뀌므로, 화면을 올린 뒤 사진에서 라임색 원을 찾아 누른다)
-tap "운행" 0.5 0.875; adb shell input swipe 540 1700 540 1100 900; sleep 2; shot 09pre-rec
-XY=$(python3 test/emulator/find_rec.py "$OUT/09pre-rec.png"); echo "REC 위치: ${XY:-못 찾음}" >> "$LOG"
-[ -n "$XY" ] || XY="540 1500"
-set -- $XY; adb shell input swipe $1 $2 $1 $2 1800; sleep 8; shot 09-report
-adb shell input swipe 540 2000 540 1000 900; sleep 2; shot 09b-report-bottom
-adb shell input tap 540 120; sleep 3; shot 09c-after-report
-
 # 예전 화면으로 바꾸기: 전체 탭의 '화면 모양' 고르기 → 아래 화살표 두 번·확인 키
+# (기록 중인 채로 한다. 가상 폰에서는 기록 끝내기를 누르면 가상 폰 전체가 멈춰서 — 리포트를 꺼도 똑같음 — 운행 마침 리포트는 컴퓨터 브라우저에서 확인한다)
 tap "전체" 0.89 0.875; adb shell input tap 540 1308; sleep 2; shot 10a-ui-select
 adb shell input keyevent 20; adb shell input keyevent 20; adb shell input keyevent 66; sleep 3; shot 10b-old-ui
+tap "자료" 0.89 0.875; shot 10c-old-data
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && bad "앱 오류 로그 있음" || ok "앱 오류 없음"
