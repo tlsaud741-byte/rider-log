@@ -35,7 +35,8 @@ tap "자료" 0.89 0.875; shot 02-data; dump 02-data
 has 02-data "내려받기" && ok "자료 탭에 다운로드 카드가 보인다" || bad "자료 탭에 다운로드 카드가 안 보인다"
 
 tap "기록" 0.30 0.875; shot 03-rec; dump 03-rec
-tap "REC" 0.5 0.45; sleep 6; shot 04-rec-on; dump 04-rec-on
+tap "REC" 0.5 0.755; sleep 8; shot 04-rec-on; dump 04-rec-on
+adb shell input swipe 540 1500 540 500 400; sleep 2; shot 04b-rec-scrolled
 has 04-rec-on "일시정지" && ok "기록 중 일시정지 버튼이 보인다" || bad "일시정지 버튼이 안 보인다"
 tap "일시정지" 0.5 0.62; sleep 2; shot 05-paused; dump 05-paused
 has 05-paused "다시 시작" && ok "일시정지가 눌렸다 (다시 시작 표시)" || bad "일시정지가 안 눌렸다"
