@@ -10,21 +10,12 @@ def fix(x, y, mps):
     kn = mps * 1.943844
     subprocess.run(['adb', 'emu', 'geo', 'fix', '%.7f' % (LON0 + x * LON), '%.7f' % (LAT0 + y * M), '20', '8', '%.2f' % kn], capture_output=True)
     time.sleep(1)
-def accel(y):
-    subprocess.run(['adb', 'emu', 'sensor', 'set', 'acceleration', '0:%.2f:9.81' % y], capture_output=True)
 def walk(a, b, v):
-    # 걸을 때는 폰이 흔들린다 (가상 폰 센서는 가만히 있으면 0이라 '폰을 오토바이에 두고 감'으로 보인다)
     d = math.hypot(b[0] - a[0], b[1] - a[1]); n = max(1, round(d / v))
-    for i in range(1, n + 1):
-        accel(3 if i % 2 else -3)
-        fix(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, v)
-    accel(0)
+    for i in range(1, n + 1): fix(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, v)
     return b
 step = sys.argv[1]
 if step == 'lost':
-    # 방문 감지 v2: 운행 첫 정차는 픽업으로 보기 쉬워서, 먼저 식당에서 기다린 정차(150초)를 넣는다
-    for i in range(60, 25, -1): fix(-i * 8, 0, 8)
-    for _ in range(150): fix(-200, 0, 0)
     for i in range(25, 0, -1): fix(-i * 8, 0, 8)
     for _ in range(4): fix(0, 0, 0)
     c = (0, 0)
