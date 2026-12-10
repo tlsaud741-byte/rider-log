@@ -38,9 +38,9 @@ tap "기록" 0.30 0.875; shot 03-rec; dump 03-rec
 tap "REC" 0.5 0.755; sleep 8; shot 04-rec-on; dump 04-rec-on
 adb shell input swipe 540 1500 540 500 400; sleep 2; shot 04b-rec-scrolled
 has 04-rec-on "일시정지" && ok "기록 중 일시정지 버튼이 보인다" || bad "일시정지 버튼이 안 보인다"
-tap "일시정지" 0.5 0.62; sleep 2; shot 05-paused; dump 05-paused
+tap "일시정지" 0.5 0.535; sleep 2; shot 05-paused; dump 05-paused
 has 05-paused "다시 시작" && ok "일시정지가 눌렸다 (다시 시작 표시)" || bad "일시정지가 안 눌렸다"
-tap "다시 시작" 0.5 0.62; sleep 2; shot 06-resumed; dump 06-resumed
+tap "다시 시작" 0.5 0.535; sleep 2; shot 06-resumed; dump 06-resumed
 has 06-resumed "일시정지" && ok "다시 시작이 눌렸다" || bad "다시 시작이 안 눌렸다"
 
 tap "지도" 0.5 0.875; sleep 4; shot 07-map; dump 07-map
