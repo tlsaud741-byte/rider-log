@@ -659,6 +659,47 @@ $('#iSave').onclick = async () => {
   await put('income', { t: tOf(k), day: k, kind: 'inc', plat, cnt, amt, promo, memo: $('#iMemo').value.trim() });
   $('#iAmt').value = $('#iPromo').value = $('#iMemo').value = ''; $('#iCnt').value = 1; toast(plat + ' ' + won(amt + promo) + '원 저장'); renderIncome();
 };
+/* 스크린샷 수입 입력: 읽기는 shot.js, 저장 전에 사용자가 고친다 */
+let shotRows = [];
+function paintShot() {
+  $('#shotRows').innerHTML = shotRows.map((r, i) => '<li style="display:block"><b>' + esc(r.plat) + '</b> <input type="date" data-i="' + i + '" data-f="day" value="' + esc(r.day) + '" style="width:auto">'
+    + '<div class="row"><div><label>건수</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="cnt" value="' + r.cnt + '"></div>'
+    + '<div><label>배달료(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="amt" value="' + r.amt + '"></div>'
+    + '<div><label>보너스(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="promo" value="' + r.promo + '"></div></div></li>').join('');
+}
+$('#shotBtn').onclick = () => $('#shotFile').click();
+$('#shotRows').oninput = e => { const t = e.target, r = shotRows[Number(t.dataset.i)]; if (!r) return; r[t.dataset.f] = t.dataset.f === 'day' ? t.value : (Number(t.value) || 0); };
+$('#shotNo').onclick = () => { shotRows = []; $('#shotOut').hidden = true; $('#shotMsg').textContent = ''; };
+$('#shotFile').onchange = async () => {
+  const files = [...$('#shotFile').files]; $('#shotFile').value = ''; if (!files.length) return;
+  const msg = $('#shotMsg'); $('#shotOut').hidden = true;
+  const results = [];
+  try {
+    for (let i = 0; i < files.length; i++) {
+      msg.textContent = '읽는 중… (' + (i + 1) + '/' + files.length + ') 처음에는 글자 데이터를 받느라 1분쯤 걸려요.';
+      const text = await GolmokShot.read(files[i], m => { if (m.status === 'recognizing text') msg.textContent = '읽는 중… (' + (i + 1) + '/' + files.length + ') ' + Math.round(m.progress * 100) + '%'; });
+      results.push(GolmokShot.parse(text));
+    }
+  } catch (err) { msg.textContent = '글자를 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.'; return; }
+  const b = GolmokShot.build(results);
+  if (!b.rows.length) { msg.textContent = '배민·쿠팡 수입 화면을 찾지 못했어요. "내 수입" 화면이나 배민 홈 화면을 캡처해 주세요.'; return; }
+  shotRows = b.rows; paintShot();
+  msg.textContent = (b.ok ? '✅ ' : '⚠️ ') + b.notes.join(' ') + ' 숫자를 눈으로 확인하고 저장하세요.';
+  $('#shotOut').hidden = false;
+};
+$('#shotSave').onclick = async () => {
+  let n = 0;
+  for (const r of shotRows) {
+    if (!r.amt && !r.promo) continue;
+    const k = r.day || today();
+    // 같은 날 같은 앱을 스크린샷으로 또 넣으면 먼저 넣은 것을 바꾼다 (두 번 세지 않게)
+    for (const o of await dayRange('income', k)) if (o.kind === 'inc' && o.plat === r.plat && o.memo === '스크린샷') await del('income', o.id);
+    await put('income', { t: tOf(k), day: k, kind: 'inc', plat: r.plat, cnt: r.cnt || 0, amt: r.amt || 0, promo: r.promo || 0, memo: '스크린샷' });
+    n++;
+  }
+  shotRows = []; $('#shotOut').hidden = true; $('#shotMsg').textContent = '';
+  toast(n + '일치 수입을 저장했어요.'); renderIncome();
+};
 $('#cSave').onclick = async () => {
   const amt = Number($('#cAmt').value); if (!amt) { toast('금액을 적어 주세요.'); return; }
   const k = $('#iDate').value || today();
