@@ -189,9 +189,11 @@ function showGap(ms) { const e = $('#gapWarn'); e.hidden = false; e.innerHTML = 
 /* ---------- 안드로이드 앱: 기록은 앱의 백그라운드 서비스가 맡음 ---------- */
 let syncT = null;
 const nstat = () => { try { return JSON.parse(Android.status()); } catch (e) { return {}; } };
+let drainNewest = 0; // 이번에 넘어온 위치 중 가장 새것 (폰 시계와 GPS 시계가 달라도 비교되게 같은 묶음 안에서 잰다)
 async function syncNative() {
   let arr = [];
   try { arr = JSON.parse(Android.drain()); } catch (e) { return; }
+  drainNewest = 0; for (const x of arr) if (x.k === 'p' && x.t > drainNewest) drainNewest = x.t;
   for (const x of arr) {
     const k = x.k; delete x.k;
     if (k === 'p') { buf.push(x); S.last = x; S.fix = { lat: x.lat, lon: x.lon, acc: x.acc, t: x.t }; meSet(S.fix); if (live) live.addPoint(x); noteFix(x); }
@@ -1631,7 +1633,7 @@ function doorText(d, here) {
 }
 function doorCheck(pt) {
   if (!S.rec || !doorOn() || !pt || pt.acc > 40) return;
-  if (Date.now() - pt.t > 120000) return; // 화면이 꺼져 있던 동안 쌓인 지난 위치로는 알리지 않는다
+  if (drainNewest && drainNewest - pt.t > 120000) return; // 화면이 꺼져 있던 동안 쌓였다가 한꺼번에 넘어온 지난 위치로는 알리지 않는다
   if (!(typeof pt.spd === 'number' && pt.spd < 2.5)) return;
   const d = GolmokHazard.nearDoor(doorLoad(), pt);
   if (!d || Date.now() - (doorHintAt[d.id] || 0) < 15 * 60000) return;
