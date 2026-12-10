@@ -16,9 +16,11 @@ tap(){ local text="$1" fx="$2" fy="$3"
     local sz; sz=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); local w=${sz%x*} h=${sz#*x}
     c="$(python3 -c "print(int($w*$fx), int($h*$fy))")"; echo "(좌표로 누름: $text $c)" >> "$LOG"
   fi
-  adb shell input tap $c; sleep 2; }
+  adb shell input tap $c; sleep 4; }
 
 adb wait-for-device
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb install -r "$APK" >/dev/null 2>&1 && ok "APK 설치" || { bad "APK 설치"; exit 1; }
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done

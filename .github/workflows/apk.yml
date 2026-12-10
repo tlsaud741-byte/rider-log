@@ -85,6 +85,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash test/emulator/run.sh apk/app-release.apk shots
       - name: 화면 사진 올리기 (emu-shots 브랜치)
         if: always()
