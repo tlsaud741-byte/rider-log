@@ -31,10 +31,10 @@ shot 01-home; dump 01-home
 
 # 정산 보기(일·주·월·년): 천천히 끌어 올린 뒤 위쪽 버튼 줄을 눌러 본다 (좌표는 411dp 폭 기준 계산값)
 shot 01a-top; adb shell input swipe 540 1700 540 1225 1500; sleep 2; shot 01b-stl-month
-adb shell input tap 423 550; sleep 2; shot 01c-stl-week
-adb shell input tap 192 550; sleep 2; shot 01d-stl-day
-adb shell input tap 887 550; sleep 2; shot 01e-stl-year
-adb shell input tap 657 550; sleep 2
+adb shell input tap 423 450; sleep 2; shot 01c-stl-week
+adb shell input tap 192 450; sleep 2; shot 01d-stl-day
+adb shell input tap 887 450; sleep 2; shot 01e-stl-year
+adb shell input tap 657 450; sleep 2
 adb shell input swipe 540 1700 540 700 1500; sleep 2; shot 01f-stl-cal
 adb shell input swipe 540 1700 540 400 1500; sleep 2; shot 01g-scroll2
 adb shell input swipe 540 1700 540 400 1500; sleep 2; shot 01h-scroll3

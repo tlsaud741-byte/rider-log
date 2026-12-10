@@ -764,7 +764,7 @@ async function renderDash() {
   $('#weekNote').hidden = weekGross > 0;
 }
 /* ===== 정산 보기: 일·주·월·년 (같은 자료를 기준만 바꿔 보여 준다. 새 저장 자료는 주간 목표 'gWeek' 하나뿐) ===== */
-let stlP = localStorage.getItem('stlP') || 'month', stlOff = 0, stlM = 'amt', stlPromo = true, stlSel = '';
+let stlP = localStorage.getItem('stlP') || 'month', stlF = 'all', stlOff = 0, stlM = 'amt', stlPromo = true, stlSel = '';
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pcol = p => ({ '배민': '#2AC1BC', '쿠팡이츠': '#5B9DFF' }[p] || '#9AA0A8');
 const kOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -806,13 +806,14 @@ function stlPlatRows(o) {
 async function renderStl() {
   const box = $('#stlBody'); if (!box) return;
   $$('#stlP button').forEach(b => b.classList.toggle('sel', b.dataset.v === stlP));
+  $$('#stlF button').forEach(b => b.classList.toggle('sel', b.dataset.f === stlF));
   const { a, b, label, base } = stlSpan();
   $('#stlLbl').textContent = label; $('#stl').classList.toggle('off', stlOff !== 0);
   $('#stlNext').disabled = stlOff >= 0;
   const [rows, trips] = await Promise.all([range('income'), range('trips', a.getTime(), b.getTime() + 864e5 - 1)]);
   const map = {};
   for (const r of rows) {
-    if (r.kind === 'cost') continue;
+    if (r.kind === 'cost' || (stlF !== 'all' && r.plat !== stlF)) continue;
     const k = r.day || dayKey(r.t), x = map[k] ||= { a: 0, p: 0, c: 0, byP: {}, list: [] }, q = x.byP[r.plat] ||= { a: 0, p: 0, c: 0 };
     x.a += r.amt || 0; x.p += r.promo || 0; x.c += r.cnt || 0; q.a += r.amt || 0; q.p += r.promo || 0; q.c += r.cnt || 0; x.list.push(r);
   }
@@ -840,7 +841,7 @@ async function renderStl() {
     for (let i = 0; i < first; i++) h += '<span></span>';
     for (let i = 1; i <= n; i++) {
       const k = kOf(new Date(a.getFullYear(), a.getMonth(), i)), v = vals[i - 1], dw = (first + i - 1) % 7;
-      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><i style="opacity:' + (v ? (0.10 + 0.36 * v / mx).toFixed(2) : 0) + '"></i><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em><strong>' + stlFmt(v) + '</strong></button>';
+      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><i style="opacity:' + (v ? (0.10 + 0.36 * v / mx).toFixed(2) : 0) + '"></i><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em>' + (map[k] ? '<span class="dt">' + Object.keys(map[k].byP).map(p => '<span style="background:' + pcol(p) + '"></span>').join('') + '</span>' : '') + '<strong>' + stlFmt(v) + '</strong></button>';
     }
     h += '</div>';
     if (stlSel && map[stlSel] && stlSel >= kOf(a) && stlSel <= kOf(b)) {
@@ -858,7 +859,7 @@ async function renderStl() {
   } else {
     const y = a.getFullYear(), mAgg = yy => [...Array(12)].map((_, m) => stlAgg(map, new Date(yy, m, 1), new Date(yy, m + 1, 0)));
     // 작년 자료는 범위 밖일 수 있으니 따로 모은다
-    const all = {}; for (const r of rows) { if (r.kind === 'cost') continue; const k = r.day || dayKey(r.t), x = all[k] ||= { a: 0, p: 0, c: 0, byP: {} }; x.a += r.amt || 0; x.p += r.promo || 0; x.c += r.cnt || 0; }
+    const all = {}; for (const r of rows) { if (r.kind === 'cost' || (stlF !== 'all' && r.plat !== stlF)) continue; const k = r.day || dayKey(r.t), x = all[k] ||= { a: 0, p: 0, c: 0, byP: {} }; x.a += r.amt || 0; x.p += r.promo || 0; x.c += r.cnt || 0; }
     const cur = [...Array(12)].map((_, m) => stlAgg(all, new Date(y, m, 1), new Date(y, m + 1, 0))), prev = [...Array(12)].map((_, m) => stlAgg(all, new Date(y - 1, m, 1), new Date(y - 1, m + 1, 0)));
     const v = x => stlVal({ a: x.a, p: x.p, c: x.c }), mx = Math.max(...cur.map(v), ...prev.map(v), 1);
     const tot = arr => arr.reduce((s, x) => ({ a: s.a + x.a, p: s.p + x.p, c: s.c + x.c }), { a: 0, p: 0, c: 0 });
@@ -875,8 +876,9 @@ async function renderStl() {
   box.innerHTML = h;
 }
 $('#stl').addEventListener('click', e => {
-  const t = e.target.closest('[data-act],#stlNext,#stlPrev,#stlNow,#stlP button'); if (!t) return;
+  const t = e.target.closest('[data-act],#stlNext,#stlPrev,#stlNow,#stlP button,#stlF button'); if (!t) return;
   if (t.id === 'stlNext') stlOff++; else if (t.id === 'stlPrev') stlOff--; else if (t.id === 'stlNow') { stlOff = 0; stlSel = ''; }
+  else if (t.parentElement && t.parentElement.id === 'stlF') { stlF = t.dataset.f; stlSel = ''; }
   else if (t.parentElement && t.parentElement.id === 'stlP') { stlP = t.dataset.v; stlOff = 0; stlSel = ''; localStorage.setItem('stlP', stlP); }
   else {
     const a = t.dataset.act;
@@ -909,7 +911,8 @@ async function renderPay() {
     const o = (by[p] ||= {})[r.plat] ||= 0; by[p][r.plat] = o + (r.amt || 0) + (r.promo || 0);
   }
   const days = Object.keys(by).sort();
-  if (!days.length) { box.hidden = true; return; }
+  if (!days.length) { box.hidden = true; $('#topRow').classList.add('one'); return; }
+  $('#topRow').classList.remove('one');
   let total = 0;
   const lbl = k => { const d = new Date(dayStart(k)), n = Math.round((d - new Date(dayStart(tk))) / 864e5); return n === 0 ? '오늘지급' : (d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' + DOW[d.getDay()]; };
   const rowsH = days.map(k => { const sum = Object.values(by[k]).reduce((s, g) => s + stlDed(g).pay, 0); total += sum; return '<div class="pr"><span>' + lbl(k) + '</span><b>' + won(sum) + '</b></div>'; }).join('');
