@@ -615,7 +615,7 @@ async function renderToday() {
   if (S.rec) dist += 0; // 진행 중 거리는 위 숫자판에
   const sum = inc.filter(x => x.kind !== 'cost').reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0);
   const typed = inc.reduce((a, b) => a + (b.cnt || 0), 0);
-  const cnt = typed || GolmokHazard.deliveryCount(findVisits(pts, gaps));
+  const cnt = typed; // 정산에 등록한 건수만 쓴다 (자동 추정은 틀릴 수 있어 숫자로 내세우지 않는다)
   kgRecUI(dist + (S.rec ? S.dist : 0)); kgIncUI(dist + (S.rec ? S.dist : 0));
   $('#dDist').textContent = (dist / 1000).toFixed(1); $('#dTime').textContent = hms(ms); $('#dInc').textContent = won(sum);
   $('#nStop').textContent = stops.length;
@@ -1046,7 +1046,7 @@ async function bragData(k) {
   const mt = await range('trips', mf, dayStart(k) + 864e5 - 1);
   const segs = {}; for (const p of good) (segs[p.trip] ||= []).push(p);
   const tdist = trips.reduce((a, t) => a + (t.dist || 0), 0);
-  return { k, dist: tdist || dist, ms, vmax: analyze(pts).vmax, cnt: typed || GolmokHazard.deliveryCount(findVisits(pts, gaps)), gross: ins.reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), month: mt.reduce((a, t) => a + (t.dist || 0), 0), segs: Object.values(segs), mon: d0.getMonth() + 1 };
+  return { k, dist: tdist || dist, ms, vmax: analyze(pts).vmax, cnt: typed, gross: ins.reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), month: mt.reduce((a, t) => a + (t.dist || 0), 0), segs: Object.values(segs), mon: d0.getMonth() + 1 };
 }
 function pathCum(seg) {
   const c = [0];
