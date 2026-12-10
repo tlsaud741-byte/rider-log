@@ -205,6 +205,45 @@ a{color:var(--lime)}
 @keyframes grow{from{transform:scaleY(.2)}to{transform:none}}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 10px rgba(198,255,61,.14),0 16px 40px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 16px rgba(198,255,61,.28),0 16px 40px rgba(0,0,0,.45)}}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+/* ===== 새 화면(ui2): body.ui2 일 때만. 예전 화면은 아래 규칙이 하나도 안 걸린다 ===== */
+body:not(.ui2) nav .n2{display:none}
+body.ui2 nav .n1{display:none}
+nav .recC{position:relative;color:var(--ink)}
+nav .recC .recDot{width:58px;height:58px;margin-top:-26px;border-radius:50%;background:var(--lime);color:var(--ink-on);display:grid;place-items:center;box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 0 5px var(--bg)}
+nav .recC .recDot svg{width:28px;height:28px}
+nav .recC.sel{color:var(--lime)}
+body.is-rec nav .recC .recDot{animation:recRing 1.6s ease-out infinite}
+body.is-rec nav .recC span{color:var(--lime)}
+@keyframes recRing{0%{box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 0 5px var(--bg),0 0 0 5px rgba(198,255,61,.55)}100%{box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 0 5px var(--bg),0 0 0 18px rgba(198,255,61,0)}}
+.hHero{padding:18px 16px}
+.hNet{display:block;font-size:clamp(40px,12vw,56px);line-height:1.05;letter-spacing:-.045em;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;margin:2px 0 4px}
+.hStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.hStats div{text-align:center}
+.hStats b{display:block;font-size:clamp(16px,4.8vw,20px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em;white-space:nowrap}
+.hStats span,.rGrid span{display:block;font-size:12px;color:var(--mut);font-weight:600;margin-top:2px}
+.hQuick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.hQuick button{min-height:78px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:14px;padding:8px 4px}
+.hQuick button:not(.pri){background:linear-gradient(180deg,var(--card2),var(--card));color:var(--ink);border:1px solid var(--line)}
+.hQuick button:not(.pri) svg{color:var(--lime)}
+#hPay .pr{font-size:15px;padding:4px 0}#hPay .pr b{font-size:16px;color:var(--ink)}#hPay .pr.tot{border-top:1px solid var(--line);margin-top:6px;padding-top:8px}#hPay .pr.tot b{color:var(--lime)}
+.allRow{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 28px 14px 2px;color:var(--ink);position:relative;min-height:64px}
+.allRow:first-of-type{border-top:0}
+.allRow::after{content:"›";position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:26px;color:var(--dim)}
+.allRow b{font-size:17px}.allRow small{color:var(--mut);font-size:13px;margin-top:2px}
+.liveDock{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:640;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px;border-radius:16px;background:#1A2210;color:var(--ink);border:1px solid rgba(198,255,61,.45);box-shadow:0 10px 26px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+.liveDock[hidden]{display:none}
+.liveDock i{width:10px;height:10px;border-radius:50%;background:var(--lime);animation:blink 1.15s ease-in-out infinite;flex:none}
+.liveDock b{color:var(--lime);font-size:15px}.liveDock span{font-weight:800;font-size:15px}
+.liveDock em{margin-left:auto;font-style:normal;font-weight:800;color:var(--lime);font-size:14px}
+body.dock .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
+.rpt .hi{margin:0}
+.rMap{display:block;width:100%;height:auto;aspect-ratio:320/170;background:#101318;border-radius:16px;border:1px solid var(--line);margin:4px 0 12px}
+.rBig b{font-size:clamp(46px,14vw,64px);font-weight:800;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1}
+.rBig span{margin-left:6px;color:var(--mut);font-weight:700}
+.rGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 6px}
+.rGrid div{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+.rGrid b{display:block;font-size:clamp(17px,5vw,22px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.rpt .kg{margin-top:10px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* 정산 보기 */
@@ -397,6 +436,35 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 <div class="kgpop" id="kgPop" hidden></div>
 <main>
 
+<section class="tab" id="t-home">
+ <div class="card hHero">
+  <span class="hi">오늘 실수령</span>
+  <b id="hNet" class="hNet">0원</b>
+  <span class="mut" id="hSub">수입을 적으면 세금·보험을 뺀 금액이 보여요</span>
+  <div class="hStats">
+   <div><b id="hKm">0.0</b><span>km</span></div>
+   <div><b id="hTime">0:00</b><span>운행 시간</span></div>
+   <div><b id="hHour">–</b><span>시간당</span></div>
+   <div><b id="hCnt">0</b><span>배달(건)</span></div>
+  </div>
+ </div>
+ <div class="hQuick">
+  <button type="button" class="pri" id="hRide"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg><span id="hRideLbl">운행 시작</span></button>
+  <button type="button" id="hAdd"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>수입 넣기</span></button>
+  <button type="button" id="hBrag"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="m4 16 5-5 4 4 2-2 5 5"/><circle cx="15.5" cy="9.5" r="1.4"/></svg><span>기록 이미지</span></button>
+ </div>
+ <div class="card" id="hGoalCard">
+  <h2>오늘 km 목표</h2>
+  <div class="goal kg" id="hGoal" hidden><div class="bar"><i id="hGoalBar"></i></div><p id="hGoalTxt"></p></div>
+  <p class="mut" id="hGoalHint">하루에 몇 km 달릴지 정하면 여기서 얼마나 왔는지 보여 드려요. <a href="#" id="hGoalGo">목표 정하기</a></p>
+ </div>
+ <div class="card"><h2>들어올 돈</h2><div id="hPay"></div></div>
+ <div class="card">
+  <div class="weekTop"><div><span class="mut">이번 주 수입</span><b id="hWeek">0원</b></div><span id="hWeekDelta" class="delta" hidden></span></div>
+  <div class="bars" id="hBars" role="img" aria-label="이번 주 요일별 수입"></div>
+ </div>
+</section>
+
 <section class="tab" id="t-rec">
  <div class="card warn" id="gapWarn" hidden></div>
  <div class="card doorHint" id="doorHint" hidden role="status" aria-live="polite"></div>
@@ -578,8 +646,27 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
  <p class="mut" style="margin-top:12px;font-size:13px">가격과 재고는 쿠팡에서 바뀔 수 있어요. 구매·배송·환불은 쿠팡에서 처리돼요. 이 앱을 통해 사도 구매자가 내는 가격은 같아요.</p>
 </section>
 
+<section class="tab" id="t-all">
+ <div class="card allList">
+  <h2>전체</h2>
+  <button type="button" class="allRow" data-go="shop"><b>용품</b><small>라이더 용품 모음</small></button>
+  <button type="button" class="allRow" data-go="data"><b>자료·내보내기</b><small>파일 저장, 블랙박스, 입구 노트, 앱 받기</small></button>
+  <button type="button" class="allRow" data-go="inc"><b>정산 자세히</b><small>일·주·월·년, 세금·보험 설정, 내역</small></button>
+ </div>
+ <div class="card">
+  <h2>화면 모양</h2>
+  <select class="uiSel" aria-label="화면 모양"><option value="2">새 화면 (홈 · 가운데 운행 버튼)</option><option value="1">예전 화면</option></select>
+  <p class="mut">언제든 바꿀 수 있어요. 기록과 수입 자료는 그대로예요.</p>
+ </div>
+</section>
+
 <section class="tab" id="t-data">
  <div class="adslot web-only" data-slot="data"></div>
+ <div class="card">
+  <h2>화면 모양</h2>
+  <select class="uiSel" aria-label="화면 모양"><option value="2">새 화면 (홈 · 가운데 운행 버튼)</option><option value="1">예전 화면</option></select>
+  <p class="mut">언제든 바꿀 수 있어요. 기록과 수입 자료는 그대로예요.</p>
+ </div>
  <div class="card" id="apkCard">
   <h2>안드로이드 앱 받기·업데이트</h2>
   <p class="mut">누르면 최신 앱을 내려받아요. 받은 파일을 눌러 설치하면 기록은 그대로 남아요. 새 버전이 나와도 주소는 늘 같아요. (<b>앱 안 업데이트가 안 될 때</b>도 여기서 받으세요.)</p>
@@ -664,27 +751,60 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 </main>
 
 <nav>
+ <button data-t="home" class="n2" type="button">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg>
+  <span>홈</span>
+ </button>
  <button data-t="inc" class="sel" type="button" aria-current="page">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>
   <span>정산</span>
  </button>
- <button data-t="rec" type="button">
+ <button data-t="rec" class="n1" type="button">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg>
   <span>기록</span>
+ </button>
+ <button data-t="rec" class="n2 recC" type="button" aria-label="운행 화면">
+  <i class="recDot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><path d="M12 12l3.5-3.5"/><path d="M12 4.5v1.8"/></svg></i>
+  <span id="navRecLbl">운행</span>
  </button>
  <button data-t="map" type="button">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 4 6v14l5-2 6 2 5-2V4l-5 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>
   <span>지도</span>
  </button>
- <button data-t="shop" type="button">
+ <button data-t="shop" class="n1" type="button">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg>
   <span>용품</span>
  </button>
- <button data-t="data" type="button">
+ <button data-t="all" class="n2" type="button">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>
+  <span>전체</span>
+ </button>
+ <button data-t="data" class="n1" type="button">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z"/></svg>
   <span>자료</span>
  </button>
 </nav>
+
+<button type="button" class="liveDock" id="liveDock" hidden><i aria-hidden="true"></i><b>운행 중</b><span id="ldTime">0:00:00</span><span id="ldKm">0.0 km</span><em>보기</em></button>
+
+<div class="sheet" id="rptSheet"><div class="in rpt">
+ <p class="hi">운행 마침</p>
+ <h2 id="rT"></h2>
+ <svg id="rMap" class="rMap" viewBox="0 0 320 170" role="img" aria-label="이번 운행 경로"></svg>
+ <div class="rBig"><b id="rKm">0.0</b><span>km 달렸어요</span></div>
+ <div class="rGrid">
+  <div><b id="rTime">0:00</b><span>운행 시간</span></div>
+  <div><b id="rSpd">–</b><span>평균 km/h</span></div>
+  <div><b id="rCnt">0</b><span>배달 추정(건)</span></div>
+  <div><b id="rHz">0</b><span>급제동·급핸들</span></div>
+  <div><b id="rBump">0</b><span>충격(턱)</span></div>
+  <div><b id="rCell">0</b><span>지나간 칸</span></div>
+ </div>
+ <div class="goal kg" id="rGoal" hidden><div class="bar"><i id="rGoalBar"></i></div><p id="rGoalTxt"></p></div>
+ <p class="mut" id="rNote"></p>
+ <div class="row" style="margin-top:12px"><button class="pri" id="rInc" type="button">수입 넣기</button><button id="rBrag" type="button">기록 이미지</button></div>
+ <button class="full" id="rClose" type="button" style="margin-top:8px">닫기</button>
+</div></div>
 
 <div class="sheet" id="stopSheet"><div class="in">
  <h2>도착 기록</h2>

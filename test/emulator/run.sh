@@ -28,6 +28,9 @@ for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb 
 adb emu geo fix 126.9019 37.5663 2>/dev/null
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
 shot 01-home; dump 01-home
+# 새 화면(기본): 아래 탭 = 홈 0.10 · 정산 0.30 · 운행(가운데) 0.5 · 지도 0.70 · 전체 0.89
+adb shell input swipe 540 1700 540 900 900; sleep 2; shot 01-home2
+tap "정산" 0.30 0.875
 
 # 정산 보기(일·주·월·년): 천천히 끌어 올린 뒤 위쪽 버튼 줄을 눌러 본다 (좌표는 411dp 폭 기준 계산값)
 shot 01a-top; adb shell input swipe 540 1700 540 1225 1500; sleep 2; shot 01b-stl-month
@@ -36,31 +39,42 @@ adb shell input tap 192 450; sleep 2; shot 01d-stl-day
 adb shell input tap 887 450; sleep 2; shot 01e-stl-year
 adb shell input tap 657 450; sleep 2
 adb shell input swipe 540 1700 540 700 1500; sleep 2; shot 01f-stl-cal
-adb shell input swipe 540 1700 540 400 1500; sleep 2; shot 01g-scroll2
-adb shell input swipe 540 1700 540 400 1500; sleep 2; shot 01h-scroll3
 adb shell input swipe 540 1500 540 2200 550; adb shell input swipe 540 1500 540 2200 550; adb shell input swipe 540 1500 540 2200 550; sleep 1
 adb shell input tap 870 1880; sleep 2; shot 01i-sheet
 adb shell input tap 540 200; sleep 1
 
-tap "자료" 0.89 0.875; shot 02-data; dump 02-data
+tap "전체" 0.89 0.875; shot 02-all
+tap "자료 줄" 0.5 0.27; shot 02-data
 
 # 내 위치 점: 기록 안 하는 상태로 지도 탭을 열고, 버튼(전체 보기 옆)도 눌러 본다
-tap "지도" 0.5 0.875; sleep 5; shot 02m-map-norec
+tap "지도" 0.70 0.875; sleep 5; shot 02m-map-norec
 adb shell input tap 700 330; sleep 3; shot 02n-map-me-btn
-tap "기록" 0.30 0.875; shot 03-rec; dump 03-rec
+tap "운행" 0.5 0.875; shot 03-rec; dump 03-rec
 tap "REC" 0.5 0.755; sleep 8; shot 04-rec-on; dump 04-rec-on
 adb shell input swipe 540 1500 540 500 550; sleep 2; shot 04b-rec-scrolled
 tap "일시정지" 0.5 0.535; sleep 2; shot 05-paused; dump 05-paused
 tap "다시 시작" 0.5 0.535; sleep 2; shot 06-resumed; dump 06-resumed
 
-tap "지도" 0.5 0.875; sleep 4; shot 07-map; dump 07-map
+# 기록 중 다른 탭: 위에 '운행 중' 막대가 떠야 한다
+tap "지도" 0.70 0.875; sleep 4; shot 07-map; dump 07-map
+tap "홈" 0.10 0.875; sleep 3; shot 07b-home-rec
 # 입구 노트: 기록 중인 채로 배달(헤맴) → 떠남 → 5분 뒤 같은 곳에 다시 오면 안내가 떠야 한다
-tap "기록" 0.30 0.875
+tap "운행" 0.5 0.875
 python3 test/emulator/door_sim.py lost; shot 08a-after-lost
 python3 test/emulator/door_sim.py away 330; shot 08b-waiting
 python3 test/emulator/door_sim.py back; sleep 4; shot 08c-door-hint
 adb shell input swipe 540 1500 540 2200 550; sleep 1; shot 08d-door-hint-top
-tap "자료" 0.89 0.875; adb shell input swipe 540 1700 540 900 900; sleep 2; shot 08e-door-card
-tap "지도" 0.5 0.875; sleep 5; shot 08f-door-map
+tap "전체" 0.89 0.875; tap "자료 줄" 0.5 0.27; adb shell input swipe 540 1700 540 900 900; sleep 2; shot 08e-door-card
+tap "지도" 0.70 0.875; sleep 5; shot 08f-door-map
+
+# 운행 마침 리포트: 운행 탭에서 REC 를 길게 눌러 끝내면 리포트가 떠야 한다
+tap "운행" 0.5 0.875; adb shell input swipe 540 1500 540 2200 550; sleep 1
+adb shell input swipe 540 1812 540 1812 1600; sleep 8; shot 09-report
+adb shell input swipe 540 2000 540 1000 900; sleep 2; shot 09b-report-bottom
+adb shell input tap 540 120; sleep 3; shot 09c-after-report
+
+# 예전 화면으로 바꾸기: 전체 탭의 '화면 모양' 고르기 → 아래 화살표·확인 키
+tap "전체" 0.89 0.875; tap "화면 모양" 0.5 0.43; shot 10a-ui-select
+adb shell input keyevent 20; adb shell input keyevent 66; sleep 1; adb shell input tap 540 1200; sleep 3; shot 10b-old-ui
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && bad "앱 오류 로그 있음" || ok "앱 오류 없음"

@@ -13,6 +13,14 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const tstr = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const iso = t => { const d = new Date(t), o = -d.getTimezoneOffset(); return dayKey(t) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + String(d.getMilliseconds()).padStart(3, '0') + (o >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(o) / 60)) + ':' + pad(Math.abs(o) % 60); };
 function hav(a, b) { const R = 6371000, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+/* 화면 모양: 'uiMode' 가 '1' 이면 예전 화면, 없거나 '2' 면 새 화면(홈·가운데 운행·전체). 자료는 똑같고 보이는 틀만 바뀐다 */
+const UI2 = () => localStorage.getItem('uiMode') !== '1';
+let curTab = 'inc';
+if (UI2()) {
+  document.body.classList.add('ui2'); curTab = 'home';
+  $$('section.tab').forEach(s => s.classList.toggle('show', s.id === 't-home'));
+  $$('nav button').forEach(b => { const on = b.dataset.t === 'home'; b.classList.toggle('sel', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+}
 let toastT;
 function toast(m, ms = 2600) { const e = $('#toast'); e.textContent = m; e.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => e.style.display = 'none', ms); }
 function ask(title, body, yes, no) {
@@ -236,6 +244,9 @@ function setRecFace(on) {
   document.body.classList.toggle('is-rec', !!on);
   const badge = $('#recBadge');
   if (badge) badge.hidden = !on;
+  const nl = $('#navRecLbl'); if (nl) nl.textContent = on ? '운행 중' : '운행';
+  const hl = $('#hRideLbl'); if (hl) hl.textContent = on ? '운행 화면' : '운행 시작';
+  paintDock();
   paintPause();
 }
 function nativeUiOn(t0, pausedNow) {
@@ -281,6 +292,7 @@ async function stopNativeRec() {
   toast('저장했어요. ' + ((st.dist || 0) / 1000).toFixed(1) + 'km');
   doorScanRecent(16 * 3600000).then(paintDoorCard).catch(() => { });
   renderToday();
+  if (UI2()) await rideReport(S.trip).catch(() => { });
   await maybeOfferBlackbox();
 }
 
@@ -315,6 +327,7 @@ async function stopRec() {
   toast('저장했어요. ' + (S.dist / 1000).toFixed(1) + 'km');
   doorScanRecent(16 * 3600000).then(paintDoorCard).catch(() => { });
   renderToday();
+  if (UI2()) await rideReport(S.trip).catch(() => { });
   await maybeOfferBlackbox();
 }
 const HOLD_MS = 700;
@@ -726,6 +739,7 @@ async function renderIncome() {
   await renderStl().catch(() => { });
   await renderPay().catch(() => { });
   renderToday();
+  if (UI2()) renderHome().catch(() => { });
 }
 function grossOf(rows) { return rows.filter(r => r.kind !== 'cost').reduce((a, r) => a + (r.amt || 0) + (r.promo || 0), 0); }
 async function renderDash() {
@@ -1793,13 +1807,105 @@ async function renderShop() {
 }
 $('#shopCats').onclick = e => { const b = e.target.closest('button'); if (!b) return; shopCat = b.dataset.c; renderShop(); };
 
+/* ---------- 새 화면: 홈 · 운행 중 막대 · 운행 마침 리포트 ---------- */
+document.body.appendChild($('#addSheet')); // 정산 탭 밖(홈·리포트)에서도 열리게
+const openAdd = () => $('#addSheet').classList.add('show');
+async function renderHome() {
+  const k = today(), [df, dt] = perRange('day');
+  const [rows, trips, pts, gaps] = await Promise.all([range('income', df, dt), range('trips', df, dt), dayRange('points', k), dayRange('gaps', k)]);
+  const gross = grossOf(rows), de = stlDed(gross);
+  let ms = 0, dist = 0; for (const t of trips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
+  if (S.rec) dist = Math.max(dist, kgBase + S.dist);
+  $('#hNet').textContent = won(de.pay) + '원';
+  $('#hSub').textContent = gross ? '번 돈 ' + won(gross) + '원 − 세금·보험 ' + won(de.sum) + '원' : '오늘 수입을 넣으면 세금·보험을 뺀 금액이 보여요';
+  $('#hKm').textContent = (dist / 1000).toFixed(1);
+  $('#hTime').textContent = hms(ms);
+  $('#hHour').textContent = ms > 18e4 && gross ? won(Math.round(de.pay / (ms / 36e5))) : '–';
+  const typed = rows.filter(r => r.kind !== 'cost').reduce((s, r) => s + (r.cnt || 0), 0);
+  $('#hCnt').textContent = typed || GolmokHazard.deliveryCount(findVisits(pts, gaps));
+  const g = KG(); $('#hGoal').hidden = !(g.km > 0); $('#hGoalHint').hidden = g.km > 0;
+  if (g.km > 0) { const [p, a, b] = kgLine(dist, g); $('#hGoalBar').style.width = p + '%'; $('#hGoalTxt').innerHTML = esc(a) + '<small>' + esc(b) + '</small>'; }
+  const pc = $('#payCard');
+  $('#hPay').innerHTML = pc && !pc.hidden ? pc.innerHTML.replace(/<div class="ph">[^<]*<\/div>/, '') : '<p class="mut" style="margin:0">수입을 넣으면 배민·쿠팡이츠 지급일에 맞춰 언제 얼마 들어오는지 보여 드려요.</p>';
+  $('#hWeek').textContent = $('#weekEarn').textContent;
+  const wd = $('#weekDelta'), hd = $('#hWeekDelta'); hd.hidden = wd.hidden; hd.textContent = wd.textContent; hd.className = wd.className;
+  $('#hBars').innerHTML = $('#weekBars').innerHTML;
+}
+$('#hRide').onclick = () => show('rec');
+$('#hAdd').onclick = openAdd;
+$('#hBrag').onclick = () => openBrag(today());
+$('#hGoalGo').onclick = e => { e.preventDefault(); $('#kgGo').click(); };
+$('#t-all').onclick = e => { const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go); };
+function setUi(m) {
+  localStorage.setItem('uiMode', m);
+  document.body.classList.toggle('ui2', m !== '1');
+  $$('.uiSel').forEach(s => s.value = m);
+  show(m === '1' ? 'inc' : 'home');
+  toast(m === '1' ? '예전 화면으로 바꿨어요. 자료 탭에서 다시 바꿀 수 있어요.' : '새 화면으로 바꿨어요. 전체 탭에서 다시 바꿀 수 있어요.');
+}
+$$('.uiSel').forEach(s => { s.value = UI2() ? '2' : '1'; s.onchange = () => setUi(s.value); });
+function paintDock() {
+  const d = $('#liveDock'); if (!d) return;
+  const on = UI2() && S.rec && curTab !== 'rec';
+  d.hidden = !on; document.body.classList.toggle('dock', on);
+  if (on) { $('#ldTime').textContent = $('#nTime').textContent; $('#ldKm').textContent = $('#nDist').textContent + ' km'; }
+}
+$('#liveDock').onclick = () => show('rec');
+setInterval(paintDock, 1000);
+// 운행 마침 리포트: 기록을 끝내면 이번 운행만 모아 보여 준다. 닫거나, 거기서 연 창을 닫으면 다음 단계(블랙박스 묻기)로
+function routeSvg(pts) {
+  const g = pts.filter(p => p.acc == null || p.acc <= 35);
+  if (g.length < 2) return '<text x="160" y="90" text-anchor="middle" fill="#6E747C" font-size="13">경로가 짧아서 그림이 없어요</text>';
+  let a = 90, b = -90, c = 180, d = -180; for (const p of g) { a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); }
+  const kx = Math.cos((a + b) / 2 * Math.PI / 180), W = 296, H = 146, sx = (d - c) * kx || 1e-6, sy = (b - a) || 1e-6, sc = Math.min(W / sx, H / sy);
+  const ox = 12 + (W - sx * sc) / 2, oy = 12 + (H - sy * sc) / 2;
+  const xy = p => [(ox + (p.lon - c) * kx * sc).toFixed(1), (oy + (b - p.lat) * sc).toFixed(1)];
+  const step = Math.max(1, Math.floor(g.length / 600)), line = g.filter((p, i) => i % step === 0 || i === g.length - 1).map(p => xy(p).join(',')).join(' ');
+  const [x0, y0] = xy(g[0]), [x1, y1] = xy(g[g.length - 1]);
+  return '<polyline points="' + line + '" fill="none" stroke="#C6FF3D" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>'
+    + '<circle cx="' + x0 + '" cy="' + y0 + '" r="5" fill="#0E0F12" stroke="#C6FF3D" stroke-width="2.5"/><circle cx="' + x1 + '" cy="' + y1 + '" r="6" fill="#C6FF3D"/>';
+}
+async function rideReport(id) {
+  const tr = (await range('trips')).find(x => x.id === id); if (!tr) return;
+  const end = tr.end || Date.now();
+  const [pa, ba, gaps, dayTrips] = await Promise.all([range('points', tr.t - 1000, end + 5000), range('bumps', tr.t - 1000, end + 5000), range('gaps', tr.t - 1000, end + 5000), dayRange('trips', dayKey(tr.t))]);
+  const pts = pa.filter(p => p.trip == null || p.trip === id), bumps = ba.filter(b => b.trip == null || b.trip === id);
+  const ms = Math.max(0, end - tr.t - (tr.pauses || []).reduce((s, [x, y]) => s + (y - x), 0)), km = (tr.dist || 0) / 1000;
+  $('#rT').textContent = tstr(tr.t) + ' – ' + tstr(end);
+  $('#rKm').textContent = km.toFixed(1);
+  $('#rTime').textContent = hms(ms);
+  $('#rSpd').textContent = ms > 6e4 && km > 0.05 ? (km / (ms / 36e5)).toFixed(0) : '–';
+  $('#rCnt').textContent = GolmokHazard.deliveryCount(findVisits(pts, gaps));
+  $('#rHz').textContent = bumps.filter(b => hzKind(b) !== 'bump').length;
+  $('#rBump').textContent = bumps.filter(b => hzKind(b) === 'bump').length;
+  $('#rCell').textContent = hexCover(pts).size;
+  $('#rMap').innerHTML = routeSvg(pts);
+  const g = KG(), tot = dayTrips.reduce((s, t) => s + (t.id === id ? (tr.dist || 0) : (t.dist || 0)), 0);
+  $('#rGoal').hidden = !(g.km > 0);
+  if (g.km > 0) { const [p, a, b] = kgLine(tot, g); $('#rGoalBar').style.width = p + '%'; $('#rGoalTxt').innerHTML = esc(a) + '<small>' + esc(b) + '</small>'; }
+  $('#rNote').textContent = '배달 건수는 멈춘 곳을 보고 짐작한 값이에요. 지나간 칸은 약 25m 크기 격자예요.';
+  const sh = $('#rptSheet'); sh.classList.add('show');
+  const pick = await new Promise(res => {
+    $('#rClose').onclick = () => res('close'); $('#rInc').onclick = () => res('inc'); $('#rBrag').onclick = () => res('brag');
+    sh.onclick = e => { if (e.target === sh) res('close'); };
+  });
+  sh.classList.remove('show');
+  if (pick === 'close') return;
+  const other = pick === 'inc' ? $('#addSheet') : $('#bragSheet');
+  if (pick === 'inc') openAdd(); else openBrag(dayKey(tr.t));
+  await new Promise(res => { const t = setInterval(() => { if (!other.classList.contains('show')) { clearInterval(t); res(); } }, 500); });
+  renderIncome().catch(() => { });
+}
+
 /* ---------- 탭 ---------- */
 function show(t) {
-  $$('nav button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('sel', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  curTab = t; paintDock();
+  const nt = UI2() && (t === 'shop' || t === 'data') ? 'all' : t;
+  $$('nav button').forEach(b => { const on = b.dataset.t === nt; b.classList.toggle('sel', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $$('section.tab').forEach(s => s.classList.toggle('show', s.id === 't-' + t));
   window.scrollTo(0, 0);
   if (t === 'map') { renderMap(); meStart(); if (S.fix && Date.now() - S.fix.t < 120000) meSet(S.fix); } else meStop();
-  if (t === 'inc') renderIncome(); if (t === 'data') { renderStorage(); paintBbExtra(); paintDoorCard(); } if (t === 'shop') renderShop().catch(() => { $('#shopList').innerHTML = '<p class="mut">목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });
+  if (t === 'inc' || t === 'home') renderIncome(); if (t === 'data') { renderStorage(); paintBbExtra(); paintDoorCard(); } if (t === 'shop') renderShop().catch(() => { $('#shopList').innerHTML = '<p class="mut">목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });
 }
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
 
