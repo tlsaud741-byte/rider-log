@@ -46,7 +46,6 @@ jobs:
           echo "$OUT" | grep -q "certificate SHA-256 digest: $PIN" || { echo "::error::서명 키가 배포된 키와 달라요. 키를 바꾸지 마세요."; exit 1; }
           test "$(echo "$OUT" | grep 'certificate SHA-256 digest' | grep -vc "$PIN")" -eq 0 || { echo "::error::배포된 키가 아닌 서명자가 섞여 있어요"; exit 1; }
       - name: 테스트 APK 올리기
-        if: github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: golmok-test-apk
@@ -60,3 +59,37 @@ jobs:
           cp build-src/android/app/build/outputs/apk/release/app-release.apk golmok.apk
           gh release delete app --yes --cleanup-tag || true
           gh release create app golmok.apk --title "골목기록 안드로이드 앱" --notes "휴대폰에서 golmok.apk 를 눌러 내려받고 설치하세요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
+  emulator:
+    name: 가상 폰 화면 확인
+    needs: build
+    if: github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: golmok-test-apk
+          path: apk
+      - name: KVM 켜기
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash test/emulator/run.sh apk/app-release.apk shots
+      - name: 화면 사진 올리기 (emu-shots 브랜치)
+        if: always()
+        run: |
+          cd shots 2>/dev/null || exit 0
+          git init -q -b emu-shots && git config user.name github-actions && git config user.email actions@github.com
+          git add -A && git commit -qm "emulator shots run ${{ github.run_number }} (${{ github.sha }})"
+          git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} emu-shots
