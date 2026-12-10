@@ -1,0 +1,55 @@
+// 앱을 만들기 전에 자주 깨지는 곳을 잡는 검사 (화면 파일 목록, 라이브러리 주소, 서명 키)
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { test } = require('node:test');
+const { execFileSync } = require('node:child_process');
+const root = path.join(__dirname, '..');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+
+test('index.html이 부르는 같은 폴더 파일은 모두 있고, 서비스워커와 앱 빌드에 들어간다', () => {
+  const html = read('index.html'), sw = read('sw.js'), yml = read('.github/workflows/apk.yml');
+  const files = [...html.matchAll(/(?:src|href)="([^":#?]+\.(?:js|css|webmanifest|png))"/g)].map(m => m[1]);
+  assert.ok(files.includes('app.js'));
+  for (const f of new Set(files)) {
+    assert.ok(fs.existsSync(path.join(root, f)), f + ' 파일이 없어요');
+    assert.ok(sw.includes("'" + f + "'"), f + ' 가 sw.js FILES에 없어요');
+    assert.ok(yml.includes(f), f + ' 가 apk.yml 복사 목록에 없어요 (앱 안에서 404가 나요)');
+  }
+});
+
+test('Leaflet·JSZip 주소가 index.html, sw.js, apk.yml에서 같다', () => {
+  const html = read('index.html'), sw = read('sw.js'), yml = read('.github/workflows/apk.yml');
+  const urls = [...html.matchAll(/https:\/\/cdnjs\.cloudflare\.com\/[^"']+/g)].map(m => m[0]);
+  assert.ok(urls.length >= 3);
+  for (const u of urls) {
+    assert.ok(sw.includes(u), u + ' 가 sw.js에 없어요');
+    assert.ok(yml.includes(u), u + ' 가 apk.yml에 없어요');
+  }
+});
+
+test('서비스워커 캐시 이름은 화면 파일이 바뀔 때 같이 바뀌어야 한다 (파일 해시를 기록해 둔다)', () => {
+  const crypto = require('node:crypto');
+  const sw = read('sw.js');
+  const h = crypto.createHash('sha256');
+  for (const f of ['index.html', 'app.js', 'hazard.js', 'h3.js']) h.update(f).update(read(f));
+  const pin = (sw.match(/\/\/ 화면 해시: ([0-9a-f]{12})/) || [])[1];
+  const V = (sw.match(/const V = '([^']+)'/) || [])[1];
+  assert.ok(pin && V, 'sw.js 맨 위에 "// 화면 해시: <12자>" 와 const V 가 있어야 해요');
+  assert.equal(pin, h.digest('hex').slice(0, 12),
+    '화면 파일이 바뀌었어요. sw.js 의 const V 이름을 올리고(예: v16→v17) "// 화면 해시" 를 이 테스트가 알려 주는 값으로 고치세요.');
+});
+
+test('서명 키 파일은 배포된 것과 같다', () => {
+  const crypto = require('node:crypto');
+  const ks = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/golmok-pilot.keystore']);
+  assert.equal(crypto.createHash('sha256').update(ks).digest('hex'), 'e49a058f03353fcd6f4ea72c4a333f89875b41d5af2c8db31580ea305789716e',
+    '서명 키를 바꾸지 마세요. 새 키로 서명하면 설치된 앱이 업데이트되지 않고 휴대폰 기록이 사라질 수 있어요.');
+});
+
+test('빌드가 만든 APK의 서명 인증서 확인 단계가 workflow에 있다', () => {
+  const yml = read('.github/workflows/apk.yml');
+  assert.ok(yml.includes('ecc6fd3be57d8c2520ee30b61d2dd2a15ecf79f9b94391158645cde8a729e234'));
+  assert.ok(yml.includes('verify --print-certs'));
+});
