@@ -149,6 +149,8 @@ details summary{font-weight:800;cursor:pointer;min-height:48px;display:flex;alig
 ol,ul{padding-left:22px}li{margin:4px 0}
 .native .web-only{display:none!important}html:not(.native) .app-only{display:none!important}
 .vIco{display:flex;align-items:center;justify-content:center;background:none;border:0}
+.dIco{display:flex;align-items:center;justify-content:center;background:none;border:0}.dIco span{display:block;width:24px;height:24px;border-radius:50% 50% 50% 4px;background:#3DD9FF;color:#06222b;font:800 12px/24px var(--font);text-align:center;box-shadow:0 0 0 2px #fff}.dIco.lost span{background:#FF8A3D;color:#2b1206}
+.doorHint{border-left:4px solid #3DD9FF}.doorHint.lost{border-left-color:#FF8A3D}.doorHint p{margin:6px 0 10px}
 .vIco.vP{background:var(--lime);color:var(--ink-on);font:800 13px/22px var(--font);border-radius:6px;width:22px;height:22px}
 .popimg{width:180px;max-width:60vw;border-radius:8px;display:block;margin-top:6px}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#12141A;padding:4px;border-radius:14px}
@@ -377,6 +379,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 
 <section class="tab" id="t-rec">
  <div class="card warn" id="gapWarn" hidden></div>
+ <div class="card doorHint" id="doorHint" hidden role="status" aria-live="polite"></div>
  <div class="card warn app-only" id="battWarn" hidden>
   <b>배터리 절약을 예외로 두세요.</b>
   <p>갤럭시가 오래 켠 앱을 멈출 수 있어요. 아래를 누르고 허용하면 하루 종일 기록이 이어져요.</p>
@@ -580,6 +583,16 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
   <button class="full bigBtn" id="bbFast" type="button">블랙박스가 1분 빨라요</button>
   <button class="full bigBtn" id="bbSlow" type="button" style="margin-top:8px">블랙박스가 1분 느려요</button>
   <button class="pri full bigBtn" id="bbRetry" type="button" style="margin-top:8px" hidden>다시 가져오기</button>
+ </div>
+ <div class="card" id="doorCard">
+  <h2>🚪 입구 노트</h2>
+  <p class="mut">배달하며 걸어간 길을 저절로 모아요. 아무것도 누르지 않아도 돼요. 다시 그 집 근처에 서면 "지난번엔 이쪽으로 걸어갔어요"라고 알려 드려요. 고객 집 위치라서 <b>이 폰 안에만</b> 저장하고 어디에도 보내지 않아요.</p>
+  <p id="doorSum"></p>
+  <label for="doorOnSel">입구 노트 모으기</label>
+  <select id="doorOnSel"><option value="1">켜기</option><option value="0">끄기</option></select>
+  <label for="doorVoiceSel" style="margin-top:8px">도착하면 소리로 알려 주기</label>
+  <select id="doorVoiceSel"><option value="1">켜기</option><option value="0">끄기 (화면 알림만)</option></select>
+  <button class="lane full" id="doorClear" type="button" style="margin-top:12px">입구 노트 모두 지우기</button>
  </div>
  <div class="card">
   <h2>저장 공간</h2>

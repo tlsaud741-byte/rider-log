@@ -278,6 +278,7 @@ async function stopNativeRec() {
   setRecFace(false);
   setPill('#pSen', '센서 꺼짐'); setPill('#pGps', 'GPS 대기');
   toast('저장했어요. ' + ((st.dist || 0) / 1000).toFixed(1) + 'km');
+  doorScanRecent(16 * 3600000).then(paintDoorCard).catch(() => { });
   renderToday();
   await maybeOfferBlackbox();
 }
@@ -311,6 +312,7 @@ async function stopRec() {
   localStorage.removeItem('openTrip'); wakeOff();
   setRecFace(false);
   toast('저장했어요. ' + (S.dist / 1000).toFixed(1) + 'km');
+  doorScanRecent(16 * 3600000).then(paintDoorCard).catch(() => { });
   renderToday();
   await maybeOfferBlackbox();
 }
@@ -411,6 +413,8 @@ function showLiveHz(b) {
 }
 function noteFix(pt) {
   if (!pt || typeof pt.t !== 'number') return;
+  try { doorCheck(pt); } catch (e) { }
+  if (S.rec && Date.now() - doorUpd > 90000) { doorUpd = Date.now(); doorScanRecent(40 * 60000).catch(() => { }); }
   if (pt.gps === false) return;
   const prev = HZ.prev;
   if (typeof pt.spd !== 'number' || !isFinite(pt.spd) || pt.spd < 0) { HZ.prev = null; return; }
@@ -1508,15 +1512,19 @@ async function renderMap() {
     if (v.walk) { L.polyline([[v.plat, v.plon], [v.elat, v.elon]], { color: '#C6FF3D', weight: 2, opacity: .75, dashArray: '2 7' }).addTo(layer); L.marker([v.elat, v.elon], { icon: L.divIcon({ className: 'vIco', html: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#C6FF3D" d="M7 3h8a2 2 0 0 1 2 2v16H7V3zm6.2 9.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>', iconSize: [22, 22] }) }).bindPopup('입구 추정<br>' + pop).addTo(layer); }
     L.marker([v.plat, v.plon], { icon: L.divIcon({ className: 'vIco vP', html: 'P', iconSize: [24, 24] }) }).bindPopup('오토바이 세운 곳 추정<br>' + pop).addTo(layer);
   }
+  doorFeed(V);
+  const fl = []; const nDoor = drawDoors(layer, fl);
   const hexCells = hexCover(pts); drawHex(hexCells); lastHex = hexCells;
   mapBounds = ll.length ? L.latLngBounds(ll) : null;
-  if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30], maxZoom: 17 }); else if (S.fix) map.setView([S.fix.lat, S.fix.lon], 16);
+  if (fl.length) { map.fitBounds(L.latLngBounds(fl), { padding: [60, 60], maxZoom: 19 }); doorFocus = null; }
+  else if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30], maxZoom: 17 }); else if (S.fix) map.setView([S.fix.lat, S.fix.lon], 16);
   let dist = 0, last = null; for (const p of pts) { if (p.acc > 35) continue; if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500) dist += d; } last = p; }
   const gm = gaps.reduce((a, g) => a + g.min, 0);
   $('#mapTitle').textContent = k + ' 기록';
   const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length;
   $('#mapSum').textContent = pts.length ? '약 ' + (dist / 1000).toFixed(1) + 'km · 위치 점 ' + pts.length + '개 · 최고 ' + A.vmax + 'km/h · 정차 ' + A.halts.length + '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분) · 급감속 ' + A.decels.length + '번 · 충격 ' + nBump + '번 · 급제동 ' + nBrake + '번 · 급핸들 ' + nSw + '번 · 배달 방문 추정 ' + V.length + '곳 · 도착 기록 ' + stops.length + '곳' + (gm ? ' · 빠진 시간 약 ' + Math.round(gm) + '분' : '') : '이날은 경로 기록이 없어요.';
   if (hexCells.size) $('#mapSum').textContent += ' · 지나간 칸 ' + hexCells.size + '개(25m 육각형)';
+  if (nDoor) $('#mapSum').textContent += ' · 입구 노트 ' + nDoor + '곳(전체 날짜)';
   const hzList = $('#hzList');
   if (hzList) hzList.innerHTML = bumps.length ? bumps.slice().sort((a, b) => a.t - b.t).map(b => '<li><div><b>' + esc(hzText(b)) + '</b></div></li>').join('') : '<li class="empty">이날 위험 순간이 없어요.</li>';
   $('#stopList').innerHTML = stops.length ? stops.map(s => '<li>' + (s.photo ? '<img class="thumb" data-sid="' + s.id + '" alt="">' : '<span class="thumb"></span>') + '<div><b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br><span class="mut">' + esc(s.memo) + '</span>' : '') + '</div><button class="x" data-sdel="' + s.id + '">지우기</button></li>').join('') : '<li class="empty">이날 도착 기록이 없어요.</li>';
@@ -1529,6 +1537,89 @@ $('#mapDate').value = today();
 $('#mapDate').onchange = renderMap;
 $('#mapFit').onclick = () => { if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30] }); };
 $('#stopList').onclick = async e => { const b = e.target.closest('[data-sdel]'); if (!b) return; if (await ask('이 도착 기록을 지울까요?', '사진과 메모가 지워져요.')) { await del('stops', Number(b.dataset.sdel)); renderMap(); renderToday(); } };
+
+/* ---------- 입구 노트: 한 번 헤맨 집은 두 번 헤매지 않게 (휴대폰 안에만 저장) ---------- */
+const DOOR_KEY = 'doorBook';
+let doorBookMem = null, doorUpd = 0, doorHintAt = {}, doorFocus = null;
+const doorOn = () => localStorage.getItem('doorOff') !== '1';
+const doorVoice = () => localStorage.getItem('doorVoice') !== '0';
+function doorLoad() { if (doorBookMem) return doorBookMem; try { doorBookMem = JSON.parse(localStorage.getItem(DOOR_KEY)) || null; } catch (e) { doorBookMem = null; } if (!doorBookMem || !doorBookMem.doors) doorBookMem = { v: 1, seen: {}, doors: [] }; return doorBookMem; }
+function doorSave() { try { localStorage.setItem(DOOR_KEY, JSON.stringify(doorBookMem)); } catch (e) { } }
+/* 끝난 방문만 넣는다. 기록 중이면 지금 진행 중인 방문(운행 끝으로 잡힌 것)은 빼고 */
+function doorFeed(V) {
+  if (!doorOn()) return 0;
+  const ok = V.filter(v => !(S.rec && /운행 끝/.test(v.why || '') && Date.now() - v.end < 10 * 60000));
+  const b = GolmokHazard.doorBook(doorLoad(), ok);
+  if (b.added) doorSave();
+  return b.added;
+}
+async function doorScanRecent(ms) {
+  if (!doorOn()) return;
+  const now = Date.now();
+  const [pts, gaps] = await Promise.all([range('points', now - ms, now), range('gaps', now - ms, now)]);
+  pts.push(...buf.filter(p => p.t >= now - ms));
+  pts.sort((a, b) => a.t - b.t);
+  doorFeed(findVisits(pts, gaps));
+}
+/* 처음 한 번: 지난 60일 기록에서 입구 노트를 채운다 */
+async function doorBackfill() {
+  if (!doorOn() || localStorage.getItem('doorFill1')) return;
+  for (let i = 60; i >= 0; i--) {
+    const k = dayKey(Date.now() - i * 864e5);
+    try { const [pts, gaps] = await Promise.all([dayRange('points', k), dayRange('gaps', k)]); if (pts.length) doorFeed(findVisits(pts, gaps)); } catch (e) { }
+  }
+  localStorage.setItem('doorFill1', '1');
+  paintDoorCard();
+}
+function doorText(d, here) {
+  const dist = Math.round(GolmokHazard.hav({ lat: d.plat, lon: d.plon }, d));
+  const dir = GolmokHazard.bearingWord({ lat: d.plat, lon: d.plon }, d);
+  const walk = d.path && d.path.length > 1 ? Math.round(d.path.reduce((a, q, i) => i ? a + GolmokHazard.hav({ lat: d.path[i - 1][0], lon: d.path[i - 1][1] }, { lat: q[0], lon: q[1] }) : 0, 0)) : dist;
+  const turns = walk > dist * 1.4 && walk - dist > 15;
+  const title = (d.lost ? '찾기 어려운 집 · ' : '') + d.n + '번 와 본 곳이에요';
+  const body = '지난번엔 오토바이를 세우고 ' + dir + '으로 ' + (turns ? '돌아서 약 ' + walk + 'm' : '약 ' + dist + 'm') + ' 걸어갔어요.' + (d.lost ? ' 처음엔 ' + d.lost + '번 헤맸어요. 지도에서 길을 확인하세요.' : '');
+  const say = (d.lost ? '찾기 어려운 집이에요. ' : '와 본 곳이에요. ') + dir + '으로 ' + (turns ? '돌아서 ' : '') + '약 ' + (turns ? walk : dist) + '미터.';
+  return { title, body, say };
+}
+function doorCheck(pt) {
+  if (!S.rec || !doorOn() || !pt || pt.acc > 40) return;
+  if (!(typeof pt.spd === 'number' && pt.spd < 2.5)) return;
+  const d = GolmokHazard.nearDoor(doorLoad(), pt);
+  if (!d || Date.now() - (doorHintAt[d.id] || 0) < 15 * 60000) return;
+  if (pt.t - d.last < 5 * 60000) return; // 방금 다녀온 집은 알리지 않는다
+  doorHintAt[d.id] = Date.now();
+  const tx = doorText(d);
+  const e = $('#doorHint'); if (!e) return;
+  e.hidden = false; e.classList.toggle('lost', !!d.lost);
+  e.innerHTML = '<b>🚪 ' + esc(tx.title) + '</b><p>' + esc(tx.body) + '</p><button type="button" class="lane full" data-door="' + d.id + '">지도에서 걸어간 길 보기</button>';
+  clearTimeout(e._t); e._t = setTimeout(() => { e.hidden = true; }, 120000);
+  if (NATIVE) { try { Android.goalTest('🚪 ' + tx.title, tx.say, doorVoice()); } catch (err) { } }
+  else if (doorVoice() && 'speechSynthesis' in window) { try { const u = new SpeechSynthesisUtterance(tx.say); u.lang = 'ko-KR'; speechSynthesis.speak(u); } catch (err) { } }
+}
+function drawDoors(layer, ll) {
+  if (!doorOn() || localStorage.getItem('doorMap') === '0') return 0;
+  const b = doorLoad();
+  for (const d of b.doors) {
+    const col = d.lost ? '#FF8A3D' : '#3DD9FF';
+    if (d.path && d.path.length > 1) L.polyline(d.path, { color: col, weight: 3, opacity: .9, dashArray: '1 6', lineCap: 'round' }).addTo(layer);
+    const tx = doorText(d);
+    const pop = '<b>' + esc(tx.title) + '</b><br>' + esc(tx.body) + '<br><span class="mut">처음 ' + dayKey(d.first) + ' · 마지막 ' + dayKey(d.last) + ' · 평균 ' + Math.max(1, Math.round(d.sec / 60)) + '분</span>';
+    L.marker([d.lat, d.lon], { icon: L.divIcon({ className: 'dIco' + (d.lost ? ' lost' : ''), html: '<span>' + (d.n > 9 ? '9+' : d.n) + '</span>', iconSize: [26, 26] }) }).bindPopup(pop).addTo(layer);
+    if (doorFocus === d.id) ll.push([d.plat, d.plon], [d.lat, d.lon]);
+  }
+  return b.doors.length;
+}
+function paintDoorCard() {
+  const e = $('#doorSum'); if (!e) return;
+  const b = doorLoad(), n = b.doors.length, lost = b.doors.filter(d => d.lost).length, rep = b.doors.filter(d => d.n > 1).length;
+  e.textContent = !doorOn() ? '꺼져 있어요. 새로 모으지 않아요.' : n ? '모은 집 ' + n + '곳 · 두 번 이상 간 집 ' + rep + '곳 · 헤맨 집 ' + lost + '곳' : '아직 모은 집이 없어요. 기록을 켜고 배달하면 저절로 쌓여요.';
+  $('#doorOnSel').value = doorOn() ? '1' : '0';
+  $('#doorVoiceSel').value = doorVoice() ? '1' : '0';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-door]'); if (!b) return;
+  doorFocus = Number(b.dataset.door); localStorage.setItem('doorMap', '1'); show('map');
+});
 
 /* ---------- 내보내기 ---------- */
 let exFile = null;
@@ -1547,7 +1638,8 @@ $('#exMake').onclick = async () => {
     z.file('bumps.csv', csv(bumps.map(b => ({ time: iso(b.t), ...b, kind: hzKind(b), clips: (b.clips || []).map(c => c.name).join('|') })), ['time', 'trip', 'kind', 'lat', 'lon', 'acc', 'spd', 'g', 'ms2', 'decel', 'dps', 'clips']));
     z.file('gaps.csv', csv(gaps.map(g => ({ from: iso(g.t), to: iso(g.to), ...g })), ['from', 'to', 'trip', 'min']));
     z.file('halts.csv', csv(A.halts.map(h => ({ from: iso(h.t), to: iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
-    z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'kind', 'pair', 'sure', 'why']));
+    if (doorOn()) z.file('doors.csv', csv(doorLoad().doors.map(d => ({ ...d, first: iso(d.first), last: iso(d.last), path: (d.path || []).map(q => q.join(' ')).join(';') })), ['id', 'lat', 'lon', 'plat', 'plon', 'n', 'lost', 'first', 'last', 'sec', 'ratio', 'path']));
+    z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'dlat', 'dlon', 'wlen', 'lost', 'kind', 'pair', 'sure', 'why']));
     z.file('decels.csv', csv(A.decels.map(d => ({ time: iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
     if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } z.file('sensor_raw.csv', lines.join('\n')); }
     z.file('trips.csv', csv(trips.map(t => ({ start: iso(t.t), end: t.end ? iso(t.end) : '', ...t, src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
@@ -1566,7 +1658,7 @@ $('#exMake').onclick = async () => {
     z.file('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
     const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
     z.file('route.gpx', gpx);
-    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(12m/s² 초과, 시속 8km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 15km 초과에서 초당 80도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. 12m 이상 걸어 나간 곳만. kind=pickup은 4분 이상 머문 픽업, delivery는 그 뒤 배달, pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
+    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(12m/s² 초과, 시속 8km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 15km 초과에서 초당 80도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 배달 방문 자동 추정. 12m 이상 걸어 나간 곳만. kind=pickup은 4분 이상 머문 픽업, delivery는 그 뒤 배달, pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'doors.csv: 입구 노트. 같은 집(문 위치 25m 안) 배달을 묶음. lat/lon=문 평균, plat/plon=세운 곳 평균, n=방문 수, lost=헤맨 횟수(곧장 거리의 2.2배 이상, 40m 넘게 더 걸음), path=가장 곧게 걸은 길(위도 경도;…). 고객 집 위치라 남에게 줄 때 조심하세요', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].join('\n'));
     const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
     if (NATIVE) {
       const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });
@@ -1678,9 +1770,14 @@ function show(t) {
   $$('nav button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('sel', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $$('section.tab').forEach(s => s.classList.toggle('show', s.id === 't-' + t));
   window.scrollTo(0, 0);
-  if (t === 'map') renderMap(); if (t === 'inc') renderIncome(); if (t === 'data') { renderStorage(); paintBbExtra(); } if (t === 'shop') renderShop().catch(() => { $('#shopList').innerHTML = '<p class="mut">목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });
+  if (t === 'map') renderMap(); if (t === 'inc') renderIncome(); if (t === 'data') { renderStorage(); paintBbExtra(); paintDoorCard(); } if (t === 'shop') renderShop().catch(() => { $('#shopList').innerHTML = '<p class="mut">목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });
 }
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
+
+$('#doorOnSel').onchange = e => { localStorage.setItem('doorOff', e.target.value === '1' ? '0' : '1'); paintDoorCard(); if (doorOn()) doorBackfill(); };
+$('#doorVoiceSel').onchange = e => { localStorage.setItem('doorVoice', e.target.value); };
+$('#doorClear').onclick = async () => { if (!(await ask('입구 노트를 모두 지울까요?', '모은 집 위치와 걸어간 길이 지워져요. 경로 기록은 남아요. 되돌릴 수 없어요.'))) return; doorBookMem = { v: 1, seen: {}, doors: [] }; doorSave(); localStorage.setItem('doorFill1', '1'); paintDoorCard(); toast('입구 노트를 지웠어요.'); };
+setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);
 
 /* ---------- 시작 ---------- */
 (async () => {
