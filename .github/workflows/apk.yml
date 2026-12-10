@@ -59,6 +59,15 @@ jobs:
           cp build-src/android/app/build/outputs/apk/release/app-release.apk golmok.apk
           gh release delete app --yes --cleanup-tag || true
           gh release create app golmok.apk --title "골목기록 안드로이드 앱" --notes "휴대폰에서 golmok.apk 를 눌러 내려받고 설치하세요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
+      - name: 시험판 다운로드 주소에 올리기 (main이 아닌 가지)
+        if: github.ref != 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build-src/android/app/build/outputs/apk/release/app-release.apk golmok-test.apk
+          gh release delete test --yes --cleanup-tag || true
+          gh release create test golmok-test.apk --prerelease --title "골목기록 시험판 (${{ github.ref_name }})" --notes "아직 정식이 아닌 시험판이에요. 지금 앱 위에 설치되고 기록은 그대로 남아요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
+
   emulator:
     name: 가상 폰 화면 확인
     needs: build
