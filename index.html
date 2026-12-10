@@ -363,6 +363,19 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 .stlF button.sel{background:#2A2F38;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--lime)}
 .stlCal .dt{position:absolute;top:6px;right:5px;display:flex;gap:2px}
 .stlCal .dt span{width:5px;height:5px;border-radius:50%;display:block}
+
+/* 최종 건당 + 일반/미션 분리 */
+.fin{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(198,255,61,.1)}
+.fin span{color:var(--mut);font-size:12.5px;font-weight:700;flex-basis:100%}
+.fin b{font-size:clamp(24px,7.5vw,30px);font-weight:800;color:var(--lime);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.fin b small{font-size:.5em;color:var(--mut);margin-left:2px}
+.fin em{font-style:normal;color:var(--mut);font-size:12.5px;margin-left:auto}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.split>div{background:rgba(255,255,255,.04);border-radius:14px;padding:10px 12px}
+.split span{display:block;color:var(--mut);font-size:12px;font-weight:700}
+.split b{display:block;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.split small{color:var(--mut);font-size:12px}
+.split .ms b{color:#5FE0B5}
 </style>
 </head>
 <body>
@@ -532,7 +545,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
   <div class="chips" id="platChips"></div>
   <div class="row"><div><label for="iCnt">건수</label><input type="number" inputmode="numeric" id="iCnt" min="1" value="1"></div>
   <div><label for="iAmt">배달료 합계(원)</label><input type="number" inputmode="numeric" id="iAmt" min="0" placeholder="예: 3500"></div></div>
-  <div class="row"><div><label for="iPromo">프로모션·할증·팁(원)</label><input type="number" inputmode="numeric" id="iPromo" min="0" placeholder="없으면 비움"></div>
+  <div class="row"><div><label for="iPromo">미션·프로모션·팁(원)</label><input type="number" inputmode="numeric" id="iPromo" min="0" placeholder="없으면 비움"></div>
   <div><label for="iDate">날짜</label><input type="date" id="iDate"></div></div>
   <label for="iMemo">메모</label><input id="iMemo" placeholder="예: 비 할증, 점심 피크">
   <button class="pri full" id="iSave" type="button" style="margin-top:12px">저장</button>
