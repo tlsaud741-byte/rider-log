@@ -423,6 +423,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 .mixLg .bk{flex-basis:100%;padding-left:15px;text-align:left;min-width:0;font-size:12.5px;color:var(--mut)}
 .dayRow em,.stlPl em{font-style:normal;color:var(--mut)}
 .wkRow .v small{white-space:normal}
+.rBack{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,201,77,.12);border:1px solid rgba(255,201,77,.35)}.rBack p{margin:0 0 8px;font-size:14px}
 </style>
 </head>
 <body>
@@ -804,6 +805,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
  </div>
  <div class="goal kg" id="rGoal" hidden><div class="bar"><i id="rGoalBar"></i></div><p id="rGoalTxt"></p></div>
  <p class="mut" id="rNote"></p>
+ <div class="rBack" id="rBack" hidden><p id="rBackTxt"></p><button class="lane full" id="rDrive" type="button">☁️ 지금 드라이브로 올리기 (수입 뺌)</button></div>
  <div class="row" style="margin-top:12px"><button class="pri" id="rInc" type="button">수입 넣기</button><button id="rBrag" type="button">기록 이미지</button></div>
  <button class="full" id="rClose" type="button" style="margin-top:8px">닫기</button>
 </div></div>
@@ -843,6 +845,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 <script src="h3.js"></script>
 <script src="hazard.js"></script>
 <script src="shot.js"></script>
+<script src="rules.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

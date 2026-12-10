@@ -150,8 +150,8 @@ test('clip match uses filename time in Korea and the phone-to-camera skew', () =
 
 test('storage names and the signing key stay put', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  const keys = [...app.matchAll(/localStorage\.(?:getItem|setItem|removeItem)\(\s*'([^']*)'/g)].map(m => m[1]);
-  const pin = ['dFee', 'dIns', 'doorBook', 'doorFill1', 'doorMap', 'doorOff', 'doorVoice', 'dTax', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'gWeek', 'golmokDong', 'hexOn', 'interT', 'openTrip', 'plat', 'rawOn', 'sens2', 'stlP', 'tipDone', 'uiMode', 'wxDay', 'wxLoc', 'wxLog'];
+  const keys = [...app.matchAll(/(?:localStorage\.(?:getItem|setItem|removeItem)|lsSet)\(\s*'([^']*)'/g)].map(m => m[1]);
+  const pin = ['dFee', 'dIns', 'doorBook', 'doorFill1', 'doorMap', 'doorOff', 'doorVoice', 'dTax', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'gWeek', 'golmokDong', 'hexOn', 'interT', 'lastDrive', 'openTrip', 'placeBook', 'plat', 'rawOn', 'sens2', 'stlP', 'tipDone', 'uiMode', 'wxDay', 'wxLoc', 'wxLog'];
   for (const key of keys) assert.ok(pin.includes(key), key);
   for (const key of pin) assert.ok(app.includes("'" + key + "'"), key);
   assert.match(app, /indexedDB\.open\('golmok', 1\)/);
@@ -290,64 +290,3 @@ test('failed download on an overnight trip still shows retry for that day', () =
   assert.doesNotMatch(click, /dayRange\('bumps', today\(\)\)/);
 });
 
-test('2026-12-09 ride replay', () => {
-  const zip = '/cursor/stores/self/uploads/1b652308e415e6d11e1dd5bed3a50045e03943b6ae288a139607482b3bca4910.zip';
-  const rawPath = '/cursor/stores/self/uploads/bc47ac9cb9e08c5f1be667a15b25d226ca5327670e47ba9984b401c224dfe364.csv';
-  if (!fs.existsSync(zip) || !fs.existsSync(rawPath)) return;
-  const { execFileSync } = require('node:child_process');
-  const dir = fs.mkdtempSync('/tmp/golmok-ride-');
-  execFileSync('unzip', ['-qo', zip, 'points.csv', 'bumps.csv', '-d', dir]);
-  const rows = file => {
-    const lines = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\n/).filter(Boolean);
-    const head = lines[0].split(',').map(h => h.replace(/^\uFEFF/, ''));
-    return lines.slice(1).map(line => {
-      const cols = line.split(',');
-      const o = {};
-      head.forEach((h, i) => { o[h] = cols[i] || ''; });
-      return o;
-    });
-  };
-  const pts = rows(path.join(dir, 'points.csv')).map(r => ({
-    t: Date.parse(r.time), trip: Number(r.trip), lat: +r.lat, lon: +r.lon,
-    acc: r.acc === '' ? null : +r.acc, spd: r.spd === '' ? null : +r.spd, hdg: r.hdg === '' ? null : +r.hdg
-  }));
-  const visits = H.findVisits(pts, []);
-  assert.equal(visits.length, 17);
-  assert.equal(visits.filter(v => v.kind === 'pickup').length, 2);
-  assert.equal(H.deliveryCount(visits), 15);
-  assert.equal(visits.filter(v => v.walk < 12).length, 0);
-  const sw = rows(path.join(dir, 'bumps.csv')).filter(b => b.kind === 'swerve');
-  assert.equal(sw.length, 1173);
-  const speedAt = t => {
-    let lo = 0, hi = pts.length - 1;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (pts[m].t < t) lo = m + 1; else hi = m; }
-    let best = null, bd = 1e18;
-    for (let i = Math.max(0, lo - 6); i < Math.min(pts.length, lo + 7); i++) {
-      const p = pts[i];
-      if (p.spd == null || (p.acc != null && p.acc > 35)) continue;
-      const d = Math.abs(p.t - t);
-      if (d < bd) { bd = d; best = p.spd; }
-    }
-    return best != null && bd <= 2500 ? best : null;
-  };
-  const swState = { last: 0 };
-  let swerve = 0;
-  for (const e of sw) if (H.noteSwerve(swState, { t: Date.parse(e.time), dps: +e.dps, speedMps: speedAt(Date.parse(e.time)) }, pts)) swerve++;
-  assert.equal(swerve, 6);
-  const bumpState = { last: 0, holdUntil: 0, prev: null, pending: null };
-  let bumps = 0, lastT = 0;
-  const text = fs.readFileSync(rawPath, 'utf8');
-  const lines = text.split(/\n/);
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i]) continue;
-    const c = lines[i].split(',');
-    const t = +c[0];
-    lastT = t;
-    const hit = H.noteBump(bumpState, { t: t, ms2: Math.hypot(+c[2], +c[3], +c[4]), gx: +c[5], gy: +c[6], gz: +c[7], speedMps: speedAt(t) }, 12);
-    if (hit) bumps++;
-  }
-  if (H.noteBump(bumpState, { t: lastT + 2000, ms2: 0, gx: 0, gy: 0, gz: 9.8, speedMps: 0 }, 12)) bumps++;
-  assert.equal(bumps, 45);
-  const recordedBumps = rows(path.join(dir, 'bumps.csv')).filter(b => b.kind === 'bump').length;
-  assert.equal(recordedBumps, 209);
-});

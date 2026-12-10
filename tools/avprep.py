@@ -10,7 +10,8 @@
 지키는 규칙
   - 수입 파일(income.csv)은 열지도 않는다. 출력에 수입 열이 없는지 끝에서 한 번 더 검사한다.
   - 각 운행의 처음·마지막 200m 는 뺀다(집·기지 보호).
-  - 배달·모름으로 본 방문의 문 위치 30m 안 칸은 shareable 에서 뺀다(손님 집 보호).
+  - 걸어서 간 모든 방문(종류 상관없이)의 문 위치 30m 안 칸은 shareable 에서 뺀다(손님 집 보호).
+  - 달린 적 없는 칸(걷기·서 있기만)은 shareable 에서 뺀다.
   - 같은 날 내보내기를 여러 번 넣어도 점은 시각으로 중복을 없앤다.
   - 날이 쌓일수록 칸마다 days(지나간 날 수)가 늘어 신뢰도가 오른다.
 표준 라이브러리만 쓴다.
@@ -151,9 +152,7 @@ def trim_ends(trips):
 def door_points(V):
     out = []
     for v in V:
-        kind = v.get('kind') or ''
-        if kind in ('pickup', 'creep'):
-            continue   # 식당·신호 앞은 개인 집이 아니다
+        # 픽업·배달 구분이 아직 정확하지 않아서(배달을 픽업으로 볼 때가 있음) 걸어간 곳은 종류와 상관없이 모두 뺀다
         for a, b in (('elat', 'elon'), ('dlat', 'dlon')):
             la, lo = num(v.get(a)), num(v.get(b))
             if la is not None and lo is not None:
@@ -250,6 +249,7 @@ def build(out, sources):
     for k, c in cells.items():
         la, lo = c['ctr']
         if near_any(la, lo, doors, DOOR_EXCL_M): excl += 1; continue
+        if not c['trips']: continue   # 달린 적 없는 칸(걷기·서 있기만)은 손님 집으로 걸어간 길일 수 있어 뺀다
         p85 = pct(c['spd'], .85); mspd = statistics.median(c['spd']) if c['spd'] else None
         vib = statistics.median(c['vib']) if c['vib'] else None
         passes = len(c['trips']); days = len(c['days'])

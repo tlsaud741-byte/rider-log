@@ -1,0 +1,69 @@
+/* 앱이 쓰는 규칙 중 화면과 상관없는 것: 내보내기 파일 만들기, 입금 예정일. 테스트(test/rules.test.js)가 같은 식을 쓴다.
+   드라이브용(drive)에는 수입 파일과 수입 설명 줄을 절대 넣지 않는다. */
+(function (g) {
+  'use strict';
+  const pad = n => String(n).padStart(2, '0');
+  const kOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const dayStart = k => { const [y, m, dd] = k.split('-').map(Number); return new Date(y, m - 1, dd).getTime(); };
+  const csv = (rows, cols) => '\ufeff' + cols.join(',') + '\n' + rows.map(r => cols.map(c => { const v = r[c]; if (v == null) return ''; const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
+
+  /* 내보내기 zip 안에 들어갈 글자 파일들 [이름, 내용]. 사진은 앱이 따로 넣는다.
+     d: { pts, bumps, gaps, halts, decels, vmax, visits, doors(꺼져 있으면 null), raw, trips, wl, wd, inc, stops, drive, now }
+     h: { iso, hzKind, wxName } */
+  function exportFiles(d, h) {
+    const out = [];
+    const add = (n, c) => out.push([n, c]);
+    const { pts, bumps, gaps, raw, trips, inc, stops, drive } = d;
+    const P = pts.map(p => ({ time: h.iso(p.t), ...p, speed_kmh: p.spd == null ? null : +(p.spd * 3.6).toFixed(1) }));
+    add('points.csv', csv(P, ['time', 'trip', 'lat', 'lon', 'acc', 'alt', 'spd', 'speed_kmh', 'hdg', 'vib', 'vmax', 'gx', 'gy', 'gz', 'ns']));
+    add('bumps.csv', csv(bumps.map(b => ({ time: h.iso(b.t), ...b, kind: h.hzKind(b), clips: (b.clips || []).map(c => c.name).join('|') })), ['time', 'trip', 'kind', 'lat', 'lon', 'acc', 'spd', 'g', 'ms2', 'decel', 'dps', 'clips']));
+    add('gaps.csv', csv(gaps.map(g => ({ from: h.iso(g.t), to: h.iso(g.to), ...g })), ['from', 'to', 'trip', 'min']));
+    add('halts.csv', csv(d.halts.map(h => ({ from: h.iso(h.t), to: h.iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
+    if (d.doors) add('doors.csv', csv(d.doors.map(d => ({ ...d, first: h.iso(d.first), last: h.iso(d.last), path: (d.path || []).map(q => q.join(' ')).join(';') })), ['id', 'lat', 'lon', 'plat', 'plon', 'n', 'lost', 'first', 'last', 'sec', 'ratio', 'path']));
+    add('visits.csv', csv(d.visits.map(v => ({ from: h.iso(v.t), to: h.iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'dlat', 'dlon', 'wlen', 'lost', 'kind', 'pair', 'sure', 'why', 'src', 'conf', 'pscore', 'wsec', 'vibm', 'ev', 'kwhy']));
+    add('decels.csv', csv(d.decels.map(d => ({ time: h.iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
+    if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } add('sensor_raw.csv', lines.join('\n')); }
+    add('trips.csv', csv(trips.map(t => ({ ...t, start: h.iso(t.t), end: t.end ? h.iso(t.end) : '', src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
+    const wl = d.wl, wd = d.wd;
+    add('weather.csv', csv(wl.map(x => ({ time: h.iso(x.t), ...x, name: h.wxName(x.code) })), ['time', 'trip', 'lat', 'lon', 'temp', 'prec', 'rain', 'snow', 'wind', 'code', 'name', 'wet']));
+    add('weather_daily.csv', csv(Object.keys(wd).sort().map(k => ({ day: k, ...wd[k], name: h.wxName(wd[k].code) })), ['day', 'code', 'name', 'tmax', 'tmin', 'prec', 'snow', 'lat', 'lon']));
+    if (!drive) add('income.csv', csv(inc.map(i => ({ ...i, kind: i.kind === 'cost' ? '비용' : '수입', promo: i.promo || 0 })), ['day', 'kind', 'plat', 'cnt', 'amt', 'promo', 'memo']));
+    const S2 = stops.map(s => ({ time: h.iso(s.t), ...s, tags: s.tags.join('|'), photo_file: s.photo ? 'photos/stop_' + s.id + '.jpg' : '' }));
+    add('stops.csv', csv(S2, ['id', 'time', 'trip', 'lat', 'lon', 'acc', 'tags', 'memo', 'photo_file']));
+    // GeoJSON (경로 + 충격 + 도착)
+    const byTrip = {}; for (const p of pts) if (p.acc <= 50) (byTrip[p.trip] ||= []).push(p);
+    const feats = Object.entries(byTrip).map(([id, a]) => ({ type: 'Feature', properties: { kind: 'route', trip: Number(id), start: h.iso(a[0].t), end: h.iso(a[a.length - 1].t) }, geometry: { type: 'LineString', coordinates: a.map(p => [p.lon, p.lat]) } }));
+    for (const h of d.halts) feats.push({ type: 'Feature', properties: { kind: 'halt', from: h.iso(h.t), to: h.iso(h.end), sec: h.sec }, geometry: { type: 'Point', coordinates: [h.lon, h.lat] } });
+    for (const v of d.visits) { feats.push({ type: 'Feature', properties: { kind: 'parking_est', from: h.iso(v.t), sec: v.sec, sure: v.sure, why: v.why }, geometry: { type: 'Point', coordinates: [v.plon, v.plat] } }); if (v.walk) feats.push({ type: 'Feature', properties: { kind: 'entrance_est', from: h.iso(v.t), walk_m: v.walk, sure: v.sure }, geometry: { type: 'Point', coordinates: [v.elon, v.elat] } }); }
+    for (const q of d.decels) feats.push({ type: "Feature", properties: { kind: "decel", time: h.iso(q.t), from_kmh: q.from, to_kmh: q.to, rate: q.rate }, geometry: { type: "Point", coordinates: [q.lon, q.lat] } });
+    for (const b of bumps) if (b.lat != null) feats.push({ type: 'Feature', properties: { kind: h.hzKind(b), time: h.iso(b.t), g: b.g, decel: b.decel, dps: b.dps }, geometry: { type: 'Point', coordinates: [b.lon, b.lat] } });
+    for (const s of S2) if (s.lat != null) feats.push({ type: 'Feature', properties: { kind: 'stop', time: s.time, tags: s.tags, memo: s.memo, photo: s.photo_file }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } });
+    add('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
+    const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
+    add('route.gpx', gpx);
+    add('README.txt', ['골목기록 내보내기 ' + h.iso(d.now), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(18m/s² 초과, 시속 10km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 25km 초과에서 초당 110도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 정차 방문 자동 추정(v2). 12m 이상 걸어 나간 곳(src=walk) + 걷지 않고 110초 넘게 기다린 곳(src=wait). kind=pickup 픽업·delivery 배달·unknown 모름·creep 걸은 흔적 없음(신호 앞 기어감 또는 폰 두고 간 픽업). 머문 시간은 픽업 증거가 아님. conf=확신, pscore=픽업 점수(2 이상 픽업), wsec=걷는 속도로 간 초, vibm=폰 흔들림 중앙값, ev=걸은 증거 0~3, kwhy=판단 이유. pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'doors.csv: 입구 노트. 같은 집(문 위치 25m 안) 배달을 묶음. lat/lon=문 평균, plat/plon=세운 곳 평균, n=방문 수, lost=헤맨 횟수(곧장 거리의 2.2배 이상, 40m 넘게 더 걸음), path=가장 곧게 걸은 길(위도 경도;…). 고객 집 위치라 남에게 줄 때 조심하세요', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + d.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'weather.csv: 운행 중 자동 날씨 표본(마른 날 15분, 눈·비 날 2분마다). 기상 예측 모델 값이라 실제와 조금 다를 수 있음. temp=기온℃, prec=강수 mm/시간, rain=비, snow=눈 cm/시간, wind=풍속 m/s, code=WMO 날씨 코드, wet=1이면 눈·비', 'weather_daily.csv: 날짜별 날씨 요약(수입 정보 없음). tmax/tmin=최고·최저 기온, prec=강수량 mm, snow=적설 cm', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].filter(l => !(drive && l.startsWith('income.csv:'))).join('\n'));
+    if (drive) {
+      for (const [n, c] of out) if (n === 'income.csv' || /(^|,)(amt|promo)(,|$)/.test(String(c).split('\n')[0])) throw new Error('드라이브용에 수입이 섞였어요: ' + n);
+    }
+    return out;
+  }
+
+  /* ===== 입금 예정: 앱마다 정해진 지급 규칙으로 날짜를 계산한다 (휴일·주말이면 다음 영업일) ===== */
+  // 공휴일은 해마다 넣어야 한다. test/rules.test.js 가 내년 것이 없으면 실패해서 알려 준다.
+  const HOLI = new Set(['2026-12-25', '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-06-06', '2027-07-17', '2027-07-19', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27']);
+  const isBiz = d => d.getDay() !== 0 && d.getDay() !== 6 && !HOLI.has(kOf(d));
+  function payDate(plat, k) {
+    const d = new Date(dayStart(k)), wd = d.getDay();
+    let add;
+    if (plat === '배민') add = [3, 3, 3, 5, 5, 5, 4][wd]; // 일3 월3(목) 화3(금) 수5(다음 월) 목5(다음 화) 금5(다음 수) 토4(수)
+    else if (plat === '쿠팡이츠') add = (2 - wd + 7) % 7 + 3; // 수~화 한 주 → 그 다음 금요일
+    else return '';
+    d.setDate(d.getDate() + add);
+    while (!isBiz(d)) d.setDate(d.getDate() + 1);
+    return kOf(d);
+  }
+
+  const api = { csv: csv, exportFiles: exportFiles, payDate: payDate, isBiz: isBiz, HOLI: HOLI };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  g.GolmokRules = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

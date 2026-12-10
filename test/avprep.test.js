@@ -20,10 +20,10 @@ test('avprep: 수입·집 앞·운행 끝을 shareable 에서 뺀다', { skip: p
     rows.push([iso, 1, lat, lon.toFixed(7), 5, 30, 8, 28.8, 90, 1.2, 2, 0, 0, 9, 10].join(','));
   }
   fs.writeFileSync(path.join(dir, 'points.csv'), '﻿' + rows.join('\n'));
-  // 600m 지점이 손님 집 문
+  // 600m 지점이 손님 집 문 (픽업으로 잘못 분류돼도 빠져야 한다)
   const doorLon = 126.92 + 600 / (111320 * Math.cos(37.55 * Math.PI / 180));
   fs.writeFileSync(path.join(dir, 'visits.csv'), '﻿from,to,trip,sec,plat,plon,elat,elon,walk,dlat,dlon,wlen,lost,kind,pair,sure,why\n' +
-    ['2026-12-10T10:10:00.000+09:00', '2026-12-10T10:11:00.000+09:00', 1, 60, 37.55, doorLon, 37.55, doorLon, 20, 37.55, doorLon, 20, 'false', 'delivery', '', '보통', 'x'].join(',') + '\n');
+    ['2026-12-10T10:10:00.000+09:00', '2026-12-10T10:11:00.000+09:00', 1, 60, 37.55, doorLon, 37.55, doorLon, 20, 37.55, doorLon, 20, 'false', 'pickup', '', '보통', 'x'].join(',') + '\n');
   fs.writeFileSync(path.join(dir, 'income.csv'), 'plat,amt,promo\n쿠팡,3500,15000\n');
   execFileSync('python3', ['-I', path.join(__dirname, '..', 'tools', 'avprep.py'), out, dir], { stdio: 'pipe' });
   const cells = fs.readFileSync(path.join(out, 'shareable', 'road_cells_15m.csv'), 'utf8').replace(/^﻿/, '').trim().split('\n').slice(1).map(l => l.split(','));

@@ -23,6 +23,13 @@ if (UI2()) {
 }
 let toastT;
 function toast(m, ms = 2600) { const e = $('#toast'); e.textContent = m; e.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => e.style.display = 'none', ms); }
+/* 작은 저장 칸(localStorage, 약 5MB)에 쓴다. 꽉 차면 조용히 넘어가지 않고 한 번 알린다 */
+let lsFullAt = 0;
+function lsSet(k, v) {
+  try { localStorage.setItem(k, v); return true; }
+  catch (e) { if (Date.now() - lsFullAt > 6e5) { lsFullAt = Date.now(); toast('휴대폰 작은 저장 칸이 꽉 차서 입구 노트·날씨 기록을 더 저장하지 못했어요. 전체 → 자료에서 확인해 주세요.', 7000); } return false; }
+}
+const lsKB = () => { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) { } return Math.round(n * 2 / 1024); };
 function ask(title, body, yes, no) {
   return new Promise(res => {
     $('#askT').textContent = title;
@@ -716,7 +723,6 @@ async function renderIncome() {
   const tax = Math.floor(gross * d.tax / 100 / 10) * 10, ins = Math.round(gross * d.ins / 100), fee = Math.round(gross * d.fee / 100);
   const costs = cost.reduce((a, r) => a + r.amt, 0), pay = gross - tax - ins - fee, net = pay - costs;
   let ms = 0, dist = 0; for (const t of trips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
-  if (S.rec && from <= S.t0) dist += 0;
   const h = ms / 36e5, km = dist / 1000;
   $('#perLbl').textContent = lbl;
   $('#net').textContent = won(net) + '원';
@@ -788,7 +794,6 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pcol = p => ({ '배민': '#2AC1BC', '쿠팡이츠': '#5B9DFF' }[p] || '#9AA0A8');
 const kOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const brk = (x, y) => y ? '일반 ' + won(x) + ' + <span class="mc">미션 ' + won(y) + '</span>' : '';
-const nz = n => n ? won(n) : '–';
 function stlSpan() {
   const t = new Date(), base = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   let a, b, label;
@@ -817,11 +822,6 @@ function stlDetail(o) {
   const r = (l, v, c = '') => '<div class="' + c + '"><span>' + l + '</span><b>' + v + '</b></div>';
   return '<div class="stlDet"><div>' + r('총 수입', won(g) + '원') + r('일반 배달료', won(o.a) + '원') + r('미션·프로모', won(o.p) + '원') + r('배달건수', o.c + '건') + r('배달단가', won(u) + '원') + r('하루 평균', o.days ? won(g / o.days) + '원' : '–') + '</div><div>' +
     r('원천세', won(de.tax) + '원') + (de.ins ? r('고용·산재보험', won(de.ins) + '원') : '') + (de.fee ? r('기타 수수료', won(de.fee) + '원') : '') + r('공제합계', won(de.sum) + '원', 'neg') + r('지급예정', won(de.pay) + '원', 'pay') + '</div></div>';
-}
-function stlPlatRows(o) {
-  const es = Object.entries(o.byP).sort((x, y) => (y[1].a + y[1].p) - (x[1].a + x[1].p));
-  if (!es.length) return '<p class="mut">이 기간에 적은 수입이 없어요.</p>';
-  return es.map(([p, v]) => { const g = v.a + v.p; return '<div class="stlPl"><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(g) + '원</b><span>' + v.c + '건 (' + won(v.c ? g / v.c : 0) + ')</span>' + (v.p ? '<em>' + brk(v.a, v.p) + '</em>' : '') + '</div>'; }).join('');
 }
 async function renderStl() {
   const box = $('#stlBody'); if (!box) return;
@@ -913,18 +913,7 @@ $('#stl').addEventListener('click', e => {
 });
 $('#stl').addEventListener('change', e => { if (e.target.id === 'gWeek') { localStorage.setItem('gWeek', e.target.value); renderStl(); } });
 /* ===== 입금 예정: 앱마다 정해진 지급 규칙으로 날짜를 계산한다 (휴일·주말이면 다음 영업일) ===== */
-const HOLI = new Set(['2026-12-25', '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-06-06', '2027-07-17', '2027-07-19', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27']);
-const isBiz = d => d.getDay() !== 0 && d.getDay() !== 6 && !HOLI.has(kOf(d));
-function payDate(plat, k) {
-  const d = new Date(dayStart(k)), wd = d.getDay();
-  let add;
-  if (plat === '배민') add = [3, 3, 3, 5, 5, 5, 4][wd]; // 일3 월3(목) 화3(금) 수5(다음 월) 목5(다음 화) 금5(다음 수) 토4(수)
-  else if (plat === '쿠팡이츠') add = (2 - wd + 7) % 7 + 3; // 수~화 한 주 → 그 다음 금요일
-  else return '';
-  d.setDate(d.getDate() + add);
-  while (!isBiz(d)) d.setDate(d.getDate() + 1);
-  return kOf(d);
-}
+const payDate = GolmokRules.payDate;
 async function renderPay() {
   const box = $('#payCard'); if (!box) return;
   const tk = today(), rows = (await range('income')).filter(r => r.kind !== 'cost'), by = {};
@@ -1240,7 +1229,7 @@ function dongNear(lat, lon) {
 function rememberDong(lat, lon, name) {
   const a = readDongs().filter(it => hav(it, { lat, lon }) > 40);
   a.push({ lat, lon, name });
-  try { localStorage.setItem('golmokDong', JSON.stringify(a.slice(-80))); } catch (e) { }
+  lsSet('golmokDong', JSON.stringify(a.slice(-80)));
 }
 let dongChain = Promise.resolve();
 function lookupDong(lat, lon) {
@@ -1250,7 +1239,7 @@ function lookupDong(lat, lon) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 4000);
     try {
-      const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ko&addressdetails=1&lat=' + lat.toFixed(5) + '&lon=' + lon.toFixed(5);
+      const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=ko&addressdetails=1&lat=' + lat.toFixed(3) + '&lon=' + lon.toFixed(3); // 동 이름만 필요해서 약 100m 단위로만 보낸다
       const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json', 'Accept-Language': 'ko' } });
       if (!res.ok) return '';
       const data = await res.json();
@@ -1454,14 +1443,16 @@ function analyze(pts) {
 const PLACE_KEY = 'placeBook';
 let placeBookMem = null;
 function placeLoad() { if (placeBookMem) return placeBookMem; try { placeBookMem = JSON.parse(localStorage.getItem(PLACE_KEY)) || null; } catch (e) { placeBookMem = null; } if (!placeBookMem || !placeBookMem.places) placeBookMem = { v: 1, seen: {}, places: [] }; return placeBookMem; }
-function placeSave() { try { localStorage.setItem(PLACE_KEY, JSON.stringify(placeBookMem)); } catch (e) { } }
+function placeSave() { lsSet(PLACE_KEY, JSON.stringify(placeBookMem)); }
+/* 방문 찾기는 계산만 한다(지도·내보내기에서 불러도 장부가 바뀌지 않음). 식당 장부에 적는 일은 placeLearn이 따로 한다 */
 function findVisits(pts, gaps = []) {
   const V = GolmokHazard.findVisits(pts, gaps), W = GolmokHazard.findWaits(pts, V);
-  const R = GolmokHazard.classifyStops(V, W, { places: placeLoad(), doors: doorOn() ? doorLoad() : null });
+  return GolmokHazard.classifyStops(V, W, { places: placeLoad(), doors: doorOn() ? doorLoad() : null });
+}
+function placeLearn(R) {
   /* 기록 중 지금 진행 중인 정차(운행 끝으로 잡힌 것)는 식당 장부에 넣지 않는다 */
   const done = R.filter(v => !(S.rec && Date.now() - v.end < 10 * 60000));
   if (GolmokHazard.placeBook(placeLoad(), done).added) placeSave();
-  return R;
 }
 const visitKindText = v => v.kind === 'pickup' ? '식당 픽업 추정' : v.kind === 'delivery' ? '배달 추정' : v.kind === 'creep' ? '걸은 흔적 없음(신호 앞 기어감·폰 두고 간 픽업)' : '픽업인지 배달인지 모름';
 
@@ -1598,7 +1589,7 @@ let doorBookMem = null, doorUpd = 0, doorHintAt = {}, doorFocus = null;
 const doorOn = () => localStorage.getItem('doorOff') !== '1';
 const doorVoice = () => localStorage.getItem('doorVoice') !== '0';
 function doorLoad() { if (doorBookMem) return doorBookMem; try { doorBookMem = JSON.parse(localStorage.getItem(DOOR_KEY)) || null; } catch (e) { doorBookMem = null; } if (!doorBookMem || !doorBookMem.doors) doorBookMem = { v: 1, seen: {}, doors: [] }; return doorBookMem; }
-function doorSave() { try { localStorage.setItem(DOOR_KEY, JSON.stringify(doorBookMem)); } catch (e) { } }
+function doorSave() { lsSet(DOOR_KEY, JSON.stringify(doorBookMem)); }
 /* 끝난 방문만 넣는다. 기록 중이면 지금 진행 중인 방문(운행 끝으로 잡힌 것)은 빼고 */
 function doorFeed(V) {
   if (!doorOn()) return 0;
@@ -1613,14 +1604,14 @@ async function doorScanRecent(ms) {
   const [pts, gaps] = await Promise.all([range('points', now - ms, now), range('gaps', now - ms, now)]);
   pts.push(...buf.filter(p => p.t >= now - ms));
   pts.sort((a, b) => a.t - b.t);
-  doorFeed(findVisits(pts, gaps));
+  const V = findVisits(pts, gaps); placeLearn(V); doorFeed(V);
 }
 /* 처음 한 번: 지난 60일 기록에서 입구 노트를 채운다 */
 async function doorBackfill() {
   if (!doorOn() || localStorage.getItem('doorFill1')) return;
   for (let i = 60; i >= 0; i--) {
     const k = dayKey(Date.now() - i * 864e5);
-    try { const [pts, gaps] = await Promise.all([dayRange('points', k), dayRange('gaps', k)]); if (pts.length) doorFeed(findVisits(pts, gaps)); } catch (e) { }
+    try { const [pts, gaps] = await Promise.all([dayRange('points', k), dayRange('gaps', k)]); if (pts.length) { const V = findVisits(pts, gaps); placeLearn(V); doorFeed(V); } } catch (e) { }
   }
   localStorage.setItem('doorFill1', '1');
   paintDoorCard();
@@ -1640,6 +1631,7 @@ function doorText(d, here) {
 }
 function doorCheck(pt) {
   if (!S.rec || !doorOn() || !pt || pt.acc > 40) return;
+  if (Date.now() - pt.t > 120000) return; // 화면이 꺼져 있던 동안 쌓인 지난 위치로는 알리지 않는다
   if (!(typeof pt.spd === 'number' && pt.spd < 2.5)) return;
   const d = GolmokHazard.nearDoor(doorLoad(), pt);
   if (!d || Date.now() - (doorHintAt[d.id] || 0) < 15 * 60000) return;
@@ -1694,7 +1686,7 @@ async function wxHourly(lat, lon, t) {
   const key = (Math.round(lat * 20) / 20) + ',' + (Math.round(lon * 20) / 20) + ',' + dayKey(t);
   const c = WX.grid[key];
   if (c && Date.now() - c.at < 3600000) return wxPickHour(c.h, t);
-  const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3) +
+  const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(2) + '&longitude=' + lon.toFixed(2) + // 밖으로는 약 1km 단위로만 보낸다
     '&hourly=temperature_2m,precipitation,rain,snowfall,weather_code,wind_speed_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul&past_days=3&forecast_days=2';
   const r = await fetch(u); if (!r.ok) throw new Error('wx ' + r.status);
   const j = await r.json();
@@ -1707,7 +1699,7 @@ function wxNote(pt) {
   if (WX.trip !== S.trip) { WX.trip = S.trip; WX.last = 0; WX.wet = false; }
   if (pt.t - WX.last < (WX.wet ? 120000 : 900000)) return;
   WX.last = pt.t;
-  try { localStorage.setItem('wxLoc', JSON.stringify({ lat: pt.lat, lon: pt.lon })); } catch (e) { }
+  lsSet('wxLoc', JSON.stringify({ lat: +pt.lat.toFixed(2), lon: +pt.lon.toFixed(2) }));
   const trip = S.trip;
   wxHourly(pt.lat, pt.lon, pt.t).then(w => {
     if (!w) return;
@@ -1715,7 +1707,7 @@ function wxNote(pt) {
     WX.wet = wet;
     const log = wxJ('wxLog', []);
     log.push({ t: pt.t, trip, lat: +pt.lat.toFixed(5), lon: +pt.lon.toFixed(5), ...w, wet: wet ? 1 : 0 });
-    try { localStorage.setItem('wxLog', JSON.stringify(log.slice(-4000))); } catch (e) { }
+    lsSet('wxLog', JSON.stringify(log.slice(-4000)));
   }).catch(() => { WX.last = pt.t - (WX.wet ? 60000 : 600000); }); // 실패하면 곧 다시
 }
 // 정산·운행이 있는 날마다 그날 날씨를 자동으로 채운다 (과거 날짜는 기록소에서 가져옴)
@@ -1723,12 +1715,12 @@ async function wxDayFetch(days, loc) {
   const lo = days[0], hi = days[days.length - 1];
   const old = (Date.now() - dayStart(lo)) > 6 * 864e5;
   const q = '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum&timezone=Asia%2FSeoul';
-  const u = old ? 'https://archive-api.open-meteo.com/v1/archive?latitude=' + loc.lat.toFixed(3) + '&longitude=' + loc.lon.toFixed(3) + '&start_date=' + lo + '&end_date=' + hi + q
-    : 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat.toFixed(3) + '&longitude=' + loc.lon.toFixed(3) + '&past_days=7&forecast_days=1' + q;
+  const u = old ? 'https://archive-api.open-meteo.com/v1/archive?latitude=' + loc.lat.toFixed(2) + '&longitude=' + loc.lon.toFixed(2) + '&start_date=' + lo + '&end_date=' + hi + q
+    : 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat.toFixed(2) + '&longitude=' + loc.lon.toFixed(2) + '&past_days=7&forecast_days=1' + q;
   const r = await fetch(u); if (!r.ok) throw new Error('wxd ' + r.status);
   const d = (await r.json()).daily; if (!d || !d.time) return {};
   const out = {};
-  d.time.forEach((k, i) => { out[k] = { code: d.weather_code[i], tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], prec: d.precipitation_sum[i], snow: d.snowfall_sum[i], lat: +loc.lat.toFixed(3), lon: +loc.lon.toFixed(3), p: k >= today() ? 1 : 0 }; });
+  d.time.forEach((k, i) => { out[k] = { code: d.weather_code[i], tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], prec: d.precipitation_sum[i], snow: d.snowfall_sum[i], lat: +loc.lat.toFixed(2), lon: +loc.lon.toFixed(2), p: k >= today() ? 1 : 0 }; });
   return out;
 }
 async function wxSweep() {
@@ -1743,14 +1735,29 @@ async function wxSweep() {
   try { if (near.length) Object.assign(got, await wxDayFetch(near, loc)); } catch (e) { }
   try { if (far.length) Object.assign(got, await wxDayFetch(far, loc)); } catch (e) { }
   let n = 0; for (const k of need) if (got[k]) { have[k] = got[k]; n++; }
-  if (n) try { localStorage.setItem('wxDay', JSON.stringify(have)); } catch (e) { }
+  if (n) lsSet('wxDay', JSON.stringify(have));
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wxSweep().catch(() => { }); });
 const WX_NAME = c => c == null ? '' : c === 0 ? '맑음' : c <= 3 ? '구름' : c <= 48 ? '안개' : c <= 57 ? '이슬비' : c <= 67 ? '비' : c <= 77 ? '눈' : c <= 82 ? '소나기' : c <= 86 ? '눈보라' : '뇌우';
 
 /* ---------- 내보내기 ---------- */
-let exFile = null;
-const csv = (rows, cols) => '﻿' + cols.join(',') + '\n' + rows.map(r => cols.map(c => { const v = r[c]; if (v == null) return ''; const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
+let exFile = null, exDriveMode = false;
+/* 안드로이드: zip을 조각(3MB)으로 넘겨 바로 파일에 쓴다. 한 번에 넘기면 큰 내보내기에서 메모리가 모자라 앱이 꺼질 수 있다.
+   돌려주는 값: '저장 위치|원시 파일 수' 또는 'ERR …' */
+const b64of = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+async function nativeSaveZip(name, z, drive) {
+  if (!Android.fileBegin) { // 예전 앱(안전장치)
+    const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });
+    if (drive) { const r = Android.shareZip(name, b64); return r === 'ok' ? '다운로드/골목기록/' + name + '|0' : 'ERR ' + r; }
+    const w = Android.saveFile(name, b64, 'application/zip'); return w.startsWith('ERR') ? w : w + '|' + (Number(Android.copyRaw()) || 0);
+  }
+  const u8 = await z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+  const id = Android.fileBegin(name, 'application/zip');
+  if (id.startsWith('ERR')) return id;
+  const CH = 3 << 20; // 3의 배수라 조각마다 base64가 따로 끝난다
+  for (let i = 0; i < u8.length; i += CH) { const r = Android.fileChunk(id, b64of(u8.subarray(i, i + CH))); if (r !== 'ok') return 'ERR ' + r; }
+  return Android.fileEnd(id, !!drive);
+}
 const makeExport = async drive => {
   $('#exMsg').textContent = '만드는 중…'; $('#exShare').hidden = true;
   try {
@@ -1760,52 +1767,25 @@ const makeExport = async drive => {
     const [trips, pts, bumps, stops, inc, gaps, raw] = await Promise.all(['trips', 'points', 'bumps', 'stops', 'income', 'gaps', 'raw'].map(s => range(s, from, to)));
     const A = analyze(pts), V = findVisits(pts, gaps);
     const z = new JSZip();
-    const P = pts.map(p => ({ time: iso(p.t), ...p, speed_kmh: p.spd == null ? null : +(p.spd * 3.6).toFixed(1) }));
-    z.file('points.csv', csv(P, ['time', 'trip', 'lat', 'lon', 'acc', 'alt', 'spd', 'speed_kmh', 'hdg', 'vib', 'vmax', 'gx', 'gy', 'gz', 'ns']));
-    z.file('bumps.csv', csv(bumps.map(b => ({ time: iso(b.t), ...b, kind: hzKind(b), clips: (b.clips || []).map(c => c.name).join('|') })), ['time', 'trip', 'kind', 'lat', 'lon', 'acc', 'spd', 'g', 'ms2', 'decel', 'dps', 'clips']));
-    z.file('gaps.csv', csv(gaps.map(g => ({ from: iso(g.t), to: iso(g.to), ...g })), ['from', 'to', 'trip', 'min']));
-    z.file('halts.csv', csv(A.halts.map(h => ({ from: iso(h.t), to: iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
-    if (doorOn()) z.file('doors.csv', csv(doorLoad().doors.map(d => ({ ...d, first: iso(d.first), last: iso(d.last), path: (d.path || []).map(q => q.join(' ')).join(';') })), ['id', 'lat', 'lon', 'plat', 'plon', 'n', 'lost', 'first', 'last', 'sec', 'ratio', 'path']));
-    z.file('visits.csv', csv(V.map(v => ({ from: iso(v.t), to: iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'dlat', 'dlon', 'wlen', 'lost', 'kind', 'pair', 'sure', 'why', 'src', 'conf', 'pscore', 'wsec', 'vibm', 'ev', 'kwhy']));
-    z.file('decels.csv', csv(A.decels.map(d => ({ time: iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
-    if (raw.length) { const lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']; for (const c of raw) { const n = c.x.length, step = (c.end - c.t) / Math.max(1, n); for (let i = 0; i < n; i++) lines.push([Math.round(c.t + i * step), c.trip, c.x[i], c.y[i], c.z[i], c.gx[i] ?? '', c.gy[i] ?? '', c.gz[i] ?? ''].join(',')); } z.file('sensor_raw.csv', lines.join('\n')); }
-    z.file('trips.csv', csv(trips.map(t => ({ ...t, start: iso(t.t), end: t.end ? iso(t.end) : '', src: t.src || 'app' })), ['id', 'start', 'end', 'dist', 'src', 'file']));
-    const wl = wxJ('wxLog', []).filter(x => x.t >= from && x.t <= to), wd = wxJ('wxDay', {});
-    z.file('weather.csv', csv(wl.map(x => ({ time: iso(x.t), ...x, name: WX_NAME(x.code) })), ['time', 'trip', 'lat', 'lon', 'temp', 'prec', 'rain', 'snow', 'wind', 'code', 'name', 'wet']));
-    z.file('weather_daily.csv', csv(Object.keys(wd).sort().filter(k => dayStart(k) >= from - 864e5 && dayStart(k) <= to).map(k => ({ day: k, ...wd[k], name: WX_NAME(wd[k].code) })), ['day', 'code', 'name', 'tmax', 'tmin', 'prec', 'snow', 'lat', 'lon']));
-    if (!drive) z.file('income.csv', csv(inc.map(i => ({ ...i, kind: i.kind === 'cost' ? '비용' : '수입', promo: i.promo || 0 })), ['day', 'kind', 'plat', 'cnt', 'amt', 'promo', 'memo']));
-    const S2 = stops.map(s => ({ time: iso(s.t), ...s, tags: s.tags.join('|'), photo_file: s.photo ? 'photos/stop_' + s.id + '.jpg' : '' }));
-    z.file('stops.csv', csv(S2, ['id', 'time', 'trip', 'lat', 'lon', 'acc', 'tags', 'memo', 'photo_file']));
+    const dRows = wxJ('wxDay', {}), wd = {};
+    for (const k of Object.keys(dRows)) if (dayStart(k) >= from - 864e5 && dayStart(k) <= to) wd[k] = dRows[k];
+    const files = GolmokRules.exportFiles({ pts, bumps, gaps, halts: A.halts, decels: A.decels, vmax: A.vmax, visits: V, doors: doorOn() ? doorLoad().doors : null, raw, trips,
+      wl: wxJ('wxLog', []).filter(x => x.t >= from && x.t <= to), wd, inc, stops, drive, now: Date.now() }, { iso, hzKind, wxName: WX_NAME });
+    for (const [n, c] of files) z.file(n, c);
     for (const s of stops) if (s.photo) z.file('photos/stop_' + s.id + '.jpg', s.photo);
-    // GeoJSON (경로 + 충격 + 도착)
-    const byTrip = {}; for (const p of pts) if (p.acc <= 50) (byTrip[p.trip] ||= []).push(p);
-    const feats = Object.entries(byTrip).map(([id, a]) => ({ type: 'Feature', properties: { kind: 'route', trip: Number(id), start: iso(a[0].t), end: iso(a[a.length - 1].t) }, geometry: { type: 'LineString', coordinates: a.map(p => [p.lon, p.lat]) } }));
-    for (const h of A.halts) feats.push({ type: 'Feature', properties: { kind: 'halt', from: iso(h.t), to: iso(h.end), sec: h.sec }, geometry: { type: 'Point', coordinates: [h.lon, h.lat] } });
-    for (const v of V) { feats.push({ type: 'Feature', properties: { kind: 'parking_est', from: iso(v.t), sec: v.sec, sure: v.sure, why: v.why }, geometry: { type: 'Point', coordinates: [v.plon, v.plat] } }); if (v.walk) feats.push({ type: 'Feature', properties: { kind: 'entrance_est', from: iso(v.t), walk_m: v.walk, sure: v.sure }, geometry: { type: 'Point', coordinates: [v.elon, v.elat] } }); }
-    for (const d of A.decels) feats.push({ type: 'Feature', properties: { kind: 'decel', time: iso(d.t), from_kmh: d.from, to_kmh: d.to, rate: d.rate }, geometry: { type: 'Point', coordinates: [d.lon, d.lat] } });
-    for (const b of bumps) if (b.lat != null) feats.push({ type: 'Feature', properties: { kind: hzKind(b), time: iso(b.t), g: b.g, decel: b.decel, dps: b.dps }, geometry: { type: 'Point', coordinates: [b.lon, b.lat] } });
-    for (const s of S2) if (s.lat != null) feats.push({ type: 'Feature', properties: { kind: 'stop', time: s.time, tags: s.tags, memo: s.memo, photo: s.photo_file }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } });
-    z.file('map.geojson', JSON.stringify({ type: 'FeatureCollection', features: feats }));
-    const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="golmok" xmlns="http://www.topografix.com/GPX/1/1">\n' + Object.entries(byTrip).map(([id, a]) => '<trk><name>trip ' + id + '</name><trkseg>\n' + a.map(p => '<trkpt lat="' + p.lat + '" lon="' + p.lon + '">' + (p.alt != null ? '<ele>' + p.alt + '</ele>' : '') + '<time>' + new Date(p.t).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg></trk>').join('\n') + '\n</gpx>';
-    z.file('route.gpx', gpx);
-    z.file('README.txt', ['골목기록 내보내기 ' + iso(Date.now()), '', 'points.csv: GPS 위치 (약 1초마다)', '  acc=GPS 오차(m), alt=고도(m), spd=속도(m/s), hdg=진행 방향(도)', '  vib=직전 구간 흔들림 세기(RMS, m/s²), vmax=최대 흔들림(m/s²)', '  gx,gy,gz=중력 방향 평균(휴대폰 기울기·경사 추정용), ns=센서 측정 횟수', 'bumps.csv: 위험 순간. kind=bump 충격(18m/s² 초과, 시속 10km 이상, 거치 직후 4초는 제외, 1500ms 잠잠)·brake 급제동(시속 10km 이상에서 6m/s² 초과)·swerve 급핸들(시속 25km 초과에서 초당 110도 초과, 직전 2초 진행 방향이 한쪽으로 10도 이상, 8초 잠잠). g=충격 세기(1g=9.81m/s²), decel=m/s², dps=°/s, clips=받아 둔 블랙박스 파일', 'gaps.csv: 화면 꺼짐 등으로 기록이 빠진 구간', 'trips.csv: src=app(골목기록으로 기록) / gpx(다른 앱에서 불러옴, 흔들림 값 없음)', 'halts.csv: 정차 구간 (속도 0.5m/s 미만이 8초 이상). 신호 대기·정체 분석용', 'visits.csv: 정차 방문 자동 추정(v2). 12m 이상 걸어 나간 곳(src=walk) + 걷지 않고 110초 넘게 기다린 곳(src=wait). kind=pickup 픽업·delivery 배달·unknown 모름·creep 걸은 흔적 없음(신호 앞 기어감 또는 폰 두고 간 픽업). 머문 시간은 픽업 증거가 아님. conf=확신, pscore=픽업 점수(2 이상 픽업), wsec=걷는 속도로 간 초, vibm=폰 흔들림 중앙값, ev=걸은 증거 0~3, kwhy=판단 이유. pair=묶인 픽업 번호. plat/plon=오토바이 세운 곳, elat/elon=걸어서 간 끝, walk=걸은 거리(m)', 'doors.csv: 입구 노트. 같은 집(문 위치 25m 안) 배달을 묶음. lat/lon=문 평균, plat/plon=세운 곳 평균, n=방문 수, lost=헤맨 횟수(곧장 거리의 2.2배 이상, 40m 넘게 더 걸음), path=가장 곧게 걸은 길(위도 경도;…). 고객 집 위치라 남에게 줄 때 조심하세요', 'decels.csv: 급감속 지점 (15km/h 이상에서 3초 안에 초당 3m/s 이상 감속). from/to=km/h, rate=m/s²', 'sensor_raw.csv: 가속도 원시값 20회/초. time_ms=유닉스 밀리초, ax~az=중력 뺀 가속도(m/s²), gx~gz=중력 포함', '  축은 휴대폰 기준(x=화면 가로, y=화면 세로, z=화면 수직). 거치대에 고정하면 노면 분석이 정확해요', '최고 속도: ' + A.vmax + 'km/h', 'stops.csv + photos/: 도착 기록(출입구·주차 위치 등)', 'weather.csv: 운행 중 자동 날씨 표본(마른 날 15분, 눈·비 날 2분마다). 기상 예측 모델 값이라 실제와 조금 다를 수 있음. temp=기온℃, prec=강수 mm/시간, rain=비, snow=눈 cm/시간, wind=풍속 m/s, code=WMO 날씨 코드, wet=1이면 눈·비', 'weather_daily.csv: 날짜별 날씨 요약(수입 정보 없음). tmax/tmin=최고·최저 기온, prec=강수량 mm, snow=적설 cm', 'income.csv: 수입·비용 기록 (plat=앱 또는 비용 항목, amt=배달료, promo=프로모션·할증·팁)', 'map.geojson, route.gpx: 지도 프로그램(QGIS, geojson.io 등)에서 바로 열 수 있는 형식', '', '시간은 한국 시간(+09:00) 기준. 모든 자료는 휴대폰 안에서만 만들어졌어요.'].filter(l => !(drive && l.startsWith('income.csv:'))).join('\n'));
     const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
-    if (NATIVE && drive) {
-      const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });
-      const r = Android.shareZip(name, b64);
-      $('#exMsg').textContent = r === 'ok' ? '열린 창에서 Drive를 고르세요. 수입 파일은 빼고 올려요. 폴더는 골목기록 → 원본_내보내기 → ' + today() + ' (없으면 새 폴더).' : '보내지 못했어요: ' + r;
-      return;
-    }
     if (NATIVE) {
-      const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });
-      const where = Android.saveFile(name, b64, 'application/zip');
-      const nr = Number(Android.copyRaw()) || 0;
-      $('#exMsg').textContent = where.startsWith('ERR') ? '저장하지 못했어요: ' + where : '저장했어요: ' + where + (nr ? ' (흔들림 원시값 파일 ' + nr + '개도 같은 폴더에)' : '') + '. 내 파일 앱 → 다운로드 → 골목기록 폴더에서 찾을 수 있어요.';
-      if (!where.startsWith('ERR')) setTimeout(maybeInter, 1500);
+      const r = await nativeSaveZip(name, z, drive);
+      if (r.startsWith('ERR')) { $('#exMsg').textContent = (drive ? '보내지 못했어요: ' : '저장하지 못했어요: ') + r; return; }
+      const [where, nr] = r.split('|');
+      const rawTxt = Number(nr) ? ' (흔들림 원시값 파일 ' + nr + '개도 같은 폴더에' + (drive ? ', 함께 올려요)' : ')') : '';
+      if (drive) { localStorage.setItem('lastDrive', Date.now()); $('#exMsg').textContent = '열린 창에서 Drive를 고르세요. 수입 파일은 빼고 올려요' + rawTxt + '. 폴더는 골목기록 → 원본_내보내기 → ' + today() + ' (없으면 새 폴더).'; }
+      else { $('#exMsg').textContent = '저장했어요: ' + where + rawTxt + '. 내 파일 앱 → 다운로드 → 골목기록 폴더에서 찾을 수 있어요.'; setTimeout(maybeInter, 1500); }
       return;
     }
     const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
     exFile = new File([blob], name, { type: 'application/zip' });
+    exDriveMode = !!drive;
     $('#exMsg').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + 'MB · 위치 ' + pts.length + '개, 사진 ' + stops.filter(s => s.photo).length + '장. ' + (drive ? '수입 파일은 뺐어요. 아래 버튼을 누르고 Drive를 고르세요. 폴더: 골목기록 → 원본_내보내기 → ' + today() : '아래 버튼을 누르고 ‘파일에 저장’을 고르세요.');
     $('#exShare').hidden = false;
   } catch (e) { $('#exMsg').textContent = '만들지 못했어요: ' + e.message; }
@@ -1814,19 +1794,30 @@ $('#exMake').onclick = () => makeExport(false);
 $('#exDrive').onclick = () => makeExport(true);
 $('#exShare').onclick = async () => {
   if (!exFile) return;
-  try { if (navigator.canShare && navigator.canShare({ files: [exFile] })) { await navigator.share({ files: [exFile], title: exFile.name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { if (navigator.canShare && navigator.canShare({ files: [exFile] })) { await navigator.share({ files: [exFile], title: exFile.name }); if (exDriveMode) localStorage.setItem('lastDrive', Date.now()); return; } } catch (e) { if (e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(exFile); a.download = exFile.name; document.body.appendChild(a); a.click(); a.remove();
 };
 
 async function renderStorage() {
-  try { const e = await navigator.storage.estimate(); const p = navigator.storage.persisted ? await navigator.storage.persisted() : false; $('#stoMsg').textContent = '사용 중 ' + (e.usage / 1048576).toFixed(1) + 'MB' + (e.quota ? ' / 쓸 수 있는 공간 약 ' + (e.quota / 1073741824).toFixed(1) + 'GB' : '') + (p ? ' · 자동 삭제 방지 켜짐' : ' · 홈 화면에 추가해 쓰면 더 안전해요'); }
+  try { const e = await navigator.storage.estimate(); const p = navigator.storage.persisted ? await navigator.storage.persisted() : false; $('#stoMsg').textContent = '사용 중 ' + (e.usage / 1048576).toFixed(1) + 'MB' + (e.quota ? ' / 쓸 수 있는 공간 약 ' + (e.quota / 1073741824).toFixed(1) + 'GB' : '') + (p ? ' · 자동 삭제 방지 켜짐' : ' · 홈 화면에 추가해 쓰면 더 안전해요') + ' · 작은 칸(입구 노트·날씨) ' + lsKB() + 'KB / 약 5000KB'; }
   catch (e) { $('#stoMsg').textContent = '저장 공간 정보를 볼 수 없어요.'; }
 }
 $('#sens').value = String(sens);
 $('#rawOn').checked = rawOn;
 $('#rawOn').onchange = e => { rawOn = e.target.checked; localStorage.setItem('rawOn', rawOn ? '1' : '0'); };
 $('#sens').onchange = e => { sens = Number(e.target.value); localStorage.setItem('sens2', sens); };
-$('#wipe').onclick = async () => { if (await ask('모든 자료를 지울까요?', '경로, 사진, 수입이 전부 지워지고 되돌릴 수 없어요. 먼저 내보내기를 해 두세요.')) { await clearAll(); toast('모두 지웠어요.'); renderToday(); renderIncome(); } };
+/* 모든 자료 지우기: 큰 저장소(경로·사진·수입)와 작은 칸에 따로 있는 위치 자료(입구 노트·식당 장부·날씨·동 이름), 안드로이드 앱 안의 원시 파일까지. 설정은 남긴다 */
+const WIPE_KEYS = ['doorBook', 'placeBook', 'wxLog', 'wxLoc', 'wxDay', 'golmokDong', 'lastDrive'];
+$('#wipe').onclick = async () => {
+  if (S.rec) { toast('운행 기록을 끝낸 뒤에 지울 수 있어요.'); return; }
+  if (!(await ask('모든 자료를 지울까요?', '경로, 사진, 수입, 입구 노트(배달한 집 위치), 식당 장부, 날씨 기록이 전부 지워지고 되돌릴 수 없어요. 목표·세율 같은 설정은 남아요. 먼저 내보내기를 해 두세요.'))) return;
+  buf = []; await clearAll();
+  for (const k of WIPE_KEYS) localStorage.removeItem(k);
+  localStorage.setItem('doorFill1', '1');
+  doorBookMem = null; placeBookMem = null; WX.grid = {};
+  if (NATIVE && Android.wipe) { try { Android.wipe(); } catch (e) { } }
+  toast('모두 지웠어요.'); renderToday(); renderIncome(); paintDoorCard();
+};
 if ($('#bbTest')) $('#bbTest').onclick = async () => {
   $('#bbTest').disabled = true;
   $('#bbSteps').textContent = '확인하는 중… 휴대폰 안내가 뜨면 허용해 주세요.';
@@ -1980,14 +1971,20 @@ async function rideReport(id) {
   $('#rGoal').hidden = !(g.km > 0);
   if (g.km > 0) { const [p, a, b] = kgLine(tot, g); $('#rGoalBar').style.width = p + '%'; $('#rGoalTxt').innerHTML = esc(a) + '<small>' + esc(b) + '</small>'; }
   $('#rNote').textContent = '지나간 칸은 약 25m 크기 격자예요. 배달 건수는 수입 넣기에서 적은 값만 써요.';
+  { // 자료가 폰에만 있으니, 3일 넘게 드라이브에 안 올렸으면 권한다
+    const ld = Number(localStorage.getItem('lastDrive')) || 0, days = Math.floor((Date.now() - ld) / 864e5);
+    $('#rBack').hidden = !!ld && days < 3;
+    $('#rBackTxt').textContent = ld ? '드라이브에 올린 지 ' + days + '일 됐어요. 폰을 잃어버리면 기록이 함께 사라져요.' : '아직 드라이브에 올린 적이 없어요. 폰을 잃어버리면 기록이 함께 사라져요.';
+  }
   const sh = $('#rptSheet'); sh.classList.add('show');
   const pick = await new Promise(res => {
-    $('#rClose').onclick = () => res('close'); $('#rInc').onclick = () => res('inc'); $('#rBrag').onclick = () => res('brag');
+    $('#rClose').onclick = () => res('close'); $('#rInc').onclick = () => res('inc'); $('#rBrag').onclick = () => res('brag'); $('#rDrive').onclick = () => res('drive');
     sh.onclick = e => { if (e.target === sh) res('close'); };
   });
   sh.classList.remove('show');
   renderIncome().catch(() => { });
   if (pick === 'close') return;
+  if (pick === 'drive') { show('data'); $('#exRange').value = 'all'; makeExport(true); return; }
   const other = pick === 'inc' ? $('#addSheet') : $('#bragSheet');
   if (pick === 'inc') openAdd(); else openBrag(dayKey(tr.t));
   await new Promise(res => { const t = setInterval(() => { if (!other.classList.contains('show')) { clearInterval(t); res(); } }, 500); });
