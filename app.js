@@ -1123,7 +1123,7 @@ function shiftOffEnds(view, anchors) {
   }
 }
 /* 지도 바탕: 브이월드(WMTS). 키는 자료 탭에서 한 번 붙여 넣는다(vwKey). 출시 때는 VW_KEY_BUILTIN 에 넣는다. 키가 없거나 막히면 OpenStreetMap 으로 대신한다. */
-const VW_KEY_BUILTIN = '';
+const VW_KEY_BUILTIN = '52141C19-9F84-4E24-81A7-44C8E79F2488'; // 개발키 2027-06-12 만료 (운영키 전환 때 교체)
 const vwKey = () => (localStorage.getItem('vwKey') || VW_KEY_BUILTIN || '').trim();
 const vwOk = () => !!vwKey() && sessionStorage.getItem('vwBad') !== vwKey();
 const tileUrl = (z, x, y) => vwOk()
