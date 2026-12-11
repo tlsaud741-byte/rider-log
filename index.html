@@ -31,6 +31,7 @@ header{position:sticky;top:0;z-index:500;background:rgba(14,15,18,.92);backdrop-
 body.is-rec header{box-shadow:inset 0 -2px 0 var(--lime)}
 .brand{display:flex;align-items:center;gap:8px;min-width:0}
 .brand svg{flex:none}
+.bl{flex:none;display:block;width:38px;height:32px;overflow:hidden;border-radius:6px}.bl img{display:block;width:73px;height:73px;margin:-20px 0 0 -17.5px}
 header h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.03em}
 #stat{margin-left:auto;font-size:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 .pill{padding:5px 9px;border-radius:99px;background:#1A1D24;color:#C8CDD4;border:1px solid var(--line);white-space:nowrap;font-weight:700}
@@ -429,7 +430,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 <body>
 <header>
  <div class="brand">
-  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="17" r="2.2" fill="none" stroke="#C6FF3D" stroke-width="1.8"/><circle cx="18" cy="17" r="2.2" fill="none" stroke="#C6FF3D" stroke-width="1.8"/><path d="M6.5 17h5.2l2.2-6.2h4.4M11 11.2l2.6 5.8" fill="none" stroke="#C6FF3D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <span class="bl"><img src="icon-192.png" alt=""></span>
   <h1>라이더월렛</h1>
  </div>
  <div id="recBadge" class="recBadge" hidden><i></i>기록 중</div>
