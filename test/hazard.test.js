@@ -168,8 +168,8 @@ test('storage names and the signing key stay put', () => {
   assert.equal(gradle.split('signingConfig signingConfigs.pilot').length - 1, 2);
 
   const watch = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/HazardWatch.java'], { encoding: 'utf8' });
-  assert.match(watch, /SWERVE_DPS = 80/);
-  assert.match(watch, /SWERVE_MIN_KMH = 15/);
+  assert.match(watch, /SWERVE_DPS = 110/);
+  assert.match(watch, /SWERVE_MIN_KMH = 25/);
   assert.match(watch, /SWERVE_HEADING_DEG = 10/);
   assert.match(watch, /SWERVE_COOLDOWN_MS = 8000/);
   const rec = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/RecService.java'], { encoding: 'utf8' });
