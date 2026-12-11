@@ -265,7 +265,7 @@ function nativeUiOn(t0, pausedNow) {
   $('#nTime').textContent = hmsLive(0);
   clearInterval(S.timer); S.timer = setInterval(() => { $('#nTime').textContent = hmsLive(activeMs()); }, 1000);
   clearInterval(syncT); syncT = setInterval(() => syncNative().catch(() => { }), 3000);
-  $('#wakeMsg').textContent = '화면을 꺼도, 배달앱을 써도 계속 기록돼요. 위쪽 알림에 ‘골목기록 기록 중’이 보이면 정상이에요.';
+  $('#wakeMsg').textContent = '화면을 꺼도, 배달앱을 써도 계속 기록돼요. 위쪽 알림에 ‘라이더월렛 기록 중’이 보이면 정상이에요.';
 }
 window.nativeMsg = m => toast(m, 7000);
 window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
@@ -1351,7 +1351,7 @@ async function drawBrag(d, o) {
   g.fillStyle = '#C6FF3D'; g.fillRect(0, 0, W, 10);
   const T = (txt, x, y, size, col, w = 700, al = 'left') => { g.font = w + ' ' + size + 'px ' + FF; g.fillStyle = col; g.textAlign = al; g.fillText(txt, x, y); return g.measureText(txt).width; };
   const dt = new Date(dayStart(d.k)), wd = '일월화수목금토'[dt.getDay()];
-  T('골목기록', 72, 118, 44, '#C6FF3D', 800);
+  T('라이더월렛', 72, 118, 44, '#C6FF3D', 800);
   T((dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + wd + '요일', W - 72, 118, 36, '#9AA0A8', 600, 'right');
   const segs = o.route ? d.segs.filter(s => s && s.length > 1) : [];
   const up = segs.length ? 0 : -360;
@@ -1381,7 +1381,7 @@ async function drawBrag(d, o) {
     T(l, x + 22, 1212, 26, '#9AA0A8', 600);
   });
   T(d.mon + '월 누적 ' + (d.month / 1000).toFixed(1) + 'km', 72, H - 48, 26, '#6E747C', 600);
-  T('골목기록', W - 72, H - 48, 26, '#6E747C', 700, 'right');
+  T('라이더월렛', W - 72, H - 48, 26, '#6E747C', 700, 'right');
   return cv;
 }
 let bragSeq = 0;
@@ -1411,7 +1411,7 @@ $('#brag2').onclick = () => openBrag($('#mapDate').value || today());
 for (const id of ['bgRoute', 'bgHide', 'bgMoney']) $('#' + id).onchange = () => renderBrag();
 let bragDone = false;
 $('#bgClose').onclick = () => { $('#bragSheet').classList.remove('show'); if (bragDone) { bragDone = false; maybeInter(); } };
-$('#bgSave').onclick = () => { if (!NATIVE || !bragB64) return; const r = Android.shareImage('golmok_' + bragK + '_' + Date.now() % 100000 + '.png', bragB64, false); if (r === 'ok') bragDone = true; toast(r === 'ok' ? '사진첩 ‘골목기록’ 앨범에 저장했어요.' : '저장 실패: ' + r); };
+$('#bgSave').onclick = () => { if (!NATIVE || !bragB64) return; const r = Android.shareImage('golmok_' + bragK + '_' + Date.now() % 100000 + '.png', bragB64, false); if (r === 'ok') bragDone = true; toast(r === 'ok' ? '사진첩 ‘라이더월렛’ 앨범에 저장했어요.' : '저장 실패: ' + r); };
 $('#bgShare').onclick = async () => {
   if (NATIVE) { if (!bragB64) return; const r = Android.shareImage('golmok_' + bragK + '_' + Date.now() % 100000 + '.png', bragB64, true); if (r !== 'ok') toast('공유 실패: ' + r); else bragDone = true; return; }
   if (!bragFile) return;
@@ -1751,7 +1751,7 @@ const b64of = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s 
 async function nativeSaveZip(name, z, drive) {
   if (!Android.fileBegin) { // 예전 앱(안전장치)
     const b64 = await z.generateAsync({ type: 'base64', compression: 'DEFLATE' });
-    if (drive) { const r = Android.shareZip(name, b64); return r === 'ok' ? '다운로드/골목기록/' + name + '|0' : 'ERR ' + r; }
+    if (drive) { const r = Android.shareZip(name, b64); return r === 'ok' ? '다운로드/라이더월렛/' + name + '|0' : 'ERR ' + r; }
     const w = Android.saveFile(name, b64, 'application/zip'); return w.startsWith('ERR') ? w : w + '|' + (Number(Android.copyRaw()) || 0);
   }
   const u8 = await z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
@@ -1782,14 +1782,14 @@ const makeExport = async drive => {
       if (r.startsWith('ERR')) { $('#exMsg').textContent = (drive ? '보내지 못했어요: ' : '저장하지 못했어요: ') + r; return; }
       const [where, nr] = r.split('|');
       const rawTxt = Number(nr) ? ' (흔들림 원시값 파일 ' + nr + '개도 같은 폴더에' + (drive ? ', 함께 올려요)' : ')') : '';
-      if (drive) { localStorage.setItem('lastDrive', Date.now()); $('#exMsg').textContent = '열린 창에서 Drive를 고르세요. 수입 파일은 빼고 올려요' + rawTxt + '. 폴더는 골목기록 → 원본_내보내기 → ' + today() + ' (없으면 새 폴더).'; }
-      else { $('#exMsg').textContent = '저장했어요: ' + where + rawTxt + '. 내 파일 앱 → 다운로드 → 골목기록 폴더에서 찾을 수 있어요.'; setTimeout(maybeInter, 1500); }
+      if (drive) { localStorage.setItem('lastDrive', Date.now()); $('#exMsg').textContent = '열린 창에서 Drive를 고르세요. 수입 파일은 빼고 올려요' + rawTxt + '. 폴더는 라이더월렛 → 원본_내보내기 → ' + today() + ' (없으면 새 폴더).'; }
+      else { $('#exMsg').textContent = '저장했어요: ' + where + rawTxt + '. 내 파일 앱 → 다운로드 → 라이더월렛 폴더에서 찾을 수 있어요.'; setTimeout(maybeInter, 1500); }
       return;
     }
     const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
     exFile = new File([blob], name, { type: 'application/zip' });
     exDriveMode = !!drive;
-    $('#exMsg').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + 'MB · 위치 ' + pts.length + '개, 사진 ' + stops.filter(s => s.photo).length + '장. ' + (drive ? '수입 파일은 뺐어요. 아래 버튼을 누르고 Drive를 고르세요. 폴더: 골목기록 → 원본_내보내기 → ' + today() : '아래 버튼을 누르고 ‘파일에 저장’을 고르세요.');
+    $('#exMsg').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + 'MB · 위치 ' + pts.length + '개, 사진 ' + stops.filter(s => s.photo).length + '장. ' + (drive ? '수입 파일은 뺐어요. 아래 버튼을 누르고 Drive를 고르세요. 폴더: 라이더월렛 → 원본_내보내기 → ' + today() : '아래 버튼을 누르고 ‘파일에 저장’을 고르세요.');
     $('#exShare').hidden = false;
   } catch (e) { $('#exMsg').textContent = '만들지 못했어요: ' + e.message; }
 };

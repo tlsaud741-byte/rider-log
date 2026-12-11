@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>골목기록</title>
+<title>라이더월렛</title>
 <meta name="theme-color" content="#0E0F12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="골목기록">
+<meta name="apple-mobile-web-app-title" content="라이더월렛">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -430,7 +430,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 <header>
  <div class="brand">
   <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="17" r="2.2" fill="none" stroke="#C6FF3D" stroke-width="1.8"/><circle cx="18" cy="17" r="2.2" fill="none" stroke="#C6FF3D" stroke-width="1.8"/><path d="M6.5 17h5.2l2.2-6.2h4.4M11 11.2l2.6 5.8" fill="none" stroke="#C6FF3D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  <h1>골목기록</h1>
+  <h1>라이더월렛</h1>
  </div>
  <div id="recBadge" class="recBadge" hidden><i></i>기록 중</div>
  <div id="stat"><span class="pill" id="pGps">GPS 대기</span><span class="pill" id="pSen">센서 꺼짐</span></div>
@@ -530,7 +530,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 <section class="tab show" id="t-inc">
  <div class="card warn" id="installTip" hidden>
   <b>홈 화면에 두면 편해요.</b>
-  <p>사파리 공유 버튼 → <b>홈 화면에 추가</b>. 다음부터는 골목기록 아이콘으로 여세요. 자료가 더 오래 남아요.</p>
+  <p>사파리 공유 버튼 → <b>홈 화면에 추가</b>. 다음부터는 라이더월렛 아이콘으로 여세요. 자료가 더 오래 남아요.</p>
   <button id="hideTip" class="full" type="button">알겠어요</button>
  </div>
  <div class="topRow" id="topRow">
@@ -720,7 +720,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
   <h2>사용법</h2>
   <details open class="app-only"><summary>화면을 꺼도 기록돼요</summary>
    <ol>
-    <li>시작을 누르면 위쪽 알림에 <b>골목기록 · 기록 중</b>이 떠요. 알림이 있는 동안은 화면을 끄거나 배달앱을 써도 기록이 이어져요.</li>
+    <li>시작을 누르면 위쪽 알림에 <b>라이더월렛 · 기록 중</b>이 떠요. 알림이 있는 동안은 화면을 끄거나 배달앱을 써도 기록이 이어져요.</li>
     <li>처음 한 번 <b>위치 허용(앱 사용 중)</b>과 <b>알림 허용</b>을 눌러 주세요.</li>
     <li>기록 탭에 안내가 보이면 <b>배터리 예외</b>를 허용해 주세요. 갤럭시가 앱을 멈추지 않아요.</li>
     <li>유심이 없어도 GPS는 돼요. 처음 위치를 잡는 데 1~2분 걸릴 수 있으니 하늘이 보이는 곳에서 시작하세요. 지도 바탕은 인터넷이 있을 때만 보이고, 경로 기록은 없어도 돼요.</li>
@@ -741,11 +741,11 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
    <li>위험한 순간이 있으면, 기록을 끝낸 뒤에 블랙박스 영상을 가져올지 한 번만 물어요.</li>
    <li>자료 탭에서 <b>내보내기</b>로 파일을 저장해요.</li></ol></details>
   <details class="app-only"><summary>위치 허용을 거절했을 때</summary>
-   <p>휴대폰 설정 → 애플리케이션 → 골목기록 → 권한 → 위치 → 앱 사용 중에만 허용. 알림도 같은 곳에서 허용할 수 있어요.</p></details>
+   <p>휴대폰 설정 → 애플리케이션 → 라이더월렛 → 권한 → 위치 → 앱 사용 중에만 허용. 알림도 같은 곳에서 허용할 수 있어요.</p></details>
   <details class="web-only"><summary>위치 허용을 거절했을 때</summary>
    <p>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → 앱을 사용하는 동안. 동작 센서는 페이지를 다시 열고 REC를 누르면 다시 물어요.</p></details>
   <details><summary>자료는 어디에 저장되나요</summary>
-   <p>이 휴대폰 안에만 저장돼요. 서버로 보내지 않아요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 골목기록 폴더에 있어요.</p></details>
+   <p>이 휴대폰 안에만 저장돼요. 서버로 보내지 않아요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 있어요.</p></details>
   <p class="mut" style="margin-top:12px">지도 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 <span id="appVer"></span></p>
   <p class="mut"><a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
  </div>

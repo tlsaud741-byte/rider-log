@@ -26,6 +26,12 @@ adb shell settings put global window_animation_scale 0; adb shell settings put g
 adb install -r "$APK" >/dev/null 2>&1 && ok "APK 설치" || { bad "APK 설치"; exit 1; }
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
 adb emu geo fix 126.9019 37.5663 2>/dev/null
+# 런처 아이콘 확인: 홈 화면 + 앱 서랍 사진, 앱 이름은 aapt/패키지 정보로 글자 확인
+adb shell input keyevent KEYCODE_HOME; sleep 3; shot 00a-launcher
+adb shell input swipe 540 2000 540 600 300; sleep 3; shot 00b-drawer
+adb shell dumpsys package $PKG | grep -iE "labelRes|nonLocalizedLabel" >> "$LOG" 2>&1
+adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER $PKG >> "$LOG" 2>&1
+adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
 shot 01-home; dump 01-home
 # 새 화면(기본): 아래 탭 = 홈 0.10 · 정산 0.30 · 운행(가운데) 0.5 · 지도 0.70 · 전체 0.89
