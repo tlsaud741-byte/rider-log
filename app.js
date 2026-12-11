@@ -1122,6 +1122,13 @@ function shiftOffEnds(view, anchors) {
     view.ox += ux * need; view.oy += uy * need;
   }
 }
+/* 지도 바탕: 브이월드(WMTS). 키는 자료 탭에서 한 번 붙여 넣는다(vwKey). 출시 때는 VW_KEY_BUILTIN 에 넣는다. 키가 없거나 막히면 OpenStreetMap 으로 대신한다. */
+const VW_KEY_BUILTIN = '';
+const vwKey = () => (localStorage.getItem('vwKey') || VW_KEY_BUILTIN || '').trim();
+const vwOk = () => !!vwKey() && sessionStorage.getItem('vwBad') !== vwKey();
+const tileUrl = (z, x, y) => vwOk()
+  ? 'https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(vwKey()) + '/Base/' + z + '/' + y + '/' + x + '.png'
+  : 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png';
 function loadTile(z, x, y) {
   const key = z + '/' + x + '/' + y;
   if (tileMemo.has(key)) return tileMemo.get(key);
@@ -1133,7 +1140,7 @@ function loadTile(z, x, y) {
     img.crossOrigin = 'anonymous';
     img.onload = () => finish(img.naturalWidth ? img : null);
     img.onerror = () => finish(null);
-    img.src = 'https://tile.openstreetmap.org/' + key + '.png';
+    img.src = tileUrl(z, x, y);
   });
   tileMemo.set(key, p);
   return p;
@@ -1487,17 +1494,31 @@ function drawHex(cells) {
     L.polygon(b, { color: '#C6FF3D', weight: 1, opacity: .5, fillColor: '#C6FF3D', fillOpacity: Math.min(.4, .12 + n * .01), interactive: false }).addTo(hexLayer);
   }
 }
+let baseLayer = null, tileFail = false;
+function setBase() {
+  if (!map) return;
+  if (baseLayer) map.removeLayer(baseLayer);
+  const vw = vwOk();
+  baseLayer = L.tileLayer(vw ? 'https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(vwKey()) + '/Base/{z}/{y}/{x}.png' : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: vw ? 19 : 19, minZoom: vw ? 6 : 0,
+    crossOrigin: 'anonymous',
+    attribution: vw ? '지도 © <a href="https://www.vworld.kr">브이월드</a> (국토교통부)' : '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자'
+  });
+  let bad = 0;
+  baseLayer.on('tileerror', () => {
+    if (vw) { // 브이월드 키가 틀렸거나 막혔을 때: 이번 실행 동안 OpenStreetMap 으로 바꾼다
+      if (++bad >= 3) { sessionStorage.setItem('vwBad', vwKey()); toast('브이월드 지도를 못 불러와 기본 지도로 바꿨어요.', 5000); setBase(); }
+      return;
+    }
+    if (tileFail) return; tileFail = true; toast('지도를 불러오지 못했어요. 인터넷을 확인해 주세요.', 5000);
+  });
+  baseLayer.addTo(map); baseLayer.bringToBack();
+}
 function ensureMap() {
   if (map) return;
   map = L.map('map', { zoomControl: false }).setView([37.5663, 126.9019], 14); // 마포구청 근처
   L.control.zoom({ position: 'bottomright' }).addTo(map);
-  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    crossOrigin: 'anonymous',
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자'
-  }).addTo(map);
-  let tileFail = false;
-  tiles.on('tileerror', () => { if (tileFail) return; tileFail = true; toast('지도를 불러오지 못했어요. 인터넷을 확인해 주세요.', 5000); });
+  setBase();
   hexLayer = L.layerGroup().addTo(map);
   layer = L.layerGroup().addTo(map);
   meLayer = L.layerGroup().addTo(map);
@@ -2055,3 +2076,7 @@ setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);
   if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 })().catch(e => toast('시작 오류: ' + e.message, 6000));
 }
+
+$('#vwKeyIn').value = localStorage.getItem('vwKey') ? '저장됨 (바꾸려면 새 키 붙여넣기)' : '';
+$('#vwKeySave').onclick = () => { const v = $('#vwKeyIn').value.trim(); if (!v || v.startsWith('저장됨')) return toast('새 키를 붙여 넣어 주세요.'); lsSet('vwKey', v); sessionStorage.removeItem('vwBad'); $('#vwKeyIn').value = '저장됨 (바꾸려면 새 키 붙여넣기)'; setBase(); tileMemo.clear(); toast('저장했어요. 지도가 브이월드로 바뀌어요.'); };
+$('#vwKeyDel').onclick = () => { localStorage.removeItem('vwKey'); sessionStorage.removeItem('vwBad'); $('#vwKeyIn').value = ''; setBase(); tileMemo.clear(); toast('키를 지웠어요. 기본 지도(OpenStreetMap)로 돌아가요.'); };
