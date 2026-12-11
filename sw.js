@@ -27,7 +27,7 @@ self.addEventListener('fetch', e => {
   }
   // 이미 본 OpenStreetMap 타일만 저장. 세계 전체를 미리 받지 않음.
   // ok가 아닌 응답은 저장하지 않는다. 저장이 실패해도 받아 둔 이미지는 그대로 보여 준다.
-  if (u.hostname === 'tile.openstreetmap.org') {
+  if (u.hostname === 'tile.openstreetmap.org' || u.hostname === 'api.vworld.kr') {
     e.respondWith((async () => {
       const cache = await caches.open(V);
       const hit = await cache.match(e.request);
