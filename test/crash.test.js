@@ -25,3 +25,15 @@ test('RecService 가 CrashDetector 를 부르고 사고 의심을 k:h kind:crash
   assert.match(rs, /crash\.feed\(now, m, gx, gy, gz, gpsSpd, gpsSpdT\)/);
   assert.match(rs, /\\"kind\\":\\"crash\\"/);
 });
+
+test('안드로이드 급핸들 기준(HazardWatch)이 hazard.js 와 같은 숫자다', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'crash3-'));
+  execFileSync('tar', ['xzf', path.join(root, 'android.tar.gz'), '-C', tmp]);
+  const hw = fs.readFileSync(path.join(tmp, 'android/app/src/main/java/kr/golmok/rider/HazardWatch.java'), 'utf8');
+  const hz = fs.readFileSync(path.join(root, 'hazard.js'), 'utf8');
+  for (const k of ['SWERVE_DPS', 'SWERVE_MIN_KMH', 'SWERVE_HEADING_DEG', 'SWERVE_COOLDOWN_MS']) {
+    const j = Number((hw.match(new RegExp(k + ' = ([0-9.]+)')) || [])[1]);
+    const w = Number((hz.match(new RegExp('var ' + k + ' = ([0-9.]+)')) || [])[1]);
+    assert.ok(j > 0 && j === w, k + ' 안드로이드 ' + j + ' ≠ 웹 ' + w);
+  }
+});
