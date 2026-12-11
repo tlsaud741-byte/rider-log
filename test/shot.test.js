@@ -89,3 +89,32 @@ test('배민 미션만 올려도 저장할 줄이 생긴다 (날짜는 오늘)',
   assert.equal(b.rows.length, 1);
   assert.equal(b.rows[0].promo, 15000);
 });
+
+// ---- 쿠팡이츠: 조정 내역(원천징수·산재보험, 마이너스)과 제목 없이 잘린 화면 (금액은 모두 지어낸 값) ----
+test('쿠팡 조정 내역: 마이너스 줄은 보너스로 세지 않고 합계 검산에만 쓴다', () => {
+  const r = S.parse(fx('coupang4'), NOW);
+  assert.equal(r.bonus.length, 8, '제목이 없어도 미션 줄 8개');
+  assert.deepEqual(r.adj.map(x => [x.label, x.amt]), [['tax', -10900], ['ins', -2300]]);
+});
+
+test('쿠팡 두 장(총 수입은 세금·보험을 뺀 금액): 날짜별 합 + 미션 − 조정 = 총 수입', () => {
+  const b = S.build([S.parse(fx('coupang3'), NOW), S.parse(fx('coupang4'), NOW)]);
+  assert.equal(b.ok, true, b.notes.join('/'));
+  // 저장하는 금액은 세금·보험을 빼기 전 값(앱이 따로 빼므로 두 번 빼지 않는다)
+  assert.equal(b.rows.reduce((a, x) => a + x.amt + x.promo, 0), 331000);
+  assert.equal(b.rows.reduce((a, x) => a + x.cnt, 0), 45);
+  assert.match(b.notes.join(' '), /원천징수 10,900원/);
+  assert.match(b.notes.join(' '), /산재보험 2,300원/);
+});
+
+test('쿠팡 조정 내역 없이 올리면 빠진 것 같다고 알린다', () => {
+  const b = S.build([S.parse(fx('coupang3'), NOW), S.parse(fx('coupang2'), NOW)]);
+  assert.equal(b.ok, false);
+  assert.match(b.notes.join(' '), /조정 내역/);
+});
+
+test('쿠팡 마이너스 기호가 안 읽혀도 원천징수·산재보험은 뺀 금액으로 본다', () => {
+  const t = fx('coupang4').replace('-10,900', '10,900').replace('-2,300', '2,300');
+  const b = S.build([S.parse(fx('coupang3'), NOW), S.parse(t, NOW)]);
+  assert.equal(b.ok, true, b.notes.join('/'));
+});
