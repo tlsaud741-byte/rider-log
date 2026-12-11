@@ -189,7 +189,7 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 .leaflet-tile{outline:1px solid transparent}
 .hexTip{background:#1E2128;color:#F4F5F7;border:0;font-weight:700}
 #hexBtn[aria-pressed="false"]{opacity:.55}
-.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(1.08)}
+#map.inv .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(1.08)}
 .leaflet-overlay-pane,.leaflet-marker-pane,.leaflet-shadow-pane,.leaflet-popup-pane,.leaflet-tooltip-pane{filter:none}
 .leaflet-control-attribution{background:rgba(14,15,18,.86)!important;color:#C8CDD4!important;font-size:11px!important;max-width:78%}
 .leaflet-control-attribution a{color:var(--lime)!important}
@@ -512,7 +512,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 </section>
 
 <section class="tab" id="t-map">
- <div class="row" style="margin-bottom:10px"><input type="date" id="mapDate" aria-label="지도 날짜"><button id="mapFit" type="button" style="flex:0 0 auto">전체 보기</button><button id="meBtn" type="button" style="flex:0 0 auto" aria-label="내 위치로 이동">📍 내 위치</button><button id="hexBtn" type="button" style="flex:0 0 auto" aria-pressed="true">⬡ 격자</button></div>
+ <div class="row" style="margin-bottom:10px"><input type="date" id="mapDate" aria-label="지도 날짜"><button id="mapFit" type="button" style="flex:0 0 auto">전체 보기</button><button id="meBtn" type="button" style="flex:0 0 auto" aria-label="내 위치로 이동">📍 내 위치</button><button id="hexBtn" type="button" style="flex:0 0 auto" aria-pressed="true">⬡ 격자</button><button id="toneBtn" type="button" style="flex:0 0 auto" aria-label="지도 밝기 바꾸기">🌓 자동</button></div>
  <div id="map"></div>
  <div class="legend">
   <span><i class="dot route"></i>경로</span>

@@ -1495,15 +1495,28 @@ function drawHex(cells) {
   }
 }
 let baseLayer = null, tileFail = false;
+/* 지도 밝기: 자동(낮엔 밝게, 해 진 뒤엔 어둡게) / 밝게 / 어둡게. 낮밤은 서울 기준 일출·일몰 계산 */
+let mapTone = localStorage.getItem('mapTone') || 'auto'; if (!['auto', 'light', 'dark'].includes(mapTone)) mapTone = 'auto';
+function isNight(d) {
+  d = d || new Date();
+  const doy = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+  const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (284 + doy) / 365), lat = 37.5 * Math.PI / 180;
+  const half = Math.acos(Math.max(-1, Math.min(1, -Math.tan(lat) * Math.tan(decl)))) * 12 / Math.PI;
+  const noon = 12 + (135 - 127) / 15, h = d.getHours() + d.getMinutes() / 60;
+  return h < noon - half || h > noon + half;
+}
+const mapDark = () => mapTone === 'dark' || (mapTone === 'auto' && isNight());
 function setBase() {
   if (!map) return;
   if (baseLayer) map.removeLayer(baseLayer);
-  const vw = vwOk();
-  baseLayer = L.tileLayer(vw ? 'https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(vwKey()) + '/Base/{z}/{y}/{x}.png' : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: vw ? 19 : 19, minZoom: vw ? 6 : 0,
+  const vw = vwOk(), dark = mapDark();
+  $('#map').classList.toggle('inv', !vw && dark); // 기본 지도(OSM)는 어둡게 할 때만 색을 뒤집는다. 브이월드는 어두운 전용 지도(midnight)를 쓴다
+  baseLayer = L.tileLayer(vw ? 'https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(vwKey()) + '/' + (dark ? 'midnight' : 'Base') + '/{z}/{y}/{x}.png' : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: vw && dark ? 18 : 19, minZoom: vw ? 6 : 0,
     crossOrigin: 'anonymous',
     attribution: vw ? '지도 © <a href="https://www.vworld.kr">브이월드</a> (국토교통부)' : '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자'
   });
+  baseLayer._dark = dark;
   let bad = 0;
   baseLayer.on('tileerror', () => {
     if (vw) { // 브이월드 키가 틀렸거나 막혔을 때: 이번 실행 동안 OpenStreetMap 으로 바꾼다
@@ -1514,10 +1527,16 @@ function setBase() {
   });
   baseLayer.addTo(map); baseLayer.bringToBack();
 }
+const TONE_LABEL = { auto: '🌓 자동', light: '☀️ 밝게', dark: '🌙 어둡게' };
+function toneBtn() { const b = $('#toneBtn'); if (b) b.textContent = TONE_LABEL[mapTone]; }
+$('#toneBtn').onclick = () => { mapTone = { auto: 'light', light: 'dark', dark: 'auto' }[mapTone]; lsSet('mapTone', mapTone); toneBtn(); setBase(); };
+toneBtn();
+setInterval(() => { if (baseLayer && mapTone === 'auto' && baseLayer._dark !== mapDark()) setBase(); }, 300000);
 function ensureMap() {
   if (map) return;
-  map = L.map('map', { zoomControl: false }).setView([37.5663, 126.9019], 14); // 마포구청 근처
+  map = L.map('map', { zoomControl: false, attributionControl: false }).setView([37.5663, 126.9019], 14); // 마포구청 근처
   L.control.zoom({ position: 'bottomright' }).addTo(map);
+  L.control.attribution({ prefix: false }).addTo(map);
   setBase();
   hexLayer = L.layerGroup().addTo(map);
   layer = L.layerGroup().addTo(map);
@@ -1532,6 +1551,7 @@ async function renderMap() {
   let seg = [], prev = null;
   const push = () => {
     if (seg.length < 2) return;
+    L.polyline(seg, { color: '#10180a', weight: 6, opacity: .4, lineCap: 'round', lineJoin: 'round' }).addTo(layer); // 밝은 지도에서도 길이 보이게 어두운 테두리
     L.polyline(seg, { color: '#C6FF3D', weight: 9, opacity: .16, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
     L.polyline(seg, { color: '#C6FF3D', weight: 3, opacity: .85, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
   };
