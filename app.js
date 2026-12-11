@@ -1469,7 +1469,7 @@ const visitKindText = v => v.kind === 'pickup' ? '식당 픽업 추정' : v.kind
 /* ---------- 지도 ---------- */
 let map, layer, hexLayer, meLayer, meDot = null, meRing = null, meWatchId = null, meWant = false, live = null, mapBounds = null;
 const HEX_RES = 11; // H3 해상도 11 = 한 변 약 25m
-let hexOn = localStorage.getItem('hexOn') !== '0';
+const hexOn = false; // 격자(헥사) 층은 라이더 화면에서 뺐다. 저장 이름 'hexOn'은 예전 설정이라 남겨 둔다
 /* 달린 곳을 25m 육각형 칸으로 센다: 점 사이가 벌어져 있으면 10m마다 채워서 지나간 칸을 빠뜨리지 않는다 */
 function hexCover(pts) {
   const cells = new Map();
@@ -1527,8 +1527,8 @@ function setBase() {
   });
   baseLayer.addTo(map); baseLayer.bringToBack();
 }
-const TONE_LABEL = { auto: '🌓 자동', light: '☀️ 밝게', dark: '🌙 어둡게' };
-function toneBtn() { const b = $('#toneBtn'); if (b) b.textContent = TONE_LABEL[mapTone]; }
+const TONE_LABEL = { auto: '자동', light: '밝게', dark: '어둡게' };
+function toneBtn() { const b = $('#toneBtn'); if (!b) return; b.dataset.tone = mapTone; $('#toneTxt').textContent = TONE_LABEL[mapTone]; b.setAttribute('aria-label', '지도 밝기: ' + TONE_LABEL[mapTone] + ' (누르면 바뀜)'); }
 $('#toneBtn').onclick = () => { mapTone = { auto: 'light', light: 'dark', dark: 'auto' }[mapTone]; lsSet('mapTone', mapTone); toneBtn(); setBase(); };
 toneBtn();
 setInterval(() => { if (baseLayer && mapTone === 'auto' && baseLayer._dark !== mapDark()) setBase(); }, 300000);
@@ -1544,7 +1544,7 @@ function ensureMap() {
 }
 async function renderMap() {
   ensureMap(); setTimeout(() => map.invalidateSize(), 50);
-  const k = $('#mapDate').value || today();
+  const k = $('#mapDate').value || today(); syncDate();
   const [pts, bumps, stops, gaps] = await Promise.all([dayRange('points', k), dayRange('bumps', k), dayRange('stops', k), dayRange('gaps', k)]);
   if (k === today()) pts.push(...buf);
   layer.clearLayers(); const ll = [];
@@ -1582,7 +1582,6 @@ async function renderMap() {
   }
   doorFeed(V);
   const fl = []; const nDoor = drawDoors(layer, fl);
-  const hexCells = hexCover(pts); drawHex(hexCells); lastHex = hexCells;
   mapBounds = ll.length ? L.latLngBounds(ll) : null;
   if (fl.length) { map.fitBounds(L.latLngBounds(fl), { padding: [60, 60], maxZoom: 19 }); doorFocus = null; }
   else if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30], maxZoom: 17 }); else if (S.fix) map.setView([S.fix.lat, S.fix.lon], 16);
@@ -1620,10 +1619,17 @@ $('#meBtn').onclick = () => {
   else { meWant = true; toast('내 위치를 찾는 중이에요…', 3000); }
 };
 let lastHex = new Map();
-$('#hexBtn').onclick = () => { hexOn = !hexOn; localStorage.setItem('hexOn', hexOn ? '1' : '0'); $('#hexBtn').setAttribute('aria-pressed', hexOn ? 'true' : 'false'); if (hexLayer) drawHex(lastHex); };
-$('#hexBtn').setAttribute('aria-pressed', hexOn ? 'true' : 'false');
 $('#mapDate').value = today();
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+function syncDate() {
+  const v = $('#mapDate').value || today(), d = new Date(v + 'T00:00:00');
+  $('#mapDateTxt').textContent = (d.getMonth() + 1) + '/' + d.getDate() + ' (' + WD[d.getDay()] + ')' + (v === today() ? ' · 오늘' : '');
+  $('#mapToday').hidden = v === today(); $('#dNext').disabled = v >= today();
+}
+function shiftDate(n) { const d = new Date(($('#mapDate').value || today()) + 'T00:00:00'); d.setDate(d.getDate() + n); const p = x => String(x).padStart(2, '0'); const v = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); if (v > today()) return; $('#mapDate').value = v; renderMap(); }
 $('#mapDate').onchange = renderMap;
+$('#dPrev').onclick = () => shiftDate(-1); $('#dNext').onclick = () => shiftDate(1);
+$('#mapToday').onclick = () => { $('#mapDate').value = today(); renderMap(); };
 $('#mapFit').onclick = () => { if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30] }); };
 $('#stopList').onclick = async e => { const b = e.target.closest('[data-sdel]'); if (!b) return; if (await ask('이 도착 기록을 지울까요?', '사진과 메모가 지워져요.')) { await del('stops', Number(b.dataset.sdel)); renderMap(); renderToday(); } };
 

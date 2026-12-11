@@ -188,7 +188,16 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 .good .ptag{font-size:11px;color:var(--dim)}
 .leaflet-tile{outline:1px solid transparent}
 .hexTip{background:#1E2128;color:#F4F5F7;border:0;font-weight:700}
-#hexBtn[aria-pressed="false"]{opacity:.55}
+.mapDay{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.dateBox{position:relative;flex:1 1 auto;margin:0;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:14px;border:1px solid var(--line);background:#12141A;color:var(--ink);font-size:18px;font-weight:800;letter-spacing:-.2px}
+.dateBox input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;padding:0;border:0}
+.mapDay .sq{flex:0 0 48px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--lime)}
+.mapDay .sq:disabled{opacity:.3}
+.todayB{flex:0 0 auto;color:var(--ink-on);background:var(--lime);border-color:transparent}
+.mapTools{display:flex;gap:8px;margin-bottom:10px}
+.mapTools button{flex:1 1 0;min-height:60px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px}
+.mapTools .ic{color:var(--lime)}
+#toneBtn .ic{display:none}#toneBtn[data-tone="auto"] .ic-auto,#toneBtn[data-tone="light"] .ic-light,#toneBtn[data-tone="dark"] .ic-dark{display:block}
 #map.inv .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(1.08)}
 .leaflet-overlay-pane,.leaflet-marker-pane,.leaflet-shadow-pane,.leaflet-popup-pane,.leaflet-tooltip-pane{filter:none}
 .leaflet-control-attribution{background:rgba(14,15,18,.86)!important;color:#C8CDD4!important;font-size:11px!important;max-width:78%}
@@ -512,7 +521,8 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 </section>
 
 <section class="tab" id="t-map">
- <div class="row" style="margin-bottom:10px"><input type="date" id="mapDate" aria-label="지도 날짜"><button id="mapFit" type="button" style="flex:0 0 auto">전체 보기</button><button id="meBtn" type="button" style="flex:0 0 auto" aria-label="내 위치로 이동">📍 내 위치</button><button id="hexBtn" type="button" style="flex:0 0 auto" aria-pressed="true">⬡ 격자</button><button id="toneBtn" type="button" style="flex:0 0 auto" aria-label="지도 밝기 바꾸기">🌓 자동</button></div>
+ <div class="mapDay"><button id="dPrev" type="button" class="sq" aria-label="전날"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><label class="dateBox"><span id="mapDateTxt">오늘</span><input type="date" id="mapDate" aria-label="지도 날짜 고르기"></label><button id="dNext" type="button" class="sq" aria-label="다음 날"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button id="mapToday" type="button" class="todayB" hidden>오늘</button></div>
+ <div class="mapTools"><button id="mapFit" type="button"><svg class="ic" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><path d="M8 15l3-4 2 2 3-4" stroke-width="2.2"/></svg><span>전체 보기</span></button><button id="meBtn" type="button" aria-label="내 위치로 이동"><svg class="ic" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>내 위치</span></button><button id="toneBtn" type="button" data-tone="auto"><svg class="ic ic-auto" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg><svg class="ic ic-light" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg><svg class="ic ic-dark" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span id="toneTxt">자동</span></button></div>
  <div id="map"></div>
  <div class="legend">
   <span><i class="dot route"></i>경로</span>
