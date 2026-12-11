@@ -1673,32 +1673,52 @@ document.addEventListener('click', e => {
   doorFocus = Number(b.dataset.door); localStorage.setItem('doorMap', '1'); show('map');
 });
 
-/* ---------- 날씨 자동 기록 (화면 없음, Open-Meteo 무료·키 없음) ----------
-   수입·비용 같은 돈 정보는 절대 넣지 않는다. 날짜별 요약(wxDay)과 운행 중 표본(wxLog)만 휴대폰에 쌓고 내보내기에 별도 파일로 넣는다. */
+/* ---------- 날씨 자동 기록 (화면 없음, 기상청 공공데이터 — 인증키 필요) ----------
+   수입·비용 같은 돈 정보는 절대 넣지 않는다. 날짜별 요약(wxDay)과 운행 중 표본(wxLog)만 휴대폰에 쌓고 내보내기에 별도 파일로 넣는다.
+   운행 중 표본: 초단기실황(5km 격자, 1시간 단위 관측). 날짜별 요약: 종관기상관측(ASOS) 가까운 관측소 일자료(다음 날 낮부터).
+   인증키는 자료 탭에서 한 번 붙여 넣는다(wxKey). 출시 때는 WX_KEY_BUILTIN 에 넣거나 중계 서버로 바꾼다. */
+const WX_KEY_BUILTIN = '';
 const WX = { grid: {}, last: 0, trip: null, wet: false, sweepAt: 0 };
 const wxJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
-const wxLoc = () => wxJ('wxLoc', { lat: 37.5665, lon: 126.978 });
-function wxPickHour(h, t) {
-  if (!h || !h.time) return null;
-  const d = new Date(t), key = dayKey(t) + 'T' + pad(d.getHours()) + ':00', i = h.time.indexOf(key);
-  if (i < 0) return null;
-  const g = n => (h[n] ? h[n][i] : null);
-  return { temp: g('temperature_2m'), prec: g('precipitation'), rain: g('rain'), snow: g('snowfall'), code: g('weather_code'), wind: g('wind_speed_10m') };
+const wxLoc = () => wxJ('wxLoc', { lat: 37.57, lon: 126.98 });
+const wxKey = () => (localStorage.getItem('wxKey') || WX_KEY_BUILTIN || '').trim();
+const WX_API = 'https://apis.data.go.kr/1360000/';
+// 위경도 -> 기상청 5km 격자 (공식 변환식)
+function wxGrid(lat, lon) {
+  const D = Math.PI / 180, RE = 6371.00877 / 5, s1 = 30 * D, s2 = 60 * D, ol = 126 * D, oa = 38 * D;
+  let sn = Math.tan(Math.PI * .25 + s2 * .5) / Math.tan(Math.PI * .25 + s1 * .5); sn = Math.log(Math.cos(s1) / Math.cos(s2)) / Math.log(sn);
+  let sf = Math.tan(Math.PI * .25 + s1 * .5); sf = Math.pow(sf, sn) * Math.cos(s1) / sn;
+  let ro = Math.tan(Math.PI * .25 + oa * .5); ro = RE * sf / Math.pow(ro, sn);
+  let ra = Math.tan(Math.PI * .25 + lat * D * .5); ra = RE * sf / Math.pow(ra, sn);
+  let th = lon * D - ol; if (th > Math.PI) th -= 2 * Math.PI; if (th < -Math.PI) th += 2 * Math.PI; th *= sn;
+  return { nx: Math.floor(ra * Math.sin(th) + 43 + .5), ny: Math.floor(ro - ra * Math.cos(th) + 136 + .5) };
+}
+// 관측소: 가장 가까운 큰 도시 관측소 (ASOS 지점번호)
+const WX_STN = [[108, 37.57, 126.97], [112, 37.48, 126.62], [119, 37.27, 126.99], [101, 37.90, 127.74], [114, 37.34, 127.95], [105, 37.75, 128.89], [129, 36.78, 126.49], [131, 36.64, 127.44], [133, 36.37, 127.37], [146, 35.82, 127.15], [156, 35.17, 126.89], [165, 34.82, 126.38], [168, 34.74, 127.74], [136, 36.57, 128.71], [143, 35.88, 128.62], [138, 36.03, 129.38], [152, 35.56, 129.32], [159, 35.10, 129.03], [155, 35.17, 128.57], [184, 33.51, 126.53]];
+const wxStn = (lat, lon) => WX_STN.reduce((b, s) => { const d = (s[1] - lat) ** 2 + ((s[2] - lon) * .8) ** 2; return d < b[0] ? [d, s[0]] : b; }, [1e9, 108])[1];
+const wxItems = j => { const it = j && j.response && j.response.body && j.response.body.items && j.response.body.items.item; return Array.isArray(it) ? it : it ? [it] : []; };
+// 초단기실황 -> 우리 표본 모양 (code 는 WMO 풍으로: 61 비, 68 진눈깨비, 71 눈, 51 이슬비, -1 강수 없음)
+function wxFromNcst(items) {
+  const g = {}; for (const x of items) g[x.category] = parseFloat(x.obsrValue);
+  if (!('T1H' in g) && !('PTY' in g)) return null;
+  const pty = g.PTY || 0, rn = g.RN1 > 0 && g.RN1 < 500 ? g.RN1 : 0;
+  const snow = pty === 3 || pty === 7 ? rn : pty === 2 || pty === 6 ? rn / 2 : 0;
+  const code = pty === 1 ? 61 : pty === 5 ? 51 : pty === 2 || pty === 6 ? 68 : pty === 3 || pty === 7 ? 71 : -1;
+  return { temp: g.T1H ?? null, prec: pty ? rn : 0, rain: pty === 1 || pty === 5 ? rn : pty === 2 || pty === 6 ? rn / 2 : 0, snow, code, wind: g.WSD ?? null };
 }
 async function wxHourly(lat, lon, t) {
-  const key = (Math.round(lat * 20) / 20) + ',' + (Math.round(lon * 20) / 20) + ',' + dayKey(t);
-  const c = WX.grid[key];
-  if (c && Date.now() - c.at < 3600000) return wxPickHour(c.h, t);
-  const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(2) + '&longitude=' + lon.toFixed(2) + // 밖으로는 약 1km 단위로만 보낸다
-    '&hourly=temperature_2m,precipitation,rain,snowfall,weather_code,wind_speed_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul&past_days=3&forecast_days=2';
+  const key = wxKey(); if (!key) return null;
+  const gr = wxGrid(lat, lon), b = new Date(t - 45 * 60000); // 실황은 매시 40분쯤 올라온다
+  const ymd = dayKey(b.getTime()).replace(/-/g, ''), hh = pad(b.getHours()) + '00', ck = gr.nx + ',' + gr.ny + ',' + ymd + hh;
+  if (WX.grid[ck]) return WX.grid[ck];
+  const u = WX_API + 'VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=' + encodeURIComponent(key) + '&pageNo=1&numOfRows=20&dataType=JSON&base_date=' + ymd + '&base_time=' + hh + '&nx=' + gr.nx + '&ny=' + gr.ny;
   const r = await fetch(u); if (!r.ok) throw new Error('wx ' + r.status);
-  const j = await r.json();
-  WX.grid[key] = { at: Date.now(), h: j.hourly };
-  return wxPickHour(j.hourly, t);
+  const w = wxFromNcst(wxItems(await r.json())); if (!w) throw new Error('wx empty');
+  WX.grid[ck] = w; return w; // 밖으로는 5km 격자 번호만 간다
 }
-// 운행 중: 마른 날 15분마다, 눈·비 오는 날 2분마다 현재 위치의 날씨를 한 줄씩 남긴다
+// 운행 중: 마른 날 15분마다, 눈·비 오는 날 2분마다 현재 위치의 날씨를 한 줄씩 남긴다 (관측은 1시간 단위라 같은 시각 값은 재사용)
 function wxNote(pt) {
-  if (!S.rec || S.paused || !pt || pt.gps === false || typeof pt.lat !== 'number' || !(pt.acc <= 100)) return;
+  if (!wxKey() || !S.rec || S.paused || !pt || pt.gps === false || typeof pt.lat !== 'number' || !(pt.acc <= 100)) return;
   if (WX.trip !== S.trip) { WX.trip = S.trip; WX.last = 0; WX.wet = false; }
   if (pt.t - WX.last < (WX.wet ? 120000 : 900000)) return;
   WX.last = pt.t;
@@ -1706,42 +1726,40 @@ function wxNote(pt) {
   const trip = S.trip;
   wxHourly(pt.lat, pt.lon, pt.t).then(w => {
     if (!w) return;
-    const wet = (w.prec || 0) > 0 || (w.snow || 0) > 0;
+    const wet = (w.prec || 0) > 0;
     WX.wet = wet;
     const log = wxJ('wxLog', []);
     log.push({ t: pt.t, trip, lat: +pt.lat.toFixed(5), lon: +pt.lon.toFixed(5), ...w, wet: wet ? 1 : 0 });
     lsSet('wxLog', JSON.stringify(log.slice(-4000)));
   }).catch(() => { WX.last = pt.t - (WX.wet ? 60000 : 600000); }); // 실패하면 곧 다시
 }
-// 정산·운행이 있는 날마다 그날 날씨를 자동으로 채운다 (과거 날짜는 기록소에서 가져옴)
+// 정산·운행이 있는 날마다 그날 날씨를 자동으로 채운다. 어제까지만(오늘 자료는 내일 낮에 올라옴)
 async function wxDayFetch(days, loc) {
-  const lo = days[0], hi = days[days.length - 1];
-  const old = (Date.now() - dayStart(lo)) > 6 * 864e5;
-  const q = '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum&timezone=Asia%2FSeoul';
-  const u = old ? 'https://archive-api.open-meteo.com/v1/archive?latitude=' + loc.lat.toFixed(2) + '&longitude=' + loc.lon.toFixed(2) + '&start_date=' + lo + '&end_date=' + hi + q
-    : 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat.toFixed(2) + '&longitude=' + loc.lon.toFixed(2) + '&past_days=7&forecast_days=1' + q;
+  const key = wxKey(), lo = days[0].replace(/-/g, ''), hi = days[days.length - 1].replace(/-/g, '');
+  const u = WX_API + 'AsosDalyInfoService/getWthrDataList?serviceKey=' + encodeURIComponent(key) + '&pageNo=1&numOfRows=100&dataType=JSON&dataCd=ASOS&dateCd=DAY&startDt=' + lo + '&endDt=' + hi + '&stnIds=' + wxStn(loc.lat, loc.lon);
   const r = await fetch(u); if (!r.ok) throw new Error('wxd ' + r.status);
-  const d = (await r.json()).daily; if (!d || !d.time) return {};
   const out = {};
-  d.time.forEach((k, i) => { out[k] = { code: d.weather_code[i], tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], prec: d.precipitation_sum[i], snow: d.snowfall_sum[i], lat: +loc.lat.toFixed(2), lon: +loc.lon.toFixed(2), p: k >= today() ? 1 : 0 }; });
+  for (const x of wxItems(await r.json())) {
+    if (!x.tm) continue;
+    const num = v => v === '' || v == null ? null : parseFloat(v);
+    const rn = num(x.sumRn) || 0, sn = num(x.ddMes) || 0;
+    out[x.tm] = { code: sn > 0 ? 71 : rn > 0 ? 61 : -1, tmax: num(x.maxTa), tmin: num(x.minTa), prec: rn, snow: sn, lat: +loc.lat.toFixed(2), lon: +loc.lon.toFixed(2), p: 0 };
+  }
   return out;
 }
 async function wxSweep() {
-  if (Date.now() - WX.sweepAt < 600000) return; WX.sweepAt = Date.now();
+  if (!wxKey() || Date.now() - WX.sweepAt < 600000) return; WX.sweepAt = Date.now();
   const [inc, trips] = await Promise.all([range('income'), range('trips')]);
   const have = wxJ('wxDay', {});
   const set = new Set(); for (const i of inc) if (i.day) set.add(i.day); for (const t of trips) if (t.t) set.add(dayKey(t.t));
-  const need = [...set].filter(k => !have[k] || have[k].p).sort();
+  const need = [...set].filter(k => !have[k] && k < today()).sort();
   if (!need.length) return;
-  const loc = wxLoc(), near = need.filter(k => (Date.now() - dayStart(k)) <= 6 * 864e5), far = need.filter(k => !near.includes(k));
-  const got = {};
-  try { if (near.length) Object.assign(got, await wxDayFetch(near, loc)); } catch (e) { }
-  try { if (far.length) Object.assign(got, await wxDayFetch(far, loc)); } catch (e) { }
+  let got = {}; try { got = await wxDayFetch(need, wxLoc()); } catch (e) { }
   let n = 0; for (const k of need) if (got[k]) { have[k] = got[k]; n++; }
   if (n) lsSet('wxDay', JSON.stringify(have));
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wxSweep().catch(() => { }); });
-const WX_NAME = c => c == null ? '' : c === 0 ? '맑음' : c <= 3 ? '구름' : c <= 48 ? '안개' : c <= 57 ? '이슬비' : c <= 67 ? '비' : c <= 77 ? '눈' : c <= 82 ? '소나기' : c <= 86 ? '눈보라' : '뇌우';
+const WX_NAME = c => c == null ? '' : c === -1 ? '강수 없음' : c === 0 ? '맑음' : c <= 3 ? '구름' : c <= 48 ? '안개' : c <= 57 ? '이슬비' : c <= 67 ? '비' : c <= 77 ? '눈' : c <= 82 ? '소나기' : c <= 86 ? '눈보라' : '뇌우';
 
 /* ---------- 내보내기 ---------- */
 let exFile = null, exDriveMode = false;
@@ -2007,6 +2025,9 @@ function show(t) {
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
 
 $('#doorOnSel').onchange = e => { localStorage.setItem('doorOff', e.target.value === '1' ? '0' : '1'); paintDoorCard(); if (doorOn()) doorBackfill(); };
+$('#wxKeyIn').value = localStorage.getItem('wxKey') ? '저장됨 (바꾸려면 새 키 붙여넣기)' : '';
+$('#wxKeySave').onclick = () => { const v = $('#wxKeyIn').value.trim(); if (!v || v.startsWith('저장됨')) return toast('새 키를 붙여 넣어 주세요.'); lsSet('wxKey', v); $('#wxKeyIn').value = '저장됨 (바꾸려면 새 키 붙여넣기)'; WX.sweepAt = 0; wxSweep().catch(() => { }); toast('저장했어요. 날씨가 자동으로 기록돼요.'); };
+$('#wxKeyDel').onclick = () => { localStorage.removeItem('wxKey'); $('#wxKeyIn').value = ''; toast('키를 지웠어요. 날씨 기록이 멈춰요.'); };
 $('#doorVoiceSel').onchange = e => { localStorage.setItem('doorVoice', e.target.value); };
 $('#doorClear').onclick = async () => { if (!(await ask('입구 노트를 모두 지울까요?', '모은 집 위치와 걸어간 길이 지워져요. 경로 기록은 남아요. 되돌릴 수 없어요.'))) return; doorBookMem = { v: 1, seen: {}, doors: [] }; doorSave(); localStorage.setItem('doorFill1', '1'); paintDoorCard(); toast('입구 노트를 지웠어요.'); };
 setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);

@@ -705,6 +705,13 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
   <select id="doorVoiceSel"><option value="1">켜기</option><option value="0">끄기 (화면 알림만)</option></select>
   <button class="lane full" id="doorClear" type="button" style="margin-top:12px">입구 노트 모두 지우기</button>
  </div>
+ <div class="card" id="wxCard">
+  <h2>🌦 날씨 자동 기록</h2>
+  <p class="mut">운행 중 날씨(비·눈 오는 날은 2분마다)와 날짜별 날씨를 저절로 모아 내보내기에 넣어요. 수입 정보는 들어가지 않아요. 기상청 공공데이터(data.go.kr) 인증키를 한 번만 붙여 넣으면 돼요. 날씨 자료 출처: 기상청.</p>
+  <input id="wxKeyIn" type="text" autocomplete="off" placeholder="인증키 (Decoding) 붙여넣기">
+  <button class="pri full" id="wxKeySave" type="button" style="margin-top:8px">키 저장</button>
+  <button class="lane full" id="wxKeyDel" type="button" style="margin-top:8px">키 지우기</button>
+ </div>
  <div class="card">
   <h2>저장 공간</h2>
   <p id="stoMsg" class="mut">확인 중…</p>
