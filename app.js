@@ -419,12 +419,13 @@ document.addEventListener('visibilitychange', async () => {
 });
 window.addEventListener('pagehide', () => flush());
 
-function hzKind(b) { return b.kind === 'brake' || b.kind === 'swerve' ? b.kind : 'bump'; }
-function hzColor(k) { return k === 'brake' ? '#FF5D63' : k === 'swerve' ? '#E6D48A' : '#ff7a00'; }
+function hzKind(b) { return b.kind === 'brake' || b.kind === 'swerve' || b.kind === 'crash' ? b.kind : 'bump'; }
+function hzColor(k) { return k === 'crash' ? '#E5002B' : k === 'brake' ? '#FF5D63' : k === 'swerve' ? '#E6D48A' : '#ff7a00'; }
 function hzText(b) {
   const k = hzKind(b);
   const clip = b.clips && b.clips.length ? ' · 영상 ' + b.clips.map(c => c.name).join(', ') : '';
   if (k === 'brake') return '급제동 ' + (b.speedKmh != null ? b.speedKmh + 'km/h에서 ' : '') + (b.decel != null ? b.decel + 'm/s² · ' : '') + tstr(b.t) + clip;
+  if (k === 'crash') return '🚨 사고 의심 ' + (b.g != null ? b.g + 'g 충격 · ' : '') + (b.lean != null ? '폰 ' + b.lean + '° 기울어 멈춤 · ' : '') + (b.spdKmh ? b.spdKmh + 'km/h에서 · ' : '') + tstr(b.t) + clip;
   if (k === 'swerve') return '급핸들 ' + (b.dps != null ? Math.round(b.dps) + '°/초 · ' : '') + tstr(b.t) + clip;
   return '충격 ' + (b.g != null ? b.g + 'g · ' : '') + (b.ms2 != null ? b.ms2 + 'm/s² · ' : '') + tstr(b.t) + clip;
 }
@@ -432,7 +433,7 @@ function showLiveHz(b) {
   if (!layer || b.lat == null) return;
   const day = $('#mapDate') && $('#mapDate').value;
   if (day && day !== dayKey(b.t)) return;
-  L.circleMarker([b.lat, b.lon], { radius: 8, color: '#fff', weight: 2, fillColor: hzColor(hzKind(b)), fillOpacity: 1 }).bindPopup(esc(hzText(b))).addTo(layer);
+  L.circleMarker([b.lat, b.lon], { radius: hzKind(b) === 'crash' ? 13 : 8, color: '#fff', weight: 2, fillColor: hzColor(hzKind(b)), fillOpacity: 1 }).bindPopup(esc(hzText(b))).addTo(layer);
 }
 function noteFix(pt) {
   if (!pt || typeof pt.t !== 'number') return;
@@ -643,8 +644,8 @@ async function renderToday() {
   kgRecUI(dist + (S.rec ? S.dist : 0)); kgIncUI(dist + (S.rec ? S.dist : 0));
   $('#dDist').textContent = (dist / 1000).toFixed(1); $('#dTime').textContent = hms(ms); $('#dInc').textContent = won(sum);
   $('#nStop').textContent = stops.length;
-  const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length;
-  $('#dMore').textContent = '기록 ' + trips.length + '번 · 도착 기록 ' + stops.length + '곳 · 충격 ' + nBump + '번 · 급제동 ' + nBrake + '번 · 급핸들 ' + nSw + '번' + (cnt ? ' · 배달 ' + cnt + '건' : '');
+  const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length, nCr = bumps.filter(b => hzKind(b) === 'crash').length;
+  $('#dMore').textContent = '기록 ' + trips.length + '번 · 도착 기록 ' + stops.length + '곳 · 충격 ' + nBump + '번 · 급제동 ' + nBrake + '번 · 급핸들 ' + nSw + '번' + (nCr ? ' · 🚨 사고 의심 ' + nCr + '번' : '') + (cnt ? ' · 배달 ' + cnt + '건' : '');
 }
 
 /* ---------- 정산 ---------- */
@@ -1521,7 +1522,7 @@ async function renderMap() {
   }
   push();
   live = k === today() ? { addPoint(p) { if (p.acc <= 50) L.circleMarker([p.lat, p.lon], { radius: 4, color: '#C6FF3D', weight: 6, fillColor: '#C6FF3D', fillOpacity: .95, opacity: .35 }).addTo(layer); } } : null;
-  for (const b of bumps) if (b.lat != null) { ll.push([b.lat, b.lon]); L.circleMarker([b.lat, b.lon], { radius: 7, color: '#fff', weight: 2, fillColor: hzColor(hzKind(b)), fillOpacity: 1 }).bindPopup(esc(hzText(b))).addTo(layer); }
+  for (const b of bumps) if (b.lat != null) { ll.push([b.lat, b.lon]); L.circleMarker([b.lat, b.lon], { radius: hzKind(b) === 'crash' ? 13 : 7, color: '#fff', weight: 2, fillColor: hzColor(hzKind(b)), fillOpacity: 1 }).bindPopup(esc(hzText(b))).addTo(layer); }
   for (const s of stops) if (s.lat != null) {
     ll.push([s.lat, s.lon]);
     const m = L.circleMarker([s.lat, s.lon], { radius: 10, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(layer);
@@ -1547,8 +1548,8 @@ async function renderMap() {
   let dist = 0, last = null; for (const p of pts) { if (p.acc > 35) continue; if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500) dist += d; } last = p; }
   const gm = gaps.reduce((a, g) => a + g.min, 0);
   $('#mapTitle').textContent = k + ' 기록';
-  const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length;
-  $('#mapSum').textContent = pts.length ? '약 ' + (dist / 1000).toFixed(1) + 'km · 위치 점 ' + pts.length + '개 · 최고 ' + A.vmax + 'km/h · 정차 ' + A.halts.length + '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분) · 급감속 ' + A.decels.length + '번 · 충격 ' + nBump + '번 · 급제동 ' + nBrake + '번 · 급핸들 ' + nSw + '번 · 배달 방문 추정 ' + V.length + '곳 · 도착 기록 ' + stops.length + '곳' + (gm ? ' · 빠진 시간 약 ' + Math.round(gm) + '분' : '') : '이날은 경로 기록이 없어요.';
+  const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length, nCr = bumps.filter(b => hzKind(b) === 'crash').length;
+  $('#mapSum').textContent = pts.length ? '약 ' + (dist / 1000).toFixed(1) + 'km · 위치 점 ' + pts.length + '개 · 최고 ' + A.vmax + 'km/h · 정차 ' + A.halts.length + '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분) · 급감속 ' + A.decels.length + '번 · 충격 ' + nBump + '번 · 급제동 ' + nBrake + '번 · 급핸들 ' + nSw + '번' + (nCr ? ' · 🚨 사고 의심 ' + nCr + '번' : '') + ' · 배달 방문 추정 ' + V.length + '곳 · 도착 기록 ' + stops.length + '곳' + (gm ? ' · 빠진 시간 약 ' + Math.round(gm) + '분' : '') : '이날은 경로 기록이 없어요.';
   if (hexCells.size) $('#mapSum').textContent += ' · 지나간 칸 ' + hexCells.size + '개(25m 육각형)';
   if (nDoor) $('#mapSum').textContent += ' · 입구 노트 ' + nDoor + '곳(전체 날짜)';
   const hzList = $('#hzList');
