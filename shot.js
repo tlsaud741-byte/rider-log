@@ -33,37 +33,55 @@
     return '';
   }
 
+  function lastWon(L) {
+    var re = new RegExp(WON, 'g'), m, last = null;
+    while ((m = re.exec(L))) last = m;
+    if (!last) return null;
+    var prev = L.slice(0, last.index).replace(/\s+$/, '').slice(-1);
+    return { amt: toNum(last[1]), minus: /[-−–—]/.test(prev) };
+  }
+
+  // 쿠팡이츠 "내 수입": 총 수입 → 일별 배달 수수료 → 미션 보너스 → 조정 내역(원천징수·산재보험, 마이너스).
+  // 화면을 아래로 내려 찍으면 제목이 안 보이므로, 줄 내용으로 먼저 종류를 가리고 제목은 보조로 쓴다.
   function parseCoupang(text, now) {
     var lines = text.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
-    var sec = '', days = [], bonus = [], total = 0, totalCnt = 0;
+    var sec = '', days = [], bonus = [], adj = [], total = 0, totalCnt = 0, rowSeen = false;
     for (var i = 0; i < lines.length; i++) {
-      var L = lines[i];
-      if (/일별/.test(L)) { sec = 'day'; continue; }
-      if (/미션\s*보너스/.test(L)) { sec = 'bonus'; continue; }
-      if (/추가\s*수입|친구\s*초대/.test(L)) { sec = 'end'; continue; }
-      var d = DATE.exec(L), a = AMT.exec(L);
-      if (!sec) {
-        // 맨 위 카드: 총 수입 금액과 배달 건수
-        if (a && !d && !total) total = toNum(a[1]);
-        var c0 = /배달\s*(\d+)\s*건/.exec(L);
-        if (c0 && !d && !totalCnt) totalCnt = Number(c0[1]);
+      var L = lines[i], d = DATE.exec(L), w = lastWon(L);
+      if (!w || !d) {
+        if (/일별/.test(L)) sec = 'day';
+        else if (/미션\s*보너스/.test(L)) sec = 'bonus';
+        else if (/조정\s*내역/.test(L)) sec = 'adj';
+        else if (/추가\s*수입|친구\s*초대/.test(L)) sec = 'end';
+        else if (!sec && !rowSeen) {
+          // 맨 위 카드: 총 수입 금액과 배달 건수
+          if (w && !d && !total) total = w.amt;
+          var c0 = /배달\s*(\d+)\s*건/.exec(L);
+          if (c0 && !d && !totalCnt) totalCnt = Number(c0[1]);
+        }
         continue;
       }
-      if (!d || !a) continue;
+      if (sec === 'end') continue;
       var m = Number(d[1]), dd = Number(d[2]);
       if (m < 1 || m > 12 || dd < 1 || dd > 31) continue;
-      // 줄 끝의 금액이 그 줄의 금액이다 ("3건에 12,0..." 처럼 잘린 글자 뒤)
-      var all = L.match(/(\d{1,3}(?:,\d{3})+|\d+)\s*원/g) || [];
-      var amt = toNum(AMT.exec(all[all.length - 1])[1]);
-      var day = dayOf(m, dd, now);
-      if (sec === 'day') {
+      var day = dayOf(m, dd, now), rest = L.slice(d.index + d[0].length), type = '';
+      if (/원천|징수|산재|고용|보험|조정/.test(L) || /\d{1,2}\s*\/\s*\d{1,2}\s*[-~–]\s*\d{1,2}\s*\/\s*\d{1,2}/.test(rest)) type = 'adj';
+      else if (/배달\s*\d+\s*건(?!에)/.test(L) && !/건에|\[/.test(L)) type = 'day';
+      else if (/건에|\[|한정|미션/.test(L)) type = 'bonus';
+      else type = sec === 'day' || sec === 'bonus' || sec === 'adj' ? sec : '';
+      if (!type) continue;
+      rowSeen = true;
+      if (type === 'day') {
         var c = /(\d+)\s*건/.exec(L);
-        days.push({ day: day, cnt: c ? Number(c[1]) : null, amt: amt });
-      } else if (sec === 'bonus') {
-        bonus.push({ day: day, amt: amt });
+        days.push({ day: day, cnt: c ? Number(c[1]) : null, amt: w.amt });
+      } else if (type === 'bonus') {
+        bonus.push({ day: day, amt: w.amt });
+      } else {
+        var kindAdj = /원천|징수/.test(L) ? 'tax' : /산재|고용|보험/.test(L) ? 'ins' : 'etc';
+        adj.push({ day: day, label: kindAdj, amt: (w.minus || kindAdj !== 'etc') ? -w.amt : w.amt });
       }
     }
-    return { kind: 'coupang', total: total, totalCnt: totalCnt, days: days, bonus: bonus };
+    return { kind: 'coupang', total: total, totalCnt: totalCnt, days: days, bonus: bonus, adj: adj };
   }
 
   function today(now) { return dayOf(now.getMonth() + 1, now.getDate(), now); }
@@ -127,12 +145,13 @@
   // 여러 장을 하나로. 날짜별 줄은 합치고, 보너스는 줄이 가장 많이 읽힌 한 장만 쓴다
   // (같은 보너스가 두 화면에 겹쳐 찍히기 때문에 더하면 두 번 센다).
   function mergeCoupang(list) {
-    var map = {}, total = 0, totalCnt = 0, best = [];
+    var map = {}, total = 0, totalCnt = 0, best = [], adj = [];
     list.forEach(function (r) {
       if (r.total) total = r.total;
       if (r.totalCnt) totalCnt = r.totalCnt;
       r.days.forEach(function (x) { if (!map[x.day] || (map[x.day].cnt == null && x.cnt != null)) map[x.day] = x; });
       if (r.bonus.length > best.length) best = r.bonus;
+      if ((r.adj || []).length > adj.length) adj = r.adj;
     });
     var days = Object.keys(map).sort().map(function (k) { return map[k]; });
     // 건수 한 곳만 못 읽었으면 총 건수에서 뺀다
@@ -151,7 +170,9 @@
     rows.sort(function (a, b) { return a.day < b.day ? -1 : 1; });
     var sum = rows.reduce(function (a, x) { return a + x.amt + x.promo; }, 0);
     var cnt = rows.reduce(function (a, x) { return a + x.cnt; }, 0);
-    return { rows: rows, total: total, sum: sum, totalOk: !!total && sum === total, cntOk: !totalCnt || cnt === totalCnt };
+    var adjSum = adj.reduce(function (a, x) { return a + x.amt; }, 0), net = sum + adjSum;
+    // 총 수입은 원천징수·산재보험을 뺀 실수령이다. 날짜별 합 + 조정 = 총 수입이면 맞는 것.
+    return { rows: rows, total: total, sum: sum, adj: adj, adjSum: adjSum, totalOk: !!total && (net === total || sum === total), viaAdj: !!total && adj.length > 0 && net === total, cntOk: !totalCnt || cnt === totalCnt };
   }
 
   // 여러 화면의 읽은 결과를 저장용 줄로 만든다.
@@ -164,7 +185,15 @@
       var m = mergeCoupang(cp);
       rows = rows.concat(m.rows);
       if (!m.total) { notes.push('쿠팡 총 수입을 못 읽어서 합계를 확인하지 못했어요. 숫자를 눈으로 확인해 주세요.'); ok = false; }
+      else if (m.viaAdj) {
+        var f = function (k) { return m.adj.filter(function (x) { return x.label === k; }).reduce(function (a, x) { return a + x.amt; }, 0); };
+        var parts = [];
+        if (f('tax')) parts.push('원천징수 ' + (-f('tax')).toLocaleString('ko-KR') + '원');
+        if (f('ins')) parts.push('산재보험 ' + (-f('ins')).toLocaleString('ko-KR') + '원');
+        notes.push('쿠팡 총 수입 ' + m.total.toLocaleString('ko-KR') + '원이 날짜별 합(미션 포함) ' + m.sum.toLocaleString('ko-KR') + '원 − 조정(' + (parts.join(', ') || '기타') + ')과 맞아요. 세금·보험은 정산 화면에서 따로 빼니 수입에는 그대로(빼기 전 금액) 넣었어요.');
+      }
       else if (m.totalOk) notes.push('쿠팡 합계 ' + m.total.toLocaleString('ko-KR') + '원이 날짜별 합과 맞아요.');
+      else if (!m.adj.length && m.sum > m.total) { notes.push('쿠팡 총 수입 ' + m.total.toLocaleString('ko-KR') + '원이 날짜별 합 ' + m.sum.toLocaleString('ko-KR') + '원보다 ' + (m.sum - m.total).toLocaleString('ko-KR') + '원 적어요. 원천징수·산재보험 같은 "조정 내역"이 빠진 것 같으니 그 부분이 보이는 화면도 같이 올려 보세요.'); ok = false; }
       else { notes.push('쿠팡 총 수입 ' + m.total.toLocaleString('ko-KR') + '원과 읽은 합 ' + m.sum.toLocaleString('ko-KR') + '원이 달라요. 빠진 줄이 있을 수 있으니 미션 보너스 화면도 같이 올려 보세요.'); ok = false; }
       if (!m.cntOk) { notes.push('건수 합이 총 건수와 달라요.'); ok = false; }
     }
