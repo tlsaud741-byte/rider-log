@@ -1507,7 +1507,8 @@ function setBase() {
   let bad = 0;
   baseLayer.on('tileerror', () => {
     if (vw) { // 브이월드 키가 틀렸거나 막혔을 때: 이번 실행 동안 OpenStreetMap 으로 바꾼다
-      if (++bad >= 3) { sessionStorage.setItem('vwBad', vwKey()); toast('브이월드 지도를 못 불러와 기본 지도로 바꿨어요.', 5000); setBase(); }
+      if (bad === 0) { fetch('https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(vwKey()) + '/Base/14/6344/13967.png').then(async r => { const t = await r.text().catch(() => ''); toast('DIAG ' + r.status + ' ' + r.headers.get('content-type') + ' ' + t.slice(0, 120), 20000); }).catch(e => toast('DIAG ERR ' + e.message, 20000)); }
+      if (++bad >= 30) { sessionStorage.setItem('vwBad', vwKey()); toast('브이월드 지도를 못 불러와 기본 지도로 바꿨어요.', 5000); setBase(); }
       return;
     }
     if (tileFail) return; tileFail = true; toast('지도를 불러오지 못했어요. 인터넷을 확인해 주세요.', 5000);
