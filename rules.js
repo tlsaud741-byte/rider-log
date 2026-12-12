@@ -55,7 +55,7 @@
   function payDate(plat, k) {
     const d = new Date(dayStart(k)), wd = d.getDay();
     let add;
-    if (plat === '배민') add = [3, 4, 3, 2, 1, 5, 4][wd]; // 월~목 일한 것 → 그 주 금요일, 금~일 → 다음 주 수요일 (사용자가 알려 준 규칙, 12/10)
+    if (plat === '배민') add = [3, 3, 3, 5, 5, 5, 4][wd]; // 일(+3)→수, 월→목, 화→금, 수→다음 월, 목→다음 화, 금→다음 수, 토→수 (사용자가 알려 준 규칙, 12/12). 휴일이면 아래에서 다음 영업일로
     else if (plat === '쿠팡이츠') add = (2 - wd + 7) % 7 + 3; // 수~화 한 주 → 그 다음 금요일
     else return '';
     d.setDate(d.getDate() + add);
