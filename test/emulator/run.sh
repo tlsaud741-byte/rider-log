@@ -78,5 +78,8 @@ tap "지도" 0.70 0.875; sleep 5; shot 08f-door-map
 tap "전체" 0.89 0.875; adb shell input tap 540 1308; sleep 2; shot 10a-ui-select
 adb shell input keyevent 20; adb shell input keyevent 20; adb shell input keyevent 66; sleep 3; shot 10b-old-ui
 tap "자료" 0.89 0.875; shot 10c-old-data
+# 블랙박스 연결 테스트(블랙박스 없는 가상 폰): 자료 탭을 천천히 내려 카드 위치를 찍는다
+tap "전체" 0.89 0.875; tap "자료 줄" 0.5 0.27
+for i in 1 2 3 4 5 6; do adb shell input swipe 540 1700 540 800 900; sleep 2; shot 12-bb-scroll$i; done
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && bad "앱 오류 로그 있음" || ok "앱 오류 없음"
