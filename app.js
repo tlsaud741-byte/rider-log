@@ -2079,6 +2079,11 @@ const liveOn = () => !!(localStorage.getItem('liveRepo') && localStorage.getItem
 const liveSet = m => { const e = $('#liveSt'); if (e) e.textContent = m; };
 const liveR = v => typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v;
 async function liveSend(force) {
+  if (NATIVE && typeof Android.setLive === 'function') {
+    try { Android.setLive(localStorage.getItem('liveRepo') || '', localStorage.getItem('liveTok') || ''); } catch (e) { }
+    if (liveOn()) liveSet('앱 서비스가 화면 꺼져도 1분마다 보냄 · ' + Android.liveStatus());
+    return;
+  }
   if (!liveOn() || LIVE.busy || (!S.rec && !force)) return;
   LIVE.busy = true;
   try {
@@ -2097,13 +2102,13 @@ async function liveSend(force) {
     LIVE.cur = to; liveSet('보냈어요 ' + new Date().toLocaleTimeString('ko-KR') + ' · 점 ' + pts.length + ' · 충격 ' + bumps.length);
   } catch (e) { liveSet('전송 실패: ' + (e.message || e)); } finally { LIVE.busy = false; }
 }
-setInterval(() => liveSend(false), 60000);
+setInterval(() => liveSend(false), 20000); setTimeout(() => liveSend(false), 3000);
 $('#liveRepo').value = localStorage.getItem('liveRepo') || '';
 $('#liveTok').value = localStorage.getItem('liveTok') ? '저장됨 (바꾸려면 새 토큰 붙여넣기)' : '';
 liveSet(liveOn() ? '켜짐 — 운행 중 1분마다 전송' : '꺼짐');
-$('#liveSave').onclick = () => { const r = $('#liveRepo').value.trim(), t = $('#liveTok').value.trim(); if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return toast('저장소를 "아이디/이름"으로 적어 주세요.'); if (t && !t.startsWith('저장됨')) lsSet('liveTok', t); if (!localStorage.getItem('liveTok')) return toast('토큰을 붙여 넣어 주세요.'); lsSet('liveRepo', r); $('#liveTok').value = '저장됨 (바꾸려면 새 토큰 붙여넣기)'; liveSet('켜짐 — 운행 중 1분마다 전송'); toast('켰어요.'); };
+$('#liveSave').onclick = () => { const r = $('#liveRepo').value.trim(), t = $('#liveTok').value.trim(); if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return toast('저장소를 "아이디/이름"으로 적어 주세요.'); if (t && !t.startsWith('저장됨')) lsSet('liveTok', t); if (!localStorage.getItem('liveTok')) return toast('토큰을 붙여 넣어 주세요.'); lsSet('liveRepo', r); $('#liveTok').value = '저장됨 (바꾸려면 새 토큰 붙여넣기)'; liveSet('켜짐 — 운행 중 1분마다 전송'); liveSend(false); toast('켰어요.'); };
 $('#liveNow').onclick = () => { if (!liveOn()) return toast('먼저 저장하고 켜 주세요.'); liveSend(true); };
-$('#liveOff').onclick = () => { localStorage.removeItem('liveRepo'); localStorage.removeItem('liveTok'); $('#liveRepo').value = ''; $('#liveTok').value = ''; liveSet('꺼짐'); toast('껐어요.'); };
+$('#liveOff').onclick = () => { localStorage.removeItem('liveRepo'); localStorage.removeItem('liveTok'); $('#liveRepo').value = ''; $('#liveTok').value = ''; liveSet('꺼짐'); liveSend(false); toast('껐어요.'); };
 $('#wxKeyIn').value = localStorage.getItem('wxKey') ? '저장됨 (바꾸려면 새 키 붙여넣기)' : '';
 $('#wxKeySave').onclick = () => { const v = $('#wxKeyIn').value.trim(); if (!v || v.startsWith('저장됨')) return toast('새 키를 붙여 넣어 주세요.'); lsSet('wxKey', v); $('#wxKeyIn').value = '저장됨 (바꾸려면 새 키 붙여넣기)'; WX.sweepAt = 0; wxSweep().catch(() => { }); toast('저장했어요. 날씨가 자동으로 기록돼요.'); };
 $('#wxKeyDel').onclick = () => { localStorage.removeItem('wxKey'); $('#wxKeyIn').value = ''; toast('키를 지웠어요. 날씨 기록이 멈춰요.'); };
