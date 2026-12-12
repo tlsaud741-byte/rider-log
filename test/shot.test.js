@@ -5,6 +5,7 @@ const { test } = require('node:test');
 const S = require('../shot.js');
 const fx = n => fs.readFileSync(path.join(__dirname, 'fixtures-' + n + '.txt'), 'utf8');
 const NOW = new Date(2026, 11, 10, 12, 0);
+const NOW_12 = new Date(2026, 11, 12, 20, 0);
 
 test('쿠팡 첫 화면: 날짜별 줄과 건수를 읽는다', () => {
   const r = S.parse(fx('coupang1'), NOW);
@@ -136,4 +137,22 @@ test('쿠팡 사진: 글자를 이어 붙여 풀던 때는 미션이 두 번 세
   const passes = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures-coupang-photo.json'), 'utf8'));
   const r = S.parse(passes.join('\n'), new Date(2026, 11, 12));
   assert.ok(r.bonus.length > 1);
+});
+
+test('쿠팡 사진(날짜 글자가 거의 다 깨짐): 합계는 맞추고 날짜는 주 범위 안 오늘로 넣되 확인하라고 알린다', () => {
+  const passes = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures-coupang-photo2.json'), 'utf8'));
+  const r = S.parseMany(passes, NOW_12);
+  assert.equal(r.total, 51200);
+  assert.deepEqual(r.period, { start: '2026-12-09', end: '2026-12-15' });
+  const b = S.build([r], NOW_12);
+  assert.deepEqual(b.rows.map(x => [x.day, x.cnt, x.amt, x.promo]), [['2026-12-12', 10, 31200, 20000]]);
+  assert.equal(b.ok, false);
+  assert.match(b.notes.join(' '), /날짜를 못 읽은/);
+  assert.match(b.notes.join(' '), /합계 51,200원이 날짜별 합과 맞아요/);
+});
+
+test('주 범위: 끝이 오늘 뒤여도 작년으로 돌리지 않고, 말이 안 되는 월은 버린다', () => {
+  const r = S.parse('내 수입\n< 12/9 ~ 12/15 >\n총 수입\n51,200원\n일별 배달 수수료\n12/12 토 배달 10건 31,200원', NOW_12);
+  assert.deepEqual(r.period, { start: '2026-12-09', end: '2026-12-15' });
+  assert.equal(S.parse('내 수입\n< 18/5 ~ 19/18 >\n일별 배달 수수료\n12/12 토 배달 10건 31,200원', NOW_12).period, null);
 });

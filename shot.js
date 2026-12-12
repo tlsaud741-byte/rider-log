@@ -33,6 +33,15 @@
     return '';
   }
 
+  // 화면 맨 위 "12/9 ~ 12/15". 월·일이 말이 되고 한 주 안팎일 때만 쓴다. 끝이 오늘 뒤여도 작년으로 돌리지 않는다.
+  function periodOf(m1, d1, m2, d2, now) {
+    if (m1 < 1 || m1 > 12 || m2 < 1 || m2 > 12 || d1 < 1 || d1 > 31 || d2 < 1 || d2 > 31) return null;
+    var start = dayOf(m1, d1, now), y = Number(start.slice(0, 4)), end = y + '-' + pad(m2) + '-' + pad(d2);
+    if (end < start) end = (y + 1) + '-' + pad(m2) + '-' + pad(d2);
+    var span = (new Date(end).getTime() - new Date(start).getTime()) / 864e5;
+    return span >= 0 && span <= 31 ? { start: start, end: end } : null;
+  }
+
   function lastWon(L) {
     var re = new RegExp(WON, 'g'), m, last = null;
     while ((m = re.exec(L))) last = m;
@@ -45,26 +54,31 @@
   // 화면을 아래로 내려 찍으면 제목이 안 보이므로, 줄 내용으로 먼저 종류를 가리고 제목은 보조로 쓴다.
   function parseCoupang(text, now) {
     var lines = text.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
-    var sec = '', days = [], bonus = [], adj = [], total = 0, totalCnt = 0, rowSeen = false;
+    var sec = '', days = [], bonus = [], adj = [], total = 0, totalCnt = 0, rowSeen = false, period = null;
     for (var i = 0; i < lines.length; i++) {
       var L = lines[i], d = DATE.exec(L), w = lastWon(L);
-      if (!w || !d) {
+      if (d && (Number(d[1]) < 1 || Number(d[1]) > 12 || Number(d[2]) < 1 || Number(d[2]) > 31)) d = null;  // 깨진 날짜
+      if (!w) {
+        var pm = /(\d{1,2})\s*\/\s*(\d{1,2})\s*[~∼\-–]\s*(\d{1,2})\s*\/\s*(\d{1,2})/.exec(L);
+        if (pm && !period) period = periodOf(Number(pm[1]), Number(pm[2]), Number(pm[3]), Number(pm[4]), now);
         if (/일별/.test(L)) sec = 'day';
         else if (/미션\s*보너스/.test(L)) sec = 'bonus';
         else if (/조정\s*내역/.test(L)) sec = 'adj';
-        else if (/추가\s*수입|친구\s*초대/.test(L)) sec = 'end';
+        else if (/[추주]가\s*수입|친구\s*초대/.test(L)) sec = 'end';
         else if (!sec && !rowSeen) {
-          // 맨 위 카드: 총 수입 금액과 배달 건수
-          if (w && !d && !total) total = w.amt;
           var c0 = /배달\s*(\d+)\s*건/.exec(L);
-          if (c0 && !d && !totalCnt) totalCnt = Number(c0[1]);
+          if (c0 && !totalCnt) totalCnt = Number(c0[1]);
         }
         continue;
       }
+      if (/[추주]가\s*수입|최대\s*[\d, ]+원\s*더|더\s*받기|친구\s*초대/.test(L)) { sec = 'end'; continue; }
       if (sec === 'end') continue;
-      var m = Number(d[1]), dd = Number(d[2]);
-      if (m < 1 || m > 12 || dd < 1 || dd > 31) continue;
-      var day = dayOf(m, dd, now), rest = L.slice(d.index + d[0].length), type = '';
+      if (!d && !sec) {
+        // 맨 위 카드: 총 수입 금액
+        if (!rowSeen && !total) total = w.amt;
+        continue;
+      }
+      var day = d ? dayOf(Number(d[1]), Number(d[2]), now) : null, rest = d ? L.slice(d.index + d[0].length) : L, type = '';
       if (/원천|징수|산재|고용|보험|조정/.test(L) || /\d{1,2}\s*\/\s*\d{1,2}\s*[-~–]\s*\d{1,2}\s*\/\s*\d{1,2}/.test(rest)) type = 'adj';
       else if (/배달\s*\d+\s*건(?!에)/.test(L) && !/건에|\[/.test(L)) type = 'day';
       else if (/건에|\[|한정|미션/.test(L)) type = 'bonus';
@@ -81,7 +95,7 @@
         adj.push({ day: day, label: kindAdj, amt: (w.minus || kindAdj !== 'etc') ? -w.amt : w.amt });
       }
     }
-    return { kind: 'coupang', total: total, totalCnt: totalCnt, days: days, bonus: bonus, adj: adj };
+    return { kind: 'coupang', total: total, totalCnt: totalCnt, days: days, bonus: bonus, adj: adj, period: period };
   }
 
   function today(now) { return dayOf(now.getMonth() + 1, now.getDate(), now); }
@@ -144,15 +158,18 @@
 
   // 여러 장을 하나로. 날짜별 줄은 합치고, 보너스는 줄이 가장 많이 읽힌 한 장만 쓴다
   // (같은 보너스가 두 화면에 겹쳐 찍히기 때문에 더하면 두 번 센다).
-  function mergeCoupang(list) {
-    var map = {}, total = 0, totalCnt = 0, best = [], adj = [];
+  function mergeCoupang(list, now) {
+    var map = {}, total = 0, totalCnt = 0, best = [], adj = [], period = null;
     list.forEach(function (r) {
       if (r.total) total = r.total;
       if (r.totalCnt) totalCnt = r.totalCnt;
-      r.days.forEach(function (x) { if (!map[x.day] || (map[x.day].cnt == null && x.cnt != null)) map[x.day] = x; });
+      if (r.period && !period) period = r.period;
+      r.days.forEach(function (x) { var k = x.day || '?'; if (!map[k] || (map[k].cnt == null && x.cnt != null)) map[k] = x; });
       if (r.bonus.length > best.length) best = r.bonus;
       if ((r.adj || []).length > adj.length) adj = r.adj;
     });
+    // 날짜를 못 읽은 줄은 사진을 찍은 날(주 범위 안)로 넣고 사용자가 고치게 한다
+    var t = today(now || new Date()), fb = !period ? t : t < period.start ? period.start : t > period.end ? period.end : t, undatedDay = false;
     var days = Object.keys(map).sort().map(function (k) { return map[k]; });
     // 건수 한 곳만 못 읽었으면 총 건수에서 뺀다
     var miss = days.filter(function (x) { return x.cnt == null; });
@@ -161,10 +178,10 @@
       if (totalCnt - known >= 0) miss[0].cnt = totalCnt - known;
     }
     days.forEach(function (x) { if (x.cnt == null) x.cnt = 0; });
-    var rows = days.map(function (x) { return { day: x.day, plat: '쿠팡이츠', cnt: x.cnt, amt: x.amt, promo: 0 }; });
+    var rows = days.map(function (x) { if (!x.day) undatedDay = true; return { day: x.day || fb, plat: '쿠팡이츠', cnt: x.cnt, amt: x.amt, promo: 0 }; });
     best.forEach(function (b) {
-      var r = rows.filter(function (x) { return x.day === b.day; })[0];
-      if (!r) { r = { day: b.day, plat: '쿠팡이츠', cnt: 0, amt: 0, promo: 0 }; rows.push(r); }
+      var r = b.day ? rows.filter(function (x) { return x.day === b.day; })[0] : (rows.length === 1 ? rows[0] : rows.filter(function (x) { return x.day === fb; })[0]);
+      if (!r) { r = { day: b.day || fb, plat: '쿠팡이츠', cnt: 0, amt: 0, promo: 0 }; if (!b.day) undatedDay = true; rows.push(r); }
       r.promo += b.amt;
     });
     rows.sort(function (a, b) { return a.day < b.day ? -1 : 1; });
@@ -172,7 +189,7 @@
     var cnt = rows.reduce(function (a, x) { return a + x.cnt; }, 0);
     var adjSum = adj.reduce(function (a, x) { return a + x.amt; }, 0), net = sum + adjSum;
     // 총 수입은 원천징수·산재보험을 뺀 실수령이다. 날짜별 합 + 조정 = 총 수입이면 맞는 것.
-    return { rows: rows, total: total, sum: sum, adj: adj, adjSum: adjSum, totalOk: !!total && (net === total || sum === total), viaAdj: !!total && adj.length > 0 && net === total, cntOk: !totalCnt || cnt === totalCnt };
+    return { rows: rows, total: total, sum: sum, adj: adj, adjSum: adjSum, undatedDay: undatedDay, fb: fb, totalOk: !!total && (net === total || sum === total), viaAdj: !!total && adj.length > 0 && net === total, cntOk: !totalCnt || cnt === totalCnt };
   }
 
   // 한 화면을 여러 번(보정·띠) 읽은 coupang 결과를 하나로 합친다. 글자를 이어 붙여 한 번에 풀면
@@ -185,21 +202,32 @@
   function mergeParsed(list) {
     list = list.filter(Boolean);
     var total = mode(list.map(function (r) { return r.total; })), totalCnt = mode(list.map(function (r) { return r.totalCnt; }));
+    var pk = mode(list.map(function (r) { return r.period ? r.period.start + '|' + r.period.end : ''; })), period = pk ? { start: pk.split('|')[0], end: pk.split('|')[1] } : null;
+    // 주 범위 밖 날짜는 깨진 읽기이므로 날짜 없음으로 본다 ("2/4" 등).
+    function ok(day) { return !!day && (!period || (day >= period.start && day <= period.end)); }
     // 같은 날(일)인데 달이 다르게 읽힌 것은 가장 많이 읽힌 달로 맞춘다. 한 주 안에서 같은 '일'은 같은 날이다.
     var freq = {};
-    list.forEach(function (r) { r.days.concat(r.bonus, r.adj || []).forEach(function (x) { var dd = x.day.slice(8), k = x.day; (freq[dd] = freq[dd] || {})[k] = ((freq[dd] || {})[k] || 0) + 1; }); });
+    list.forEach(function (r) { r.days.concat(r.bonus, r.adj || []).forEach(function (x) { if (!ok(x.day)) return; var dd = x.day.slice(8); freq[dd] = freq[dd] || {}; freq[dd][x.day] = (freq[dd][x.day] || 0) + 1; }); });
     var canon = {};
     Object.keys(freq).forEach(function (dd) { var best = 0, key = ''; Object.keys(freq[dd]).forEach(function (k) { if (freq[dd][k] > best) { best = freq[dd][k]; key = k; } }); canon[dd] = key; });
-    function fix(x) { return { day: canon[x.day.slice(8)] || x.day, cnt: x.cnt, amt: x.amt, label: x.label }; }
-    var dayMap = {};
+    function fix(x) { return { day: ok(x.day) ? (canon[x.day.slice(8)] || x.day) : null, cnt: x.cnt, amt: x.amt, label: x.label }; }
+    var dayMap = {}, undated = {};
     list.forEach(function (r) {
       r.days.forEach(function (x) {
-        x = fix(x); var cur = dayMap[x.day];
+        x = fix(x);
+        if (!x.day) { undated[x.amt] = (undated[x.amt] || 0) + 1; return; }
+        var cur = dayMap[x.day];
         if (!cur) dayMap[x.day] = { day: x.day, cnt: x.cnt, amts: [x.amt] };
         else { cur.amts.push(x.amt); if (cur.cnt == null && x.cnt != null) cur.cnt = x.cnt; }
       });
     });
     var days = Object.keys(dayMap).sort().map(function (k) { return { day: k, cnt: dayMap[k].cnt, amt: mode(dayMap[k].amts) }; });
+    // 날짜를 못 읽은 줄: 이미 읽은 날의 금액이 아니고, 여러 번 읽힌(없으면 가장 많이 읽힌) 금액만 날짜 없는 하루로 둔다
+    var known = days.map(function (x) { return String(x.amt); });
+    var ua = Object.keys(undated).filter(function (k) { return known.indexOf(k) < 0; }).sort(function (x, y) { return undated[y] - undated[x]; });
+    var keepU = ua.filter(function (k) { return undated[k] >= 2; });
+    if (!keepU.length && ua.length) keepU = [ua[0]];
+    keepU.forEach(function (k) { days.push({ day: null, cnt: null, amt: Number(k) }); });
     var daySum = days.reduce(function (a, x) { return a + x.amt; }, 0);
     var bl = list.map(function (r) { return r.bonus.map(fix); }), al = list.map(function (r) { return (r.adj || []).map(fix); });
     function sumOf(l) { return l.reduce(function (a, x) { return a + x.amt; }, 0); }
@@ -207,20 +235,20 @@
     var adj = longest(al), adjS = sumOf(adj), bonus = longest(bl);
     // 합계에 맞는 미션 줄 묶음이 있으면 그것을 쓴다 (깨진 읽기를 거른다)
     if (total) {
-      var hit = bl.filter(function (l) { return daySum + sumOf(l) + adjS === total || daySum + sumOf(l) === total; })[0];
+      var hit = bl.filter(function (l) { return l.length && (daySum + sumOf(l) + adjS === total || daySum + sumOf(l) === total); })[0];
       if (hit) bonus = hit;
     }
-    return { kind: 'coupang', total: total, totalCnt: totalCnt, days: days, bonus: bonus, adj: adj };
+    return { kind: 'coupang', total: total, totalCnt: totalCnt, days: days, bonus: bonus, adj: adj, period: period };
   }
 
   // 여러 화면의 읽은 결과를 저장용 줄로 만든다.
-  function build(results) {
+  function build(results, now) {
     var cp = results.filter(function (r) { return r && r.kind === 'coupang'; });
     var bm = results.filter(function (r) { return r && r.kind === 'baemin'; });
     var ms = results.filter(function (r) { return r && r.kind === 'baemin_mission'; });
     var rows = [], notes = [], ok = true;
     if (cp.length) {
-      var m = mergeCoupang(cp);
+      var m = mergeCoupang(cp, now);
       rows = rows.concat(m.rows);
       if (!m.total) { notes.push('쿠팡 총 수입을 못 읽어서 합계를 확인하지 못했어요. 숫자를 눈으로 확인해 주세요.'); ok = false; }
       else if (m.viaAdj) {
@@ -234,6 +262,7 @@
       else if (!m.adj.length && m.sum > m.total) { notes.push('쿠팡 총 수입 ' + m.total.toLocaleString('ko-KR') + '원이 날짜별 합 ' + m.sum.toLocaleString('ko-KR') + '원보다 ' + (m.sum - m.total).toLocaleString('ko-KR') + '원 적어요. 원천징수·산재보험 같은 "조정 내역"이 빠진 것 같으니 그 부분이 보이는 화면도 같이 올려 보세요.'); ok = false; }
       else { notes.push('쿠팡 총 수입 ' + m.total.toLocaleString('ko-KR') + '원과 읽은 합 ' + m.sum.toLocaleString('ko-KR') + '원이 달라요. 빠진 줄이 있을 수 있으니 미션 보너스 화면도 같이 올려 보세요.'); ok = false; }
       if (!m.cntOk) { notes.push('건수 합이 총 건수와 달라요.'); ok = false; }
+      if (m.undatedDay) { notes.push('쿠팡 날짜를 못 읽은 줄이 있어 ' + m.fb + ' 날짜로 넣었어요. 날짜를 확인해 주세요.'); ok = false; }
     }
     if (bm.length || ms.length) {
       var list = bm.filter(function (r) { return r.src === 'list'; })[0], home = bm.filter(function (r) { return r.src === 'home'; })[0] || bm.filter(function (r) { return !r.src; })[0];
