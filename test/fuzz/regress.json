@@ -1,0 +1,9 @@
+[
+  { "id": "avprep-집앞-제자리흔들림", "kind": "avprep", "seed": 1, "opts": { "chaos": 0.3 }, "note": "출발 전 제자리 GPS 흔들림으로 걸은 길이 200m가 차서 집 앞 칸이 shareable 에 남던 문제 (avprep 직선 200m 제외로 고침)" },
+  { "id": "avprep-정차점-운행처음", "kind": "avprep", "seed": 2, "opts": { "chaos": 0, "jitter": 0.05, "noJump": true }, "note": "운행 처음·끝의 정차(stop_points)와 충격(bump_candidates)은 잘리지 않고 shareable 로 나가던 문제" },
+  { "id": "avprep-터널점프", "kind": "avprep", "seed": 3, "opts": { "chaos": 0.5 }, "note": "GPS 튐으로 걸은 길 합이 갑자기 커져 끝 200m 제외가 풀리던 문제" },
+  { "id": "avprep-넓은혼합", "kind": "avprep", "seed": 11, "opts": { "chaos": 0.5 }, "note": "섞은 사례" },
+  { "id": "visits-자정넘김", "kind": "visits", "seed": 5, "opts": { "chaos": 0.5, "midnight": true }, "note": "자정(한국시간)을 넘기는 운행" },
+  { "id": "visits-큰날", "kind": "visits", "seed": 7, "opts": { "big": true, "chaos": 0.2 }, "note": "점 6만 개 큰 하루가 8초 안에 처리" },
+  { "id": "payout-잘못된날짜", "kind": "payoutBadDate", "note": "날짜가 비었거나 깨졌을 때 'NaN-NaN-NaN' 이 입금 예정에 끼던 문제" }
+]

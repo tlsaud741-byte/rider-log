@@ -1,0 +1,29 @@
+name: 가짜 라이더 봇 크게 돌리기
+# 직접 누를 때만 돈다 (Actions 탭 → 이 이름 → Run workflow). 평소 검사는 apk.yml 의 '검사' 단계가 가볍게 돈다.
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: '가짜 기록 개수'
+        default: '10000'
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: 방문·센서·내보내기·자율주행 가공
+        run: node test/fuzz/big.js ${{ inputs.count }}
+      - name: 넘어짐 감지 무작위
+        run: |
+          mkdir -p /tmp/cf /tmp/cd && tar xzf android.tar.gz -C /tmp/cd android/app/src/main/java/kr/golmok/rider/CrashDetector.java
+          javac -encoding UTF-8 -d /tmp/cf /tmp/cd/android/app/src/main/java/kr/golmok/rider/CrashDetector.java test/java/CrashFuzz.java
+          java -cp /tmp/cf kr.golmok.rider.CrashFuzz 1 ${{ inputs.count }}
+      - name: 실패한 씨앗 남기기
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: fuzz-failures, path: test/fuzz/failures.json, if-no-files-found: ignore }

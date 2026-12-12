@@ -160,6 +160,16 @@ def door_points(V):
     return out
 
 
+def trip_ends(trips):
+    """각 운행의 맨 처음·맨 끝 위치(집·기지 후보). GPS가 튄 점은 피해서 고른다."""
+    out = []
+    for tr in trips.values():
+        good = [p for p in tr if p['acc'] is None or p['acc'] <= 50] or tr
+        out.append((good[0]['lat'], good[0]['lon']))
+        out.append((good[-1]['lat'], good[-1]['lon']))
+    return out
+
+
 def near_any(lat, lon, pts, m):
     return any(abs(lat - a) < m / 111000.0 * 1.2 and hav(lat, lon, a, b) <= m for a, b in pts)
 
@@ -233,6 +243,10 @@ def build(out, sources):
         sys.exit('점이 없어요')
     trips = by_trip(P)
     keep, cut = trim_ends(trips)
+    # 길이로 자르는 것만으론 부족하다: 출발 전 제자리에서 GPS가 흔들리면 '걸은 길'이 금세 200m가 차서 집 앞이 남는다.
+    # 그래서 운행 처음·끝에서 직선으로 200m 안의 점·정차·충격은 층에 상관없이 모두 뺀다 (test/fuzz 가 찾아낸 구멍)
+    ends = trip_ends(trips)
+    keep = [p for p in keep if not near_any(p['lat'], p['lon'], ends, TRIM_M)]
     doors = door_points(V)
     vm = day_vib_median(keep)
     cells = road_cells(keep, vm)
@@ -267,6 +281,7 @@ def build(out, sources):
         la, lo, sp = num(b['lat']), num(b['lon']), num(b.get('spd'))
         g = num(b.get('ms2')) or ((num(b.get('g')) or 0) * 9.81)   # 옛 내보내기는 g(중력 배수)만 있다
         if la is None or sp is None or sp * 3.6 < BUMP_KMH or (g or 0) < BUMP_MS2: continue
+        if near_any(la, lo, ends, TRIM_M): continue
         k, ctr = cell_key(la, lo)
         e = bc.setdefault(k, dict(ctr=ctr, n=0, g=0, sp=[], days=set()))
         e['n'] += 1; e['g'] = max(e['g'], g); e['sp'].append(sp * 3.6); e['days'].add(b['time'][:10])
@@ -283,6 +298,7 @@ def build(out, sources):
         if sec is None or sec >= 110: continue   # 오래 선 곳은 방문·식당일 수 있어 shareable 에서 뺀다
         if any(a - 15000 < t1 and b + 15000 > t0 for a, b in vspans): continue
         la, lo = num(h['lat']), num(h['lon'])
+        if la is None or lo is None or near_any(la, lo, ends, TRIM_M): continue
         k, ctr = cell_key(la, lo)
         e = sc.setdefault(k, dict(ctr=ctr, secs=[], days=set()))
         e['secs'].append(sec); e['days'].add(h['from'][:10])
