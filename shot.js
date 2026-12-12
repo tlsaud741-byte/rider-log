@@ -175,6 +175,44 @@
     return { rows: rows, total: total, sum: sum, adj: adj, adjSum: adjSum, totalOk: !!total && (net === total || sum === total), viaAdj: !!total && adj.length > 0 && net === total, cntOk: !totalCnt || cnt === totalCnt };
   }
 
+  // 한 화면을 여러 번(보정·띠) 읽은 coupang 결과를 하나로 합친다. 글자를 이어 붙여 한 번에 풀면
+  // 같은 미션 줄이 여러 번 세어지고, 깨진 날짜("02/12")가 따로 줄을 만든다.
+  function mode(arr) {
+    var cnt = {}, best = 0, val = 0;
+    arr.forEach(function (v) { if (!v) return; cnt[v] = (cnt[v] || 0) + 1; if (cnt[v] > best) { best = cnt[v]; val = v; } });
+    return val;
+  }
+  function mergeParsed(list) {
+    list = list.filter(Boolean);
+    var total = mode(list.map(function (r) { return r.total; })), totalCnt = mode(list.map(function (r) { return r.totalCnt; }));
+    // 같은 날(일)인데 달이 다르게 읽힌 것은 가장 많이 읽힌 달로 맞춘다. 한 주 안에서 같은 '일'은 같은 날이다.
+    var freq = {};
+    list.forEach(function (r) { r.days.concat(r.bonus, r.adj || []).forEach(function (x) { var dd = x.day.slice(8), k = x.day; (freq[dd] = freq[dd] || {})[k] = ((freq[dd] || {})[k] || 0) + 1; }); });
+    var canon = {};
+    Object.keys(freq).forEach(function (dd) { var best = 0, key = ''; Object.keys(freq[dd]).forEach(function (k) { if (freq[dd][k] > best) { best = freq[dd][k]; key = k; } }); canon[dd] = key; });
+    function fix(x) { return { day: canon[x.day.slice(8)] || x.day, cnt: x.cnt, amt: x.amt, label: x.label }; }
+    var dayMap = {};
+    list.forEach(function (r) {
+      r.days.forEach(function (x) {
+        x = fix(x); var cur = dayMap[x.day];
+        if (!cur) dayMap[x.day] = { day: x.day, cnt: x.cnt, amts: [x.amt] };
+        else { cur.amts.push(x.amt); if (cur.cnt == null && x.cnt != null) cur.cnt = x.cnt; }
+      });
+    });
+    var days = Object.keys(dayMap).sort().map(function (k) { return { day: k, cnt: dayMap[k].cnt, amt: mode(dayMap[k].amts) }; });
+    var daySum = days.reduce(function (a, x) { return a + x.amt; }, 0);
+    var bl = list.map(function (r) { return r.bonus.map(fix); }), al = list.map(function (r) { return (r.adj || []).map(fix); });
+    function sumOf(l) { return l.reduce(function (a, x) { return a + x.amt; }, 0); }
+    function longest(ls) { var b = []; ls.forEach(function (l) { if (l.length > b.length) b = l; }); return b; }
+    var adj = longest(al), adjS = sumOf(adj), bonus = longest(bl);
+    // 합계에 맞는 미션 줄 묶음이 있으면 그것을 쓴다 (깨진 읽기를 거른다)
+    if (total) {
+      var hit = bl.filter(function (l) { return daySum + sumOf(l) + adjS === total || daySum + sumOf(l) === total; })[0];
+      if (hit) bonus = hit;
+    }
+    return { kind: 'coupang', total: total, totalCnt: totalCnt, days: days, bonus: bonus, adj: adj };
+  }
+
   // 여러 화면의 읽은 결과를 저장용 줄로 만든다.
   function build(results) {
     var cp = results.filter(function (r) { return r && r.kind === 'coupang'; });
@@ -283,21 +321,25 @@
   // 띠가 겹치므로 같은 줄이 두 번 나올 수 있다. 해석 식이 같은 줄은 한 번만 센다.
   function readParse(file, onProg) {
     return Promise.all([createImageBitmap(file), getWorker(onProg)]).then(function (a) {
-      var base = gray(a[0], 1600), w = a[1], all = '';
+      var base = gray(a[0], 1600), w = a[1], texts = [];
       return ocr(w, filt(base, 'stretch')).then(function (t1) {
-        all = t1; var r = parse(all);
+        texts.push(t1); var r = parse(t1);
         if (complete(r)) return r;
-        var auto = filt(base, 'auto'), H = Math.round(base.height / 3) + 150, step = Math.round((base.height - H) / 2), seq = ocr(w, auto);
-        return seq.then(function (t) {
-          all += '\n' + t;
-          var chain = Promise.resolve();
-          [0, 1, 2].forEach(function (i) { chain = chain.then(function () { return ocr(w, band(auto, i * step, Math.min(H, base.height - i * step))); }).then(function (tt) { all += '\n' + tt; }); });
-          return chain;
-        }).then(function () { return parse(all); });
+        var auto = filt(base, 'auto'), H = Math.round(base.height / 3) + 150, step = Math.round((base.height - H) / 2), chain = ocr(w, auto).then(function (t) { texts.push(t); });
+        [0, 1, 2].forEach(function (i) { chain = chain.then(function () { return ocr(w, band(auto, i * step, Math.min(H, base.height - i * step))); }).then(function (tt) { texts.push(tt); }); });
+        return chain.then(function () { return parseMany(texts); });
       });
     });
   }
 
-  g.GolmokShot = { parse: parse, build: build, readParse: readParse, kind: kind };
+  // 여러 번 읽은 글자. 쿠팡은 읽을 때마다 따로 풀어 합치고, 배민은 이어 붙여 푼다(첫 줄만 쓰므로 겹쳐도 상관없다).
+  function parseMany(texts, now) {
+    now = now || new Date();
+    var all = norm(texts.join('\n'));
+    if (kind(all) === 'coupang') return mergeParsed(texts.map(function (t) { return parseCoupang(norm(t), now); }));
+    return parse(all, now);
+  }
+
+  g.GolmokShot = { parse: parse, parseMany: parseMany, build: build, readParse: readParse, kind: kind };
   if (typeof module !== 'undefined' && module.exports) module.exports = g.GolmokShot;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

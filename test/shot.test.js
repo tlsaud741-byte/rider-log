@@ -118,3 +118,22 @@ test('쿠팡 마이너스 기호가 안 읽혀도 원천징수·산재보험은 
   const b = S.build([S.parse(fx('coupang3'), NOW), S.parse(t, NOW)]);
   assert.equal(b.ok, true, b.notes.join('/'));
 });
+
+// ---- 쿠팡 카메라 사진 한 장: 보정·띠로 여러 번 읽은 글자 5개 (금액은 지어낸 값) ----
+test('쿠팡 사진: 여러 번 읽은 글자를 따로 풀어 합치면 한 번씩만 센다', () => {
+  const passes = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures-coupang-photo.json'), 'utf8'));
+  const r = S.parseMany(passes, new Date(2026, 11, 12));
+  assert.equal(r.kind, 'coupang');
+  assert.equal(r.total, 51200);
+  assert.equal(r.bonus.length, 1, '같은 미션 줄이 겹쳐 두 번 세어지면 안 돼요');
+  assert.equal(r.bonus[0].day, '2026-12-12', '깨진 날짜(02/12)는 같은 일자의 다른 줄로 맞춘다');
+  const b = S.build([r]);
+  assert.equal(b.ok, true, b.notes.join('/'));
+  assert.deepEqual(b.rows.map(x => [x.day, x.cnt, x.amt, x.promo]), [['2026-12-12', 10, 31200, 20000]]);
+});
+
+test('쿠팡 사진: 글자를 이어 붙여 풀던 때는 미션이 두 번 세어졌다 (이어 붙이면 틀린다는 확인)', () => {
+  const passes = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures-coupang-photo.json'), 'utf8'));
+  const r = S.parse(passes.join('\n'), new Date(2026, 11, 12));
+  assert.ok(r.bonus.length > 1);
+});
