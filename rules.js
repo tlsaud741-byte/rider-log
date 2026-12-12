@@ -5,7 +5,7 @@
   const pad = n => String(n).padStart(2, '0');
   const kOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const dayStart = k => { const [y, m, dd] = k.split('-').map(Number); return new Date(y, m - 1, dd).getTime(); };
-  const csv = (rows, cols) => '\ufeff' + cols.join(',') + '\n' + rows.map(r => cols.map(c => { const v = r[c]; if (v == null) return ''; const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
+  const csv = (rows, cols) => '\ufeff' + cols.join(',') + '\n' + rows.map(r => cols.map(c => { const v = r[c]; if (v == null) return ''; let s = String(v); if (typeof v === 'string' && /^[=+@\t\r]|^-(?![\d.]+$)/.test(s)) s = "'" + s; /* 엑셀이 수식으로 실행하지 않게 */ return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
 
   /* 내보내기 zip 안에 들어갈 글자 파일들 [이름, 내용]. 사진은 앱이 따로 넣는다.
      d: { pts, bumps, gaps, halts, decels, vmax, visits, doors(꺼져 있으면 null), raw, trips, wl, wd, inc, stops, drive, now }

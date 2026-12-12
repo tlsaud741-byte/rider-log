@@ -150,7 +150,7 @@ function onPos(p) {
   if (S.lastGood && f.acc <= 35) {
     const d = hav(S.lastGood, f), dt = (t - S.lastGood.t) / 1000;
     if ((gpsSpd == null || gpsSpd < 0 || !isFinite(gpsSpd)) && dt >= 1) fallback = d / dt;
-    if (d > Math.max(3, f.acc * 0.5) && d / dt < 45) { S.dist += d; S.lastGood = { ...f, t }; }
+    if (d > Math.max(3, f.acc * 0.5) && d / dt < 45 && !(gpsSpd != null && gpsSpd >= 0 && gpsSpd < 0.5)) { S.dist += d; S.lastGood = { ...f, t }; }
   } else if (f.acc <= 35) S.lastGood = { ...f, t };
   const tracked = GolmokHazard.trackSpeed(gpsSpd, fallback);
   const pt = { t, trip: S.trip, lat: +f.lat.toFixed(7), lon: +f.lon.toFixed(7), acc: f.acc, alt: f.alt == null ? null : +f.alt.toFixed(1), spd: tracked.spd == null ? null : +tracked.spd.toFixed(2), hdg: f.hdg == null || isNaN(f.hdg) ? null : Math.round(f.hdg), ...(tracked.gps ? {} : { gps: false }), ...takeMotion() };
@@ -1045,7 +1045,7 @@ async function bragData(k) {
   const [pts, trips, inc, gaps] = await Promise.all([dayRange('points', k), dayRange('trips', k), dayRange('income', k), dayRange('gaps', k)]);
   if (k === today()) pts.push(...buf);
   const good = pts.filter(p => p.acc <= 35 && p.lat != null);
-  let dist = 0, last = null; for (const p of good) { if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500) dist += d; } last = p; }
+  let dist = 0, last = null; for (const p of good) { if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500 && !(p.spd != null && p.spd >= 0 && p.spd < 0.5)) dist += d; } last = p; }
   let ms = 0; for (const t of trips) ms += (t.end || Date.now()) - t.t;
   const ins = inc.filter(x => x.kind !== 'cost');
   const typed = ins.reduce((a, b) => a + (b.cnt || 0), 0);
@@ -1585,7 +1585,7 @@ async function renderMap() {
   mapBounds = ll.length ? L.latLngBounds(ll) : null;
   if (fl.length) { map.fitBounds(L.latLngBounds(fl), { padding: [60, 60], maxZoom: 19 }); doorFocus = null; }
   else if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30], maxZoom: 17 }); else if (S.fix) map.setView([S.fix.lat, S.fix.lon], 16);
-  let dist = 0, last = null; for (const p of pts) { if (p.acc > 35) continue; if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500) dist += d; } last = p; }
+  let dist = 0, last = null; for (const p of pts) { if (p.acc > 35) continue; if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500 && !(p.spd != null && p.spd >= 0 && p.spd < 0.5)) dist += d; } last = p; }
   const gm = gaps.reduce((a, g) => a + g.min, 0);
   $('#mapTitle').textContent = k + ' 기록';
   const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length, nCr = bumps.filter(b => hzKind(b) === 'crash').length;

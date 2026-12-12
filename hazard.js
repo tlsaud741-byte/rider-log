@@ -175,12 +175,19 @@
     return Date.UTC(year, month - 1, day, hour, min, sec) - SEOUL_MS;
   }
 
+  /* 달력에 있는 날짜·시각인지 (13월·45일·99시 같은 건 Date.UTC 가 조용히 다음 달로 넘겨서 엉뚱한 영상을 고르게 된다) */
+  function validStamp(y, mo, d, h, mi, s) {
+    var t = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d && t.getUTCHours() === h && t.getUTCMinutes() === mi && t.getUTCSeconds() === s;
+  }
+
   function parseClipName(name) {
     if (!name) return null;
     var base = String(name).split(/[/\\]/).pop();
     var m = /^(REC|GSR)_(\d{2})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})([FR])\.TS$/i.exec(base);
     if (!m) return null;
     var year = 2000 + Number(m[2]);
+    if (!validStamp(year, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]), Number(m[7]))) return null;
     return {
       name: base,
       prefix: m[1].toUpperCase(),
@@ -691,7 +698,7 @@
     var xml = null;
     var text = raw == null ? '' : String(raw);
     var tagged = /<(?:time|datetime|date|clock)[^>]*>\s*(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/i.exec(text);
-    if (tagged) xml = seoulMs(+tagged[1], +tagged[2], +tagged[3], +tagged[4], +tagged[5], +tagged[6]);
+    if (tagged && validStamp(+tagged[1], +tagged[2], +tagged[3], +tagged[4], +tagged[5], +tagged[6])) xml = seoulMs(+tagged[1], +tagged[2], +tagged[3], +tagged[4], +tagged[5], +tagged[6]);
     var newest = null;
     var ranges = clipRanges(files || []);
     for (var i = 0; i < ranges.length; i++) if (!newest || ranges[i].start > newest.start) newest = ranges[i];

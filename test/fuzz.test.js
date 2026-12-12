@@ -49,7 +49,7 @@ test('내보내기: 이상한 글자(쉼표·따옴표·줄바꿈)에도 표가 
       const stops = files.find(f => f[0] === 'stops.csv')[1];
       const rows = parseCsv(stops.replace(/^﻿/, ''));
       assert.equal(rows.length, nasty.length + 1, 'stops.csv 줄 수가 달라요 seed ' + s);
-      assert.deepEqual(rows.slice(1).map(r => r[rows[0].indexOf('memo')]), nasty.map(m => m), '메모가 그대로 돌아오지 않음');
+      assert.deepEqual(rows.slice(1).map(r => r[rows[0].indexOf('memo')]), nasty.map(m => (/^[=+@\r\t]/.test(m) ? "'" + m : m)), '메모가 그대로 돌아오지 않음');
       for (const r of rows) assert.equal(r.length, rows[0].length, '열 개수가 줄마다 달라요');
       const pts = parseCsv(files.find(f => f[0] === 'points.csv')[1].replace(/^﻿/, ''));
       assert.equal(pts.length - 1, d.pts.length, 'points.csv 줄 수');
@@ -67,6 +67,12 @@ test('자율주행 가공(avprep): 수입이 안 새고, 집·기지(운행 처�
   assert.equal(fails.length, 0, report('avprep', fails));
 });
 
+test('블랙박스 연결 계산: 파일 이름·영상 구간·위험 순간에 맞는 영상·카메라 시계·물어봄 기록', () => {
+  const B = require('./fuzz/bb.js'), fails = [];
+  for (let s = 1; s <= N * 3; s++) for (const e of B.check(s)) fails.push(e);
+  assert.equal(fails.length, 0, report('블랙박스', fails));
+});
+
 test('넘어짐 감지 무작위: 진짜 넘어짐은 놓치지 않고, 구멍·정차 후 폰 만지기·코너링은 울리지 않고, 쓰레기 값에 안 터진다', t => {
   if (spawnSync('javac', ['-version']).error) return t.skip('javac 없음');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'crashfz-'));
@@ -80,7 +86,7 @@ test('넘어짐 감지 무작위: 진짜 넘어짐은 놓치지 않고, 구멍·
 });
 
 /* ---- 아직 안 고친 문제들: todo 로 두면 지금은 통과로 치고, 고치는 순간 알려 준다 (고치면 todo 를 지우세요) ---- */
-test('[알려진 문제] 가만히 서 있으면 GPS가 흔들려도 거리(km)가 늘지 않는다', { todo: '실시간 거리는 5~10분에 수백 m, 지난 기록 거리는 1km 넘게 늘 수 있음 (fuzz 결과). 실제 폰에서 10분 세워 두고 km 가 느는지 확인 필요' }, () => {
+test('가만히 서 있으면 GPS가 흔들려도 거리(km)가 늘지 않는다', () => {
   for (const acc of [5, 8, 12]) {
     const R = rng(acc), pts = [];
     for (let i = 0; i < 600; i++) { const ll = G.toLL(R.norm() * acc * 0.15, R.norm() * acc * 0.15); pts.push({ t: 1e12 + i * 1000, trip: 1, lat: ll.lat, lon: ll.lon, acc, spd: 0 }); }
@@ -89,9 +95,10 @@ test('[알려진 문제] 가만히 서 있으면 GPS가 흔들려도 거리(km)�
   }
 });
 
-test('[알려진 문제] 내보내기 CSV 메모가 = + - @ 로 시작하면 엑셀이 수식으로 실행한다', { todo: '낮은 위험: 내 폰의 메모를 내가 여는 것. 자료를 남에게 줄 때만 문제' }, () => {
+test('내보내기 CSV 메모가 = + - @ 로 시작해도 엑셀이 수식으로 실행하지 않는다', () => {
   const files = P.R.exportFiles({ ...E.makeData(G.ride(1, { chaos: 0 }), 1, true), stops: [{ id: 1, t: 1, trip: 1, lat: 37, lon: 126, acc: 5, tags: [], memo: '=1+1' }] }, E.hh);
   assert.doesNotMatch(files.find(f => f[0] === 'stops.csv')[1], /(^|,)=1\+1/m);
+  assert.match(P.R.csv([{ a: -1.5, b: '-x', c: '+1', d: '@a' }], ['a', 'b', 'c', 'd']), /\n-1.5,'-x,'\+1,'@a/);
 });
 
 test('거리 계산 줄이 app.js 에 그대로 있다 (fuzz 가 옮겨 쓴 식과 어긋나면 알려 줌)', () => {
