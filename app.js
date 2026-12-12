@@ -2072,6 +2072,38 @@ function show(t) {
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
 
 $('#doorOnSel').onchange = e => { localStorage.setItem('doorOff', e.target.value === '1' ? '0' : '1'); paintDoorCard(); if (doorOn()) doorBackfill(); };
+/* 실시간 전송(시험용): 운행 중 1분마다 새 기록을 사용자의 비공개 GitHub 저장소로 보낸다. 수입·사진·메모 제외.
+   localStorage liveRepo(owner/name), liveTok(토큰). 꺼도 기록은 그대로. */
+const LIVE = { cur: 0, trip: null, seq: 0, busy: false };
+const liveOn = () => !!(localStorage.getItem('liveRepo') && localStorage.getItem('liveTok'));
+const liveSet = m => { const e = $('#liveSt'); if (e) e.textContent = m; };
+const liveR = v => typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v;
+async function liveSend(force) {
+  if (!liveOn() || LIVE.busy || (!S.rec && !force)) return;
+  LIVE.busy = true;
+  try {
+    const trip = S.trip; if (!trip) return;
+    if (LIVE.trip !== trip) { LIVE.trip = trip; LIVE.cur = S.t0 || (Date.now() - 60000); LIVE.seq = 0; }
+    const from = LIVE.cur + 1, to = Date.now();
+    const [pts, bumps, stops, gaps] = await Promise.all(['points', 'bumps', 'stops', 'gaps'].map(s => range(s, from, to)));
+    if (!pts.length && !bumps.length && !stops.length && !gaps.length) { liveSet('보낼 새 기록 없음 ' + new Date().toLocaleTimeString('ko-KR')); return; }
+    const slim = o => { const r = {}; for (const k in o) { if (['photo', 'clips', 'income', 'memo', 'id'].includes(k)) continue; const v = o[k]; if (v == null || typeof v === 'object' && !Array.isArray(v)) continue; r[k] = Array.isArray(v) ? v.slice(0, 20) : liveR(v); } return r; };
+    const body = { trip, from, to, pts: pts.map(slim), bumps: bumps.map(slim), stops: stops.map(slim), gaps: gaps.map(slim) };
+    const repo = localStorage.getItem('liveRepo').trim(), tok = localStorage.getItem('liveTok').trim();
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(body))));
+    const path = 'live/' + new Date(trip).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '/' + String(++LIVE.seq).padStart(4, '0') + '.json';
+    const r = await fetch('https://api.github.com/repos/' + repo + '/contents/' + path, { method: 'PUT', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'live ' + path, content: b64 }) });
+    if (!r.ok) { LIVE.seq--; liveSet('전송 실패 ' + r.status + ' (' + new Date().toLocaleTimeString('ko-KR') + ')'); return; }
+    LIVE.cur = to; liveSet('보냈어요 ' + new Date().toLocaleTimeString('ko-KR') + ' · 점 ' + pts.length + ' · 충격 ' + bumps.length);
+  } catch (e) { liveSet('전송 실패: ' + (e.message || e)); } finally { LIVE.busy = false; }
+}
+setInterval(() => liveSend(false), 60000);
+$('#liveRepo').value = localStorage.getItem('liveRepo') || '';
+$('#liveTok').value = localStorage.getItem('liveTok') ? '저장됨 (바꾸려면 새 토큰 붙여넣기)' : '';
+liveSet(liveOn() ? '켜짐 — 운행 중 1분마다 전송' : '꺼짐');
+$('#liveSave').onclick = () => { const r = $('#liveRepo').value.trim(), t = $('#liveTok').value.trim(); if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return toast('저장소를 "아이디/이름"으로 적어 주세요.'); if (t && !t.startsWith('저장됨')) lsSet('liveTok', t); if (!localStorage.getItem('liveTok')) return toast('토큰을 붙여 넣어 주세요.'); lsSet('liveRepo', r); $('#liveTok').value = '저장됨 (바꾸려면 새 토큰 붙여넣기)'; liveSet('켜짐 — 운행 중 1분마다 전송'); toast('켰어요.'); };
+$('#liveNow').onclick = () => { if (!liveOn()) return toast('먼저 저장하고 켜 주세요.'); liveSend(true); };
+$('#liveOff').onclick = () => { localStorage.removeItem('liveRepo'); localStorage.removeItem('liveTok'); $('#liveRepo').value = ''; $('#liveTok').value = ''; liveSet('꺼짐'); toast('껐어요.'); };
 $('#wxKeyIn').value = localStorage.getItem('wxKey') ? '저장됨 (바꾸려면 새 키 붙여넣기)' : '';
 $('#wxKeySave').onclick = () => { const v = $('#wxKeyIn').value.trim(); if (!v || v.startsWith('저장됨')) return toast('새 키를 붙여 넣어 주세요.'); lsSet('wxKey', v); $('#wxKeyIn').value = '저장됨 (바꾸려면 새 키 붙여넣기)'; WX.sweepAt = 0; wxSweep().catch(() => { }); toast('저장했어요. 날씨가 자동으로 기록돼요.'); };
 $('#wxKeyDel').onclick = () => { localStorage.removeItem('wxKey'); $('#wxKeyIn').value = ''; toast('키를 지웠어요. 날씨 기록이 멈춰요.'); };
