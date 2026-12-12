@@ -729,6 +729,16 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
   <button class="pri full" id="wxKeySave" type="button" style="margin-top:8px">키 저장</button>
   <button class="lane full" id="wxKeyDel" type="button" style="margin-top:8px">키 지우기</button>
  </div>
+ <div class="card" id="liveCard">
+  <h2>📡 실시간 전송 (시험용)</h2>
+  <p class="mut">운행 중 1분마다 새 기록(위치·속도·충격·급제동·정차)을 내 비공개 저장소로 보내요. 수입·사진·메모는 보내지 않아요. 시험이 끝나면 끄세요.</p>
+  <input id="liveRepo" type="text" autocomplete="off" placeholder="저장소 (예: 내아이디/ride-live)">
+  <input id="liveTok" type="text" autocomplete="off" placeholder="토큰 붙여넣기" style="margin-top:8px">
+  <button class="pri full" id="liveSave" type="button" style="margin-top:8px">저장하고 켜기</button>
+  <button class="lane full" id="liveNow" type="button" style="margin-top:8px">지금 한 번 보내기</button>
+  <button class="lane full" id="liveOff" type="button" style="margin-top:8px">끄고 지우기</button>
+  <p class="mut" id="liveSt" style="margin-top:8px">꺼짐</p>
+ </div>
  <div class="card">
   <h2>저장 공간</h2>
   <p id="stoMsg" class="mut">확인 중…</p>
@@ -736,7 +746,7 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
  <div class="card">
   <h2>설정</h2>
   <label for="sens">충격(턱) 감지 민감도</label>
-  <select id="sens"><option value="12">높음 · 작은 턱도</option><option value="18" selected>보통</option><option value="24">낮음 · 큰 충격만</option></select>
+  <select id="sens"><option value="12">높음 · 작은 턱도</option><option value="18">조금 민감</option><option value="22" selected>보통</option><option value="24">낮음 · 큰 충격만</option></select>
   <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:14px"><input type="checkbox" id="rawOn" style="width:26px;min-height:26px;flex:none"> 흔들림 원시값 저장 (초당 20번)</label>
   <p class="mut">한 시간에 수 MB를 써요. 공간이 부족하면 끄세요.</p>
   <p class="mut">거치대에 고정하면 가장 정확해요. 주머니에 넣으면 걸음이 섞여요.</p>

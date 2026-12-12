@@ -18,7 +18,7 @@
     add('points.csv', csv(P, ['time', 'trip', 'lat', 'lon', 'acc', 'alt', 'spd', 'speed_kmh', 'hdg', 'vib', 'vmax', 'gx', 'gy', 'gz', 'ns']));
     add('bumps.csv', csv(bumps.map(b => ({ time: h.iso(b.t), ...b, kind: h.hzKind(b), clips: (b.clips || []).map(c => c.name).join('|') })), ['time', 'trip', 'kind', 'lat', 'lon', 'acc', 'spd', 'g', 'ms2', 'decel', 'dps', 'clips']));
     add('gaps.csv', csv(gaps.map(g => ({ from: h.iso(g.t), to: h.iso(g.to), ...g })), ['from', 'to', 'trip', 'min']));
-    add('halts.csv', csv(d.halts.map(h => ({ from: h.iso(h.t), to: h.iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
+    add('halts.csv', csv(d.halts.map(x => ({ from: h.iso(x.t), to: h.iso(x.end), ...x, lat: +x.lat.toFixed(7), lon: +x.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
     if (d.doors) add('doors.csv', csv(d.doors.map(d => ({ ...d, first: h.iso(d.first), last: h.iso(d.last), path: (d.path || []).map(q => q.join(' ')).join(';') })), ['id', 'lat', 'lon', 'plat', 'plon', 'n', 'lost', 'first', 'last', 'sec', 'ratio', 'path']));
     add('visits.csv', csv(d.visits.map(v => ({ from: h.iso(v.t), to: h.iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'dlat', 'dlon', 'wlen', 'lost', 'kind', 'pair', 'sure', 'why', 'src', 'conf', 'pscore', 'wsec', 'vibm', 'ev', 'kwhy']));
     add('decels.csv', csv(d.decels.map(d => ({ time: h.iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
@@ -33,7 +33,7 @@
     // GeoJSON (경로 + 충격 + 도착)
     const byTrip = {}; for (const p of pts) if (p.acc <= 50) (byTrip[p.trip] ||= []).push(p);
     const feats = Object.entries(byTrip).map(([id, a]) => ({ type: 'Feature', properties: { kind: 'route', trip: Number(id), start: h.iso(a[0].t), end: h.iso(a[a.length - 1].t) }, geometry: { type: 'LineString', coordinates: a.map(p => [p.lon, p.lat]) } }));
-    for (const h of d.halts) feats.push({ type: 'Feature', properties: { kind: 'halt', from: h.iso(h.t), to: h.iso(h.end), sec: h.sec }, geometry: { type: 'Point', coordinates: [h.lon, h.lat] } });
+    for (const x of d.halts) feats.push({ type: 'Feature', properties: { kind: 'halt', from: h.iso(x.t), to: h.iso(x.end), sec: x.sec }, geometry: { type: 'Point', coordinates: [x.lon, x.lat] } });
     for (const v of d.visits) { feats.push({ type: 'Feature', properties: { kind: 'parking_est', from: h.iso(v.t), sec: v.sec, sure: v.sure, why: v.why }, geometry: { type: 'Point', coordinates: [v.plon, v.plat] } }); if (v.walk) feats.push({ type: 'Feature', properties: { kind: 'entrance_est', from: h.iso(v.t), walk_m: v.walk, sure: v.sure }, geometry: { type: 'Point', coordinates: [v.elon, v.elat] } }); }
     for (const q of d.decels) feats.push({ type: "Feature", properties: { kind: "decel", time: h.iso(q.t), from_kmh: q.from, to_kmh: q.to, rate: q.rate }, geometry: { type: "Point", coordinates: [q.lon, q.lat] } });
     for (const b of bumps) if (b.lat != null) feats.push({ type: 'Feature', properties: { kind: h.hzKind(b), time: h.iso(b.t), g: b.g, decel: b.decel, dps: b.dps }, geometry: { type: 'Point', coordinates: [b.lon, b.lat] } });

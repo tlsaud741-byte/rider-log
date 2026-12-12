@@ -151,7 +151,7 @@ test('clip match uses filename time in Korea and the phone-to-camera skew', () =
 test('storage names and the signing key stay put', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const keys = [...app.matchAll(/(?:localStorage\.(?:getItem|setItem|removeItem)|lsSet)\(\s*'([^']*)'/g)].map(m => m[1]);
-  const pin = ['dFee', 'dIns', 'doorBook', 'doorFill1', 'doorMap', 'doorOff', 'doorVoice', 'dTax', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'gWeek', 'golmokDong', 'hexOn', 'interT', 'lastDrive', 'mapTone', 'openTrip', 'placeBook', 'plat', 'rawOn', 'sens2', 'stlP', 'tipDone', 'uiMode', 'vwKey', 'wxDay', 'wxKey', 'wxLoc', 'wxLog'];
+  const pin = ['dFee', 'dIns', 'doorBook', 'doorFill1', 'doorMap', 'doorOff', 'doorVoice', 'dTax', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'gWeek', 'golmokDong', 'hexOn', 'interT', 'lastDrive', 'liveRepo', 'liveTok', 'mapTone', 'openTrip', 'placeBook', 'plat', 'rawOn', 'sens2', 'stlP', 'tipDone', 'uiMode', 'vwKey', 'wxDay', 'wxKey', 'wxLoc', 'wxLog'];
   for (const key of keys) assert.ok(pin.includes(key), key);
   for (const key of pin) assert.ok(app.includes("'" + key + "'"), key);
   assert.match(app, /indexedDB\.open\('golmok', 1\)/);
