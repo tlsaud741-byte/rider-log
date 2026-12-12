@@ -687,7 +687,7 @@ $('#shotFile').onchange = async () => {
     }
   } catch (err) { msg.textContent = '글자를 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.'; return; }
   const b = GolmokShot.build(results);
-  if (!b.rows.length) { msg.textContent = '배민·쿠팡 수입 화면을 찾지 못했어요. "내 수입" 화면이나 배민 홈 화면을 캡처해 주세요.'; return; }
+  if (!b.rows.length) { msg.textContent = '배민·쿠팡 수입 화면을 찾지 못했어요. 화면 전체가 정면으로 나오게 밝은 곳에서 다시 찍어 보거나, 아래 "수입 적기"에 직접 적어 주세요.'; return; }
   shotRows = b.rows; paintShot();
   msg.textContent = (b.ok ? '✅ ' : '⚠️ ') + b.notes.join(' ') + ' 숫자를 눈으로 확인하고 저장하세요.';
   $('#shotOut').hidden = false;
