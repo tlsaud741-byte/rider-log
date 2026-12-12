@@ -55,3 +55,12 @@ test('공휴일 목록에 내년 것이 들어 있다 (없으면 해마다 넣�
   if (new Date().getMonth() === 11) assert.ok(n >= 10, next + '년 공휴일을 rules.js HOLI 에 넣어 주세요');
   assert.ok([...R.HOLI].some(k => k.startsWith(String(new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0)))));
 });
+
+test('정차(halts)·급감속(decels) 줄이 있어도 내보내기가 깨지지 않는다', () => {
+  const d = sample(false);
+  d.halts = [{ t: 1, end: 2, trip: 1, sec: 60, lat: 37.5, lon: 126.9 }];
+  d.decels = [{ t: 1, trip: 1, lat: 37.5, lon: 126.9, from: 30, to: 5, rate: 4 }];
+  const files = R.exportFiles(d, h);
+  const halts = files.find(f => f[0] === 'halts.csv')[1];
+  assert.match(String(halts), /1970-01-01T00:00:00\.001Z/);
+});

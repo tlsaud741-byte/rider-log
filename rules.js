@@ -18,7 +18,7 @@
     add('points.csv', csv(P, ['time', 'trip', 'lat', 'lon', 'acc', 'alt', 'spd', 'speed_kmh', 'hdg', 'vib', 'vmax', 'gx', 'gy', 'gz', 'ns']));
     add('bumps.csv', csv(bumps.map(b => ({ time: h.iso(b.t), ...b, kind: h.hzKind(b), clips: (b.clips || []).map(c => c.name).join('|') })), ['time', 'trip', 'kind', 'lat', 'lon', 'acc', 'spd', 'g', 'ms2', 'decel', 'dps', 'clips']));
     add('gaps.csv', csv(gaps.map(g => ({ from: h.iso(g.t), to: h.iso(g.to), ...g })), ['from', 'to', 'trip', 'min']));
-    add('halts.csv', csv(d.halts.map(h => ({ from: h.iso(h.t), to: h.iso(h.end), ...h, lat: +h.lat.toFixed(7), lon: +h.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
+    add('halts.csv', csv(d.halts.map(x => ({ from: h.iso(x.t), to: h.iso(x.end), ...x, lat: +x.lat.toFixed(7), lon: +x.lon.toFixed(7) })), ['from', 'to', 'trip', 'sec', 'lat', 'lon']));
     if (d.doors) add('doors.csv', csv(d.doors.map(d => ({ ...d, first: h.iso(d.first), last: h.iso(d.last), path: (d.path || []).map(q => q.join(' ')).join(';') })), ['id', 'lat', 'lon', 'plat', 'plon', 'n', 'lost', 'first', 'last', 'sec', 'ratio', 'path']));
     add('visits.csv', csv(d.visits.map(v => ({ from: h.iso(v.t), to: h.iso(v.end), ...v })), ['from', 'to', 'trip', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'dlat', 'dlon', 'wlen', 'lost', 'kind', 'pair', 'sure', 'why', 'src', 'conf', 'pscore', 'wsec', 'vibm', 'ev', 'kwhy']));
     add('decels.csv', csv(d.decels.map(d => ({ time: h.iso(d.t), ...d })), ['time', 'trip', 'lat', 'lon', 'from', 'to', 'rate']));
