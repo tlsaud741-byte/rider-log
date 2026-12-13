@@ -34,8 +34,16 @@ jobs:
           curl -sfL -o $A/lib/jszip.min.js https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js
           sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css#lib/leaflet.css#; s#https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js#lib/leaflet.js#; s#https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js#lib/jszip.min.js#' $A/index.html
           grep -c 'lib/' $A/index.html
+      - name: 앱 버전 읽기 (app.js 의 APP_VER)
+        id: ver
+        run: |
+          V=$(grep -oP '^const APP_VER = \K[0-9]+' app.js)
+          test -n "$V" || { echo "::error::app.js 에서 APP_VER 를 못 찾았어요"; exit 1; }
+          echo "v=$V" >> $GITHUB_OUTPUT
       - name: 설치 파일 만들기
         working-directory: build-src/android
+        env:
+          APP_VER: ${{ steps.ver.outputs.v }}
         run: gradle --no-daemon assembleRelease
       - name: 서명 인증서 확인 (바뀌면 여기서 멈춤)
         run: |
