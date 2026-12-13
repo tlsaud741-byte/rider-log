@@ -705,7 +705,9 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
  <div class="card app-only" id="bbCard">
   <h2>블랙박스</h2>
   <p class="mut">기록을 끝낸 뒤에만 연결해요. 연결 테스트는 목록만 보고, 파일을 받거나 지우지 않아요.</p>
-  <button class="pri full bigBtn" id="bbTest" type="button">블랙박스 연결 테스트</button>
+  <label class="mut" for="bbPass" style="display:block;margin-top:8px">블랙박스 와이파이 비밀번호 (없으면 비워 두세요)</label>
+  <input id="bbPass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 12345678" style="width:100%;box-sizing:border-box">
+  <button class="pri full bigBtn" id="bbTest" type="button" style="margin-top:8px">블랙박스 연결 테스트</button>
   <div id="bbSteps"></div>
   <p id="bbSkewTxt">두 시계를 같은 시각으로 봐요.</p>
   <button class="full bigBtn" id="bbFast" type="button">블랙박스가 1분 빨라요</button>

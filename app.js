@@ -536,7 +536,7 @@ async function withBlackbox(download, events, day) {
   toast('블랙박스 연결을 확인해요. 안내가 뜨면 허용해 주세요.', 6000);
   await new Promise(r => setTimeout(r, 40));
   let begun;
-  try { begun = JSON.parse(Android.blackboxBegin()); }
+  try { const bp = ($('#bbPass') && $('#bbPass').value || '').trim(); try { localStorage.setItem('bbPass', bp); } catch (e) { } begun = JSON.parse(Android.blackboxBeginP ? Android.blackboxBeginP(bp) : Android.blackboxBegin()); }
   catch (e) { begun = { ok: false, steps: [{ id: 'connect', title: '연결', ok: false, detail: '연결을 시작하지 못했어요.' }], files: [], raw: '' }; }
   showBbSteps(begun);
   try {
@@ -1886,6 +1886,7 @@ $('#wipe').onclick = async () => {
   if (NATIVE && Android.wipe) { try { Android.wipe(); } catch (e) { } }
   toast('모두 지웠어요.'); renderToday(); renderIncome(); paintDoorCard();
 };
+if ($('#bbPass')) { try { $('#bbPass').value = localStorage.getItem('bbPass') || ''; } catch (e) { } }
 if ($('#bbTest')) $('#bbTest').onclick = async () => {
   $('#bbTest').disabled = true;
   $('#bbSteps').textContent = '확인하는 중… 휴대폰 안내가 뜨면 허용해 주세요.';
