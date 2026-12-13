@@ -2012,14 +2012,42 @@ setInterval(paintDock, 1000);
 function routeSvg(pts) {
   const g = pts.filter(p => p.acc == null || p.acc <= 35);
   if (g.length < 2) return '<text x="160" y="90" text-anchor="middle" fill="#6E747C" font-size="13">경로가 짧아서 그림이 없어요</text>';
-  let a = 90, b = -90, c = 180, d = -180; for (const p of g) { a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); }
-  const kx = Math.cos((a + b) / 2 * Math.PI / 180), W = 296, H = 146, sx = (d - c) * kx || 1e-6, sy = (b - a) || 1e-6, sc = Math.min(W / sx, H / sy);
-  const ox = 12 + (W - sx * sc) / 2, oy = 12 + (H - sy * sc) / 2;
-  const xy = p => [(ox + (p.lon - c) * kx * sc).toFixed(1), (oy + (b - p.lat) * sc).toFixed(1)];
-  const step = Math.max(1, Math.floor(g.length / 600)), line = g.filter((p, i) => i % step === 0 || i === g.length - 1).map(p => xy(p).join(',')).join(' ');
-  const [x0, y0] = xy(g[0]), [x1, y1] = xy(g[g.length - 1]);
-  return '<polyline points="' + line + '" fill="none" stroke="#C6FF3D" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>'
-    + '<circle cx="' + x0 + '" cy="' + y0 + '" r="5" fill="#0E0F12" stroke="#C6FF3D" stroke-width="2.5"/><circle cx="' + x1 + '" cy="' + y1 + '" r="6" fill="#C6FF3D"/>';
+  // 지도 위에 경로를 그린다. 타일은 SVG 안에 같이 넣어서 지도 탭과 같은 브이월드·밝기 설정을 따른다
+  const VW = 320, VH = 170, PAD = 16;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of g) { const [x, y] = mercPx(p.lat, p.lon, 0); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const dx = Math.max(x1 - x0, 1e-7), dy = Math.max(y1 - y0, 1e-7);
+  const zf = Math.max(6, Math.min(17.5, Math.log2(Math.min((VW - 2 * PAD) / dx, (VH - 2 * PAD) / dy)))); // 화면 폭에 경로가 꽉 차는 확대 수준
+  const vw = vwOk(), dark = mapDark(), z = Math.min(Math.floor(zf), vw && dark ? 18 : 19), sc = 2 ** (zf - z);
+  const w0 = 2 ** zf; // 줌 0 좌표 → 화면 배율
+  const cx = (x0 + x1) / 2 * w0, cy = (y0 + y1) / 2 * w0;
+  const pj = p => { const [x, y] = mercPx(p.lat, p.lon, 0); return [VW / 2 + x * w0 - cx, VH / 2 + y * w0 - cy]; };
+  const n = 2 ** z, ts = 256 * sc, ox = VW / 2 - cx, oy = VH / 2 - cy; // 줌 z 타일 (i,j)의 화면 위치 = o + i*ts
+  const tx0 = Math.max(0, Math.floor(-ox / ts)), tx1 = Math.min(n - 1, Math.floor((VW - ox) / ts));
+  const ty0 = Math.max(0, Math.floor(-oy / ts)), ty1 = Math.min(n - 1, Math.floor((VH - oy) / ts));
+  let tiles = '';
+  if (tx1 - tx0 < 6 && ty1 - ty0 < 6) for (let i = tx0; i <= tx1; i++) for (let j = ty0; j <= ty1; j++) {
+    const u = vw ? 'https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(vwKey()) + '/' + (dark ? 'midnight' : 'Base') + '/' + z + '/' + j + '/' + i + '.png' : 'https://tile.openstreetmap.org/' + z + '/' + i + '/' + j + '.png';
+    tiles += '<image href="' + u + '" x="' + (ox + i * ts - 0.3).toFixed(2) + '" y="' + (oy + j * ts - 0.3).toFixed(2) + '" width="' + (ts + 0.6).toFixed(2) + '" height="' + (ts + 0.6).toFixed(2) + '" preserveAspectRatio="none"/>';
+  }
+  const step = Math.max(1, Math.floor(g.length / 600)), pp = g.filter((p, i) => i % step === 0 || i === g.length - 1).map(p => pj(p).map(v => v.toFixed(1)).join(','));
+  const [sx, sy] = pj(g[0]), [ex, ey] = pj(g[g.length - 1]);
+  const line = pp.join(' '), cas = dark ? '#0E0F12' : '#FFFFFF', filt = !vw && dark ? ' style="filter:' + TILE_FILTER + '"' : '';
+  const src = vw ? '© 브이월드' : '© OpenStreetMap';
+  return '<rect width="320" height="170" fill="' + (dark ? '#101318' : '#E9ECEF') + '"/><g class="rTiles"' + filt + '>' + tiles + '</g>'
+    + (dark ? '<rect width="320" height="170" fill="#000" opacity=".18"/>' : '')
+    + '<polyline points="' + line + '" fill="none" stroke="' + cas + '" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>'
+    + '<polyline points="' + line + '" fill="none" stroke="' + (dark ? '#C6FF3D' : '#5E8F00') + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'
+    + '<circle cx="' + sx.toFixed(1) + '" cy="' + sy.toFixed(1) + '" r="5" fill="#0E0F12" stroke="#C6FF3D" stroke-width="2.5"/><circle cx="' + ex.toFixed(1) + '" cy="' + ey.toFixed(1) + '" r="6" fill="#C6FF3D" stroke="#0E0F12" stroke-width="1.5"/>'
+    + '<text x="316" y="166" text-anchor="end" font-size="7" fill="' + (dark ? '#9AA0A6' : '#555') + '">' + src + '</text>';
+}
+function paintRptMap(pts) {
+  const el = $('#rMap'); el.innerHTML = routeSvg(pts);
+  if (!vwOk()) return;
+  let bad = 0;
+  el.querySelectorAll('image').forEach(im => im.addEventListener('error', () => { // 브이월드가 막히면 기본 지도로 한 번 다시 그린다
+    if (++bad >= 2 && vwOk()) { sessionStorage.setItem('vwBad', vwKey()); el.innerHTML = routeSvg(pts); }
+  }));
 }
 async function rideReport(id) {
   const tr = (await range('trips')).find(x => x.id === id); if (!tr) return;
@@ -2034,7 +2062,7 @@ async function rideReport(id) {
   const vmax = analyze(pts).vmax; $('#rMax').textContent = vmax > 0 ? Math.round(vmax) : '–';
   $('#rStop').textContent = stops.length;
   $('#rCell').textContent = hexCover(pts).size;
-  $('#rMap').innerHTML = routeSvg(pts);
+  paintRptMap(pts);
   const g = KG(), tot = dayTrips.reduce((s, t) => s + (t.id === id ? (tr.dist || 0) : (t.dist || 0)), 0);
   $('#rDay').textContent = (tot / 1000).toFixed(1);
   $('#rGoal').hidden = !(g.km > 0);
@@ -2160,8 +2188,7 @@ setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);
   wxSweep().catch(() => { });
   if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 })().catch(e => toast('시작 오류: ' + e.message, 6000));
-}
-
 $('#vwKeyIn').value = localStorage.getItem('vwKey') ? '저장됨 (바꾸려면 새 키 붙여넣기)' : '';
 $('#vwKeySave').onclick = () => { const v = $('#vwKeyIn').value.trim(); if (!v || v.startsWith('저장됨')) return toast('새 키를 붙여 넣어 주세요.'); lsSet('vwKey', v); sessionStorage.removeItem('vwBad'); $('#vwKeyIn').value = '저장됨 (바꾸려면 새 키 붙여넣기)'; setBase(); tileMemo.clear(); toast('저장했어요. 지도가 브이월드로 바뀌어요.'); };
 $('#vwKeyDel').onclick = () => { localStorage.removeItem('vwKey'); sessionStorage.removeItem('vwBad'); $('#vwKeyIn').value = ''; setBase(); tileMemo.clear(); toast('키를 지웠어요. 기본 지도(OpenStreetMap)로 돌아가요.'); };
+}
