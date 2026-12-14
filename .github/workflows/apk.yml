@@ -34,6 +34,8 @@ jobs:
           curl -sfL -o $A/lib/jszip.min.js https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js
           sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css#lib/leaflet.css#; s#https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js#lib/leaflet.js#; s#https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js#lib/jszip.min.js#' $A/index.html
           grep -c 'lib/' $A/index.html
+          sed -i 's/APP_BUILD = 0;/APP_BUILD = ${{ github.run_number }};/' $A/app.js
+          grep -q 'APP_BUILD = ${{ github.run_number }};' $A/app.js || { echo "::error::app.js 에 빌드 번호를 못 넣었어요"; exit 1; }
       - name: 앱 버전 읽기 (app.js 의 APP_VER)
         id: ver
         run: |
@@ -43,7 +45,7 @@ jobs:
       - name: 설치 파일 만들기
         working-directory: build-src/android
         env:
-          APP_VER: ${{ steps.ver.outputs.v }}
+          APP_VER: ${{ steps.ver.outputs.v }}.${{ github.run_number }}
         run: gradle --no-daemon assembleRelease
       - name: 서명 인증서 확인 (바뀌면 여기서 멈춤)
         run: |

@@ -38,7 +38,15 @@ test('서비스워커 캐시 이름은 화면 파일이 바뀔 때 같이 바뀌
   const V = (sw.match(/const V = '([^']+)'/) || [])[1];
   assert.ok(pin && V, 'sw.js 맨 위에 "// 화면 해시: <12자>" 와 const V 가 있어야 해요');
   assert.equal(pin, h.digest('hex').slice(0, 12),
-    '화면 파일이 바뀌었어요. sw.js 의 const V 이름을 올리고(예: v16→v17) "// 화면 해시" 를 이 테스트가 알려 주는 값으로 고치세요.');
+    '화면 파일이 바뀌었어요. sw.js 의 const V 이름을 올리고(예: v16→v17) "// 화면 해시" 를 이 테스트가 알려 주는 값으로 고치세요. app.js 의 APP_VER 와 sw.js 의 "// 앱 버전" 도 1 올리세요.');
+});
+
+test('앱 버전은 sw.js 와 app.js 가 같다 (화면을 바꿔 내놓을 때마다 같이 올린다)', () => {
+  const sw = read('sw.js'), app = read('app.js');
+  const a = (app.match(/^const APP_VER = (\d+), APP_BUILD = 0;/m) || [])[1];
+  const s = (sw.match(/^\/\/ 앱 버전: (\d+)$/m) || [])[1];
+  assert.ok(a, 'app.js 에 "const APP_VER = 숫자, APP_BUILD = 0;" 이 있어야 해요 (빌드 번호는 앱 파일을 만들 때 넣어요)');
+  assert.equal(s, a, 'sw.js 의 "// 앱 버전" 과 app.js 의 APP_VER 가 달라요');
 });
 
 test('서명 키 파일은 배포된 것과 같다', () => {

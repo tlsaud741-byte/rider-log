@@ -2212,8 +2212,10 @@ $('#doorClear').onclick = async () => { if (!(await ask('입구 노트를 모두
 setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);
 
 /* ---------- 시작 ---------- */
-// 앱 버전: 새로 내놓을 때마다 1씩 올려요 (안드로이드 versionName 과 화면 표시가 이 값을 같이 써요)
-const APP_VER = 1;
+// 앱 버전: 화면·기능을 바꿔 새로 내놓을 때마다 1씩 올려요 (sw.js 의 '// 앱 버전' 도 같이. 시험이 확인해요)
+// 안드로이드 versionName 은 '앱 버전.빌드 번호'. APP_BUILD 는 앱 파일을 만들 때 빌드 번호로 바뀌어요 (웹앱은 0).
+const APP_VER = 3, APP_BUILD = 0;
+const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 (async () => {
   const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (!standalone && !localStorage.getItem('tipDone')) $('#installTip').hidden = false;
@@ -2224,8 +2226,8 @@ const APP_VER = 1;
     else await syncNative(); // 앱이 꺼진 사이 쌓인 기록 가져오기
     $('#wakeMsg').textContent = st.rec ? $('#wakeMsg').textContent : '시작을 누르면 화면을 꺼도, 배달앱을 써도 계속 기록돼요.';
   }
-  document.querySelectorAll('.appVerTxt').forEach(e => { e.textContent = 'v' + APP_VER; });
-  $('#appVer').textContent = '· 앱 버전 v' + APP_VER;
+  document.querySelectorAll('.appVerTxt').forEach(e => { e.textContent = APP_VER_TXT; });
+  $('#appVer').textContent = '· 앱 버전 ' + APP_VER_TXT;
   $('#hideTip').onclick = () => { $('#installTip').hidden = true; localStorage.setItem('tipDone', '1'); };
   // 갑자기 닫혀서 끝나지 않은 기록 정리
   const open = Number(localStorage.getItem('openTrip'));
