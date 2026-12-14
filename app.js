@@ -2202,7 +2202,7 @@ async function rideReport(id) {
 /* 앱 아래 광고(배너): 정산·홈·전체·자료·용품 화면에서만, 화면 맨 위에. 운행 화면·지도·기록 중에는 숨김 */
 function paintAd() {
   if (!NATIVE || typeof Android.adShow !== 'function') return;
-  try { Android.adShow(!S.rec && !['rec', 'map'].includes(curTab)); } catch (e) { }
+  try { Android.adShow(!S.rec && !['rec', 'map'].includes(curTab) && !document.getElementById('onb').classList.contains('show')); } catch (e) { }
 }
 /* 아래에서 올라오는 창(시트)이 떠 있는 동안은 배너를 안 보이고 안 눌리게: 창을 닫으려고 위쪽을 누르다 광고가 눌리지 않게 */
 if (NATIVE && typeof Android.adHold === 'function') {
@@ -2317,12 +2317,12 @@ function onbOpen(page, from) {
   const c = consentGet();
   $('#onbLoc').checked = c.loc === true; $('#onbLive').checked = c.live === true;
   $('#onb').classList.add('show');
-  if (NATIVE) { try { Android.adHold(true); Android.adShow(false); } catch (e) { } } // 시작 화면 동안 광고 배너를 완전히 숨겨 자리도 비워 둔다
+  paintAd(); // 시작 화면 동안 광고 배너를 완전히 숨기고 자리도 비운다
   onbGo(page);
 }
 function onbClose() {
   clearInterval(ONB.timer); $('#onb').classList.remove('show');
-  if (NATIVE) { try { Android.adHold(false); paintAd(); } catch (e) { } }
+  paintAd();
   localStorage.setItem('onbDone', '1'); localStorage.setItem('battAsked', '1');
   if (NATIVE) { try { Android.onbDone(true); } catch (e) { } }
   paintConsent();
