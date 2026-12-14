@@ -26,8 +26,9 @@ for i in $(seq 1 72); do
   if adb shell ls $DIR/blurred/$DAY/$NAME.mp4.fail >/dev/null 2>&1; then adb pull $DIR/blurred/$DAY/$NAME.mp4.fail "$OUT/blur/" >/dev/null; echo "FAIL 모자이크 ($(cat "$OUT/blur/$NAME.mp4.fail"))" >> "$LOG"; exit 0; fi
   sleep 5
 done
-adb pull $DIR/blurred/$DAY/$NAME.mp4 "$OUT/blur/after.mp4" >/dev/null 2>&1 || { echo "FAIL 모자이크 사본이 6분 안에 안 생김" >> "$LOG"; adb logcat -d | grep -iE "clip|mlkit|MediaCodec|AndroidRuntime" | tail -80 > "$OUT/blur/logcat.txt"; exit 0; }
+adb pull $DIR/blurred/$DAY/$NAME.mp4 "$OUT/blur/after.mp4" >/dev/null 2>&1 || { echo "FAIL 모자이크 사본이 6분 안에 안 생김" >> "$LOG"; adb logcat -d -s ClipBlur:V AndroidRuntime:E > "$OUT/blur/logcat.txt"; exit 0; }
 adb pull $DIR/blurred/$DAY/$NAME.mp4.json "$OUT/blur/" >/dev/null 2>&1
+adb logcat -d -s ClipBlur:V > "$OUT/blur/logcat.txt"
 echo "PASS 모자이크 사본 생김 $(cat "$OUT/blur/$NAME.mp4.json" 2>/dev/null)" >> "$LOG"
 ffmpeg -hide_banner -loglevel error -y -ss 1 -i "$OUT/blur/after.mp4" -frames:v 1 "$OUT/blur/after.png"
 ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,duration -of compact "$OUT/blur/after.mp4" >> "$OUT/blur/probe.txt" 2>&1
