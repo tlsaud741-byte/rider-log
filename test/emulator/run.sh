@@ -58,7 +58,7 @@ tap "자료 줄" 0.5 0.345; shot 02-data
 tap "지도" 0.70 0.93; sleep 5; shot 02m-map-norec
 adb shell input tap 700 330; sleep 3; shot 02n-map-me-btn
 tap "운행" 0.5 0.93; shot 03-rec; dump 03-rec
-tap "REC" 0.5 0.49; sleep 8; shot 04-rec-on; dump 04-rec-on
+tap "REC" 0.5 0.565; sleep 8; shot 04-rec-on; dump 04-rec-on
 adb shell input swipe 540 1500 540 500 550; sleep 2; shot 04b-rec-scrolled
 tap "일시정지" 0.5 0.535; sleep 2; shot 05-paused; dump 05-paused
 tap "다시 시작" 0.5 0.535; sleep 2; shot 06-resumed; dump 06-resumed
