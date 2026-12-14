@@ -46,6 +46,8 @@ PY
 }
 
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 12
+# '배터리 절약 예외' 안내가 떠 있으면 '나중에' (웹 화면이라 좌표로)
+adb shell input tap 288 2208; sleep 2
 declare -A IP=([ait]=192.72.1.1 [novatek]=192.168.1.254 [hisi]=192.168.0.1 [yizhi]=192.168.169.1 [amba]=192.168.42.1)
 declare -A PORT=([ait]=18081 [novatek]=18082 [hisi]=18083 [yizhi]=18084 [amba]=18085)
 declare -A WANT=([ait]=21 [novatek]=3 [hisi]=3 [yizhi]=2 [amba]=2)

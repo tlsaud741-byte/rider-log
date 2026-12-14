@@ -550,6 +550,8 @@ async function withBlackbox(download, events, day) {
   try { const bp = ($('#bbPass') && $('#bbPass').value || '').trim(); begun = JSON.parse(Android.blackboxBeginP ? Android.blackboxBeginP(bp) : Android.blackboxBegin()); }
   catch (e) { begun = { ok: false, steps: [{ id: 'connect', title: '연결', ok: false, detail: '연결을 시작하지 못했어요.' }], files: [], raw: '' }; }
   showBbSteps(begun);
+  // 결과 카드가 자료 탭 아래쪽에 있어서, 끝나면 바로 보이게 내려 준다
+  try { const c = $('#bbCard'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); } catch (e) { }
   try {
     const failDay = day || today();
     if (!begun.ok) {
