@@ -1577,12 +1577,19 @@ function ensureMap() {
   if (map) return;
   map = L.map('map', { zoomControl: false, attributionControl: false }).setView([37.5663, 126.9019], 14); // 마포구청 근처
   L.control.zoom({ position: 'bottomright' }).addTo(map);
-  L.control.attribution({ prefix: false }).addTo(map);
+  L.control.attribution({ prefix: false, position: 'bottomleft' }).addTo(map); // 지도 출처는 맨 아래 왼쪽
   setBase();
   hexLayer = L.layerGroup().addTo(map);
   layer = L.layerGroup().addTo(map);
   meLayer = L.layerGroup().addTo(map);
 }
+/* 지도 접기·펴기 (고른 상태는 기억) */
+function paintFold() {
+  const f = localStorage.getItem('mapFold') === '1', b = $('#mapFold');
+  $('#map').classList.toggle('folded', f); b.textContent = f ? '지도 펴기 ▼' : '지도 접기 ▲'; b.setAttribute('aria-expanded', f ? 'false' : 'true');
+}
+$('#mapFold').onclick = () => { localStorage.setItem('mapFold', localStorage.getItem('mapFold') === '1' ? '0' : '1'); paintFold(); if (localStorage.getItem('mapFold') !== '1') renderMap(); };
+paintFold();
 async function renderMap() {
   ensureMap(); setTimeout(() => map.invalidateSize(), 50);
   const k = $('#mapDate').value || today(); syncDate();
