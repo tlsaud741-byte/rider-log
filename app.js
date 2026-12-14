@@ -2203,6 +2203,12 @@ function paintAd() {
   if (!NATIVE || typeof Android.adShow !== 'function') return;
   try { Android.adShow(!S.rec && !['rec', 'map'].includes(curTab)); } catch (e) { }
 }
+/* 아래에서 올라오는 창(시트)이 떠 있는 동안은 배너를 안 보이고 안 눌리게: 창을 닫으려고 위쪽을 누르다 광고가 눌리지 않게 */
+if (NATIVE && typeof Android.adHold === 'function') {
+  const holdAd = () => { try { Android.adHold(!!document.querySelector('.sheet.show')); } catch (e) { } };
+  const mo = new MutationObserver(holdAd);
+  document.querySelectorAll('.sheet').forEach(el => mo.observe(el, { attributes: true, attributeFilter: ['class'] }));
+}
 function show(t) {
   curTab = t; paintDock(); paintAd();
   const nt = UI2() && (t === 'shop' || t === 'data') ? 'all' : t;
@@ -2279,6 +2285,8 @@ const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' :
     if (st.battOk === false && !localStorage.getItem('battAsked')) {
       localStorage.setItem('battAsked', '1');
       setTimeout(async () => {
+        // 처음 권한 묻는 창(위치·알림·움직임)이 닫힌 뒤에 묻는다. 겹쳐 뜨면 헷갈려서
+        for (let i = 0; i < 90 && typeof Android.permBusy === 'function' && Android.permBusy() === '1'; i++) await new Promise(r => setTimeout(r, 1000));
         if (await ask('배터리 절약 예외를 켜 주세요', '갤럭시가 오래 켠 앱을 멈출 수 있어요. 다음 창에서 ‘허용’을 누르면 하루 종일 기록이 이어져요.', '켜기', '나중에')) { try { Android.batteryOpt(); } catch (e) { } }
       }, 1500);
     }

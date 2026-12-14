@@ -47,7 +47,7 @@ adb shell input tap 657 450; sleep 2
 adb shell input swipe 540 1700 540 700 1500; sleep 2; shot 01f-stl-cal
 adb shell input swipe 540 1500 540 2200 550; adb shell input swipe 540 1500 540 2200 550; adb shell input swipe 540 1500 540 2200 550; sleep 1
 adb shell input tap 870 1880; sleep 2; shot 01i-sheet
-adb shell input tap 540 200; sleep 1
+adb shell input tap 540 320; sleep 1
 
 tap "전체" 0.89 0.875; shot 02-all
 tap "자료 줄" 0.5 0.27; shot 02-data
