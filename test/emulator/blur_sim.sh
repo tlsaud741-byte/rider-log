@@ -16,11 +16,13 @@ if [ "$STEP" = put ]; then
     -vf "scale=1280:720,drawbox=x=880:y=560:w=340:h=100:color=white:t=fill,drawtext=fontfile=$FONT:text='12가 3456':x=905:y=575:fontsize=64:fontcolor=black" \
     -c:v libx264 -pix_fmt yuv420p -g 30 -f mpegts "$W/$NAME.TS" || { echo "FAIL 시험 영상 만들기" >> "$LOG"; exit 0; }
   ffmpeg -hide_banner -loglevel error -y -ss 1 -i "$W/$NAME.TS" -frames:v 1 "$OUT/blur/before.png"
+  adb shell ls -la $DIR/ $DIR/blackbox >> "$OUT/blur/ls.txt" 2>&1
   adb shell mkdir -p $DIR/blackbox/$DAY
   adb push "$W/$NAME.TS" $DIR/blackbox/$DAY/$NAME.TS >/dev/null && echo "PASS 시험 영상 넣기" >> "$LOG" || echo "FAIL 시험 영상 넣기" >> "$LOG"
   exit 0
 fi
 # check: 앱이 만든 사본을 기다린다 (최대 6분)
+adb shell ls -laR $DIR/ >> "$OUT/blur/ls.txt" 2>&1
 for i in $(seq 1 72); do
   if adb shell ls $DIR/blurred/$DAY/$NAME.mp4 >/dev/null 2>&1; then break; fi
   if adb shell ls $DIR/blurred/$DAY/$NAME.mp4.fail >/dev/null 2>&1; then adb pull $DIR/blurred/$DAY/$NAME.mp4.fail "$OUT/blur/" >/dev/null; echo "FAIL 모자이크 ($(cat "$OUT/blur/$NAME.mp4.fail"))" >> "$LOG"; exit 0; fi

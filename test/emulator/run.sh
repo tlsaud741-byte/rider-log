@@ -34,8 +34,10 @@ adb shell input swipe 540 2000 540 600 300; sleep 3; shot 00b-drawer
 adb shell dumpsys package $PKG | grep -iE "labelRes|nonLocalizedLabel" >> "$LOG" 2>&1
 adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER $PKG >> "$LOG" 2>&1
 adb shell input keyevent KEYCODE_HOME; sleep 2
-# 블랙박스 영상 모자이크: 앱을 켜기 전에 얼굴·번호판이 든 시험 영상을 넣어 둔다 (앱이 켜지면 저절로 모자이크)
+# 블랙박스 영상 모자이크: 앱이 자기 폴더를 만든 뒤 얼굴·번호판이 든 시험 영상을 넣고, 앱을 다시 켜면 저절로 모자이크
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15
 bash test/emulator/blur_sim.sh "$OUT" put
+adb shell am force-stop $PKG; sleep 2
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
 shot 01-home; dump 01-home
 # 새 화면(기본): 아래 탭 = 홈 0.10 · 정산 0.30 · 운행(가운데) 0.5 · 지도 0.70 · 전체 0.89
