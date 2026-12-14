@@ -179,6 +179,23 @@ nav button:active{transform:scale(.96)}
 #onb .rowx:last-of-type,#onb .pr:last-of-type{border-bottom:0}
 #onb .info{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:0}
 #onb label.ck{border-radius:20px;background:linear-gradient(180deg,#1E2128,#17191E)}
+#onb.show{animation:onbIn .28s ease both}
+#onb .pg.on{animation:onbPg .32s cubic-bezier(.2,.7,.2,1) both}
+#onb .pg.on>*{animation:onbUp .4s cubic-bezier(.2,.7,.2,1) both}
+#onb .pg.on>*:nth-child(2){animation-delay:.04s}#onb .pg.on>*:nth-child(3){animation-delay:.08s}#onb .pg.on>*:nth-child(4){animation-delay:.12s}#onb .pg.on>*:nth-child(5){animation-delay:.16s}#onb .pg.on>*:nth-child(6){animation-delay:.2s}
+#onb .bt button{transition:transform .12s ease,opacity .2s}#onb .bt button:active{transform:scale(.97)}
+#onb .bt button:disabled{opacity:.4}
+#onb label.ck{transition:border-color .2s,background-color .2s}
+#onb label.ck:has(input:checked){border-color:rgba(198,255,61,.5)}
+#onb label.ck input{transition:background-color .15s,border-color .15s}
+#onb label.ck input:checked{animation:onbPop .28s ease}
+#onb .pchip{transition:background-color .25s,color .25s}
+#onb .dots i{transition:width .25s ease,background-color .25s}
+@keyframes onbIn{from{opacity:0}to{opacity:1}}
+@keyframes onbPg{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes onbUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes onbPop{50%{transform:scale(1.18)}}
+@media (prefers-reduced-motion:reduce){#onb,#onb *{animation:none!important;transition:none!important}}
 .sheet{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.62);display:none;align-items:flex-end;justify-content:center}
 .sheet.show{display:flex}
 .sheet.show .in{animation:sheetUp .22s ease}
