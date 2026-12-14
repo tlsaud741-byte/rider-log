@@ -39,8 +39,8 @@ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
 shot 00-onb-1-intro
 tap "다음" 0.5 0.953; shot 00-onb-2-consent
 adb shell input swipe 540 1900 540 600 400; sleep 1; shot 00-onb-2b-consent-bottom
-adb shell input tap 100 1850; sleep 1; adb shell input tap 100 2100; sleep 1; shot 00-onb-2c-checked
-tap "다음" 0.5 0.888; shot 00-onb-3-perms
+adb shell input tap 128 1410; sleep 1; adb shell input tap 128 1704; sleep 1; shot 00-onb-2c-checked
+tap "다음" 0.5 0.8725; shot 00-onb-3-perms
 tap "다음" 0.5 0.953; shot 00-onb-4-ready
 tap "시작하기" 0.5 0.953
 shot 01-home; dump 01-home
