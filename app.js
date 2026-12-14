@@ -826,6 +826,19 @@ function stlDetail(o) {
   return '<div class="stlDet"><div>' + r('총 수입', won(g) + '원') + r('일반 배달료', won(o.a) + '원') + r('미션·프로모', won(o.p) + '원') + r('배달건수', o.c + '건') + r('배달단가', won(u) + '원') + r('하루 평균', o.days ? won(g / o.days) + '원' : '–') + '</div><div>' +
     r('원천세', won(de.tax) + '원') + (de.ins ? r('고용·산재보험', won(de.ins) + '원') : '') + (de.fee ? r('기타 수수료', won(de.fee) + '원') : '') + r('공제합계', won(de.sum) + '원', 'neg') + r('지급예정', won(de.pay) + '원', 'pay') + '</div></div>';
 }
+let stlRows = {}, stlSweepAt = 0;
+function stlDayBox(k, x, td) {
+  const pd = new Date(dayStart(k));
+  let h = '<div class="stlPop"><h3>' + (pd.getMonth() + 1) + '월 ' + pd.getDate() + '일 (' + DOW[pd.getDay()] + ')</h3>';
+  h += '<p class="wxL">' + esc(wxLine(k)) + '</p>';
+  if (td && td.n) h += '<p class="wkL">운행 ' + td.n + '번 · ' + (td.dist / 1000).toFixed(1) + 'km · ' + hms(td.ms) + '</p>';
+  if (x) {
+    h += Object.entries(x.byP).map(([p, v]) => '<div><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(v.a + v.p) + '원</b><span>' + v.c + '건 (' + won(v.c ? (v.a + v.p) / v.c : 0) + ')' + (v.p ? ' · ' + brk(v.a, v.p) : '') + '</span></div>').join('') + '<div class="tot"><span class="n">합계</span><b>' + won(x.a + x.p) + '원</b><span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')' + (x.p ? ' · ' + brk(x.a, x.p) : '') + '</span></div>';
+    h += '<p class="mut eHint">적은 내역 (눌러서 고치기)</p>' + x.list.map(r => { stlRows[r.id] = r; return '<button type="button" class="eRow" data-act="edit" data-id="' + r.id + '"><i class="dot" style="background:' + pcol(r.plat) + '"></i><span class="n">' + esc(r.plat) + '</span><b>' + won((r.amt || 0) + (r.promo || 0)) + '원</b><span>' + (r.cnt || 0) + '건' + (r.memo ? ' · ' + esc(r.memo) : '') + '</span><em>고치기 ›</em></button>'; }).join('');
+  } else h += '<p class="mut">이 날은 적은 수입이 없어요.</p>';
+  h += '<div class="row eBtns"><button type="button" data-act="add" data-k="' + k + '">+ 이 날 수입 넣기</button>' + (td && td.n ? '<button type="button" data-act="map" data-k="' + k + '">이 날 경로 보기</button>' : '') + '</div></div>';
+  return h;
+}
 async function renderStl() {
   const box = $('#stlBody'); if (!box) return;
   $$('#stlP button').forEach(b => b.classList.toggle('sel', b.dataset.v === stlP));
@@ -841,7 +854,8 @@ async function renderStl() {
     x.a += r.amt || 0; x.p += r.promo || 0; x.c += r.cnt || 0; q.a += r.amt || 0; q.p += r.promo || 0; q.c += r.cnt || 0; x.list.push(r);
   }
   const o = stlAgg(map, a, b), g = o.a + o.p, de = stlDed(g), d = D();
-  let ms = 0, dist = 0; for (const t of trips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
+  let ms = 0, dist = 0; const tdays = {}; for (const t of trips) { const tm = (t.end || Date.now()) - t.t; ms += tm; dist += t.dist || 0; const q = tdays[dayKey(t.t)] ||= { n: 0, ms: 0, dist: 0 }; q.n++; q.ms += tm; q.dist += t.dist || 0; }
+  stlRows = {};
   const gWeek = num(localStorage.getItem('gWeek'), 0);
   const goal = stlP === 'month' ? d.goal : stlP === 'week' ? gWeek : 0;
   const pct = goal > 0 ? Math.min(100, g / goal * 100) : 0;
@@ -860,27 +874,24 @@ async function renderStl() {
     : st('일평균', o.days ? won(g / o.days) : '–', o.days + '일') + (stlP === 'year' || !(goal > 0 && rem) ? st('운행거리', (dist / 1000).toFixed(1) + 'km') : st('하루 필요', won(Math.max(0, goal - g) / rem), '남은 ' + rem + '일')) + st('운행시간', hms(ms))) + '</div>';
   if (stlP === 'month') {
     const first = a.getDay(), n = b.getDate(); let vals = []; for (let i = 1; i <= n; i++) vals.push(stlVal(map[kOf(new Date(a.getFullYear(), a.getMonth(), i))]));
-    const mx = Math.max(...vals, 1), tk = today();
+    const mx = Math.max(...vals, 1), tk = today(), wxDays = {};
+    for (let i = 1; i <= n; i++) { const k = kOf(new Date(a.getFullYear(), a.getMonth(), i)), w = wxOfDay(k); if (w && w.code > 0) wxDays[k] = wxIcon(w); }
     h += '<div class="stlBar">' + stlMetricBtns() + '<label class="stlChk"><input type="checkbox" data-act="promo"' + (stlPromo ? ' checked' : '') + '> 미션 포함</label></div>';
     h += '<div class="stlCal">' + DOW.map((w, i) => '<b class="w' + (i === 0 ? ' su' : i === 6 ? ' sa' : '') + '">' + w + '</b>').join('');
     for (let i = 0; i < first; i++) h += '<span></span>';
     for (let i = 1; i <= n; i++) {
       const k = kOf(new Date(a.getFullYear(), a.getMonth(), i)), v = vals[i - 1], dw = (first + i - 1) % 7;
-      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><i style="opacity:' + (v ? (0.10 + 0.36 * v / mx).toFixed(2) : 0) + '"></i><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em>' + (map[k] ? '<span class="dt">' + Object.keys(map[k].byP).map(p => '<span style="background:' + pcol(p) + '"></span>').join('') + '</span>' : '') + '<strong>' + stlFmt(v) + '</strong></button>';
+      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><i style="opacity:' + (v ? (0.10 + 0.36 * v / mx).toFixed(2) : 0) + '"></i><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em>' + (map[k] ? '<span class="dt">' + Object.keys(map[k].byP).map(p => '<span style="background:' + pcol(p) + '"></span>').join('') + '</span>' : '') + (wxDays[k] ? '<span class="wxi">' + wxDays[k] + '</span>' : '') + '<strong>' + stlFmt(v) + '</strong></button>';
     }
     h += '</div>';
-    if (stlSel && map[stlSel] && stlSel >= kOf(a) && stlSel <= kOf(b)) {
-      const x = map[stlSel], pd = new Date(dayStart(stlSel));
-      h += '<div class="stlPop"><h3>' + (pd.getMonth() + 1) + '월 ' + pd.getDate() + '일 (' + DOW[pd.getDay()] + ')</h3>' + Object.entries(x.byP).map(([p, v]) => '<div><i style="background:' + pcol(p) + '"></i><span class="n">' + esc(p) + '</span><b>' + won(v.a + v.p) + '원</b><span>' + v.c + '건 (' + won(v.c ? (v.a + v.p) / v.c : 0) + ')' + (v.p ? ' · ' + brk(v.a, v.p) : '') + '</span></div>').join('') + '<div class="tot"><span class="n">합계</span><b>' + won(x.a + x.p) + '원</b><span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')' + (x.p ? ' · ' + brk(x.a, x.p) : '') + '</span></div></div>';
-    } else if (stlSel) h += '<p class="mut">' + stlSel.slice(5).replace('-', '월 ') + '일에는 적은 수입이 없어요.</p>';
-    else h += '<p class="mut">날짜를 누르면 앱별 내역이 나와요.</p>';
+    if (stlSel && stlSel >= kOf(a) && stlSel <= kOf(b)) h += stlDayBox(stlSel, map[stlSel], tdays[stlSel]);
+    else h += '<p class="mut">날짜를 누르면 그날 날씨·운행·내역이 나오고, 내역을 눌러 고칠 수 있어요.</p>';
   } else if (stlP === 'week') {
     h += '<label class="stlGoal"><span>주간 목표</span><input type="number" inputmode="numeric" id="gWeek" value="' + (gWeek || '') + '" placeholder="예: 1500000"></label>';
     const wv = [0, 1, 2, 3, 4, 5, 6].map(i => { const dd = new Date(a); dd.setDate(dd.getDate() + i); const x = map[kOf(dd)]; return { dd, x, v: x ? x.a + x.p : 0 }; }), wmx = Math.max(...wv.map(r => r.v), 1);
-    h += '<div class="stlDays">' + wv.map(({ dd, x, v }) => { const k = kOf(dd), dw = dd.getDay(); return '<div class="wkRow' + (k === today() ? ' now' : '') + '"><span class="dn ' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + DOW[dw] + ' ' + dd.getDate() + '</span><div class="tr"><i style="width:' + (v ? Math.max(3, Math.round(v / wmx * 100)) : 0) + '%"></i></div><span class="v">' + (v ? won(v) + '<small>' + x.c + '건' + (x.p ? ' · ' + brk(x.a, x.p) : '') + '</small>' : '<small>–</small>') + '</span></div>'; }).join('') + '</div>';
+    h += '<div class="stlDays">' + wv.map(({ dd, x, v }) => { const k = kOf(dd), dw = dd.getDay(); const wi = (w => w && w.code > 0 ? wxIcon(w) : '')(wxOfDay(k)); return '<button type="button" data-act="day" data-k="' + k + '" class="wkRow' + (k === today() ? ' now' : '') + '"><span class="dn ' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + DOW[dw] + ' ' + dd.getDate() + (wi ? ' ' + wi : '') + '</span><div class="tr"><i style="width:' + (v ? Math.max(3, Math.round(v / wmx * 100)) : 0) + '%"></i></div><span class="v">' + (v ? won(v) + '<small>' + x.c + '건' + (x.p ? ' · ' + brk(x.a, x.p) : '') + '</small>' : '<small>–</small>') + '</span></button>'; }).join('') + '</div><p class="mut">요일을 누르면 그날 날씨·운행·내역을 보고 고칠 수 있어요.</p>';
   } else if (stlP === 'day') {
-    const x = map[kOf(a)];
-    h += '<h3 class="stlH">적은 내역</h3>' + (x ? x.list.map(r => '<div class="dayRow"><span class="dn"><i class="dot" style="background:' + pcol(r.plat) + '"></i>' + esc(r.plat) + '</span><b>' + won((r.amt || 0) + (r.promo || 0)) + '원</b><span>' + (r.cnt || 0) + '건</span>' + (r.promo ? '<em>' + brk(r.amt || 0, r.promo) + '</em>' : '') + (r.memo ? '<small class="mut">' + esc(r.memo) + '</small>' : '') + '</div>').join('') : '<p class="mut">이 날은 적은 수입이 없어요. 아래 "수입 적기"나 "스크린샷으로 입력"을 쓰세요.</p>');
+    const k = kOf(a); h += stlDayBox(k, map[k], tdays[k]);
   } else {
     const y = a.getFullYear(), mAgg = yy => [...Array(12)].map((_, m) => stlAgg(map, new Date(yy, m, 1), new Date(yy, m + 1, 0)));
     // 작년 자료는 범위 밖일 수 있으니 따로 모은다
@@ -899,6 +910,7 @@ async function renderStl() {
   if (stlP !== 'day') h += '<details class="stlMore"' + (stlP === 'week' ? ' open' : '') + '><summary>' + (stlP === 'week' ? '앱별 이번 주 정산' : '공제·지급 자세히') + '</summary>' + (stlP === 'week' && Object.keys(o.byP).length ? Object.entries(o.byP).map(([p, v]) => '<h3 class="stlH"><i class="dot" style="background:' + pcol(p) + '"></i>' + esc(p) + '</h3>' + stlDetail({ a: v.a, p: v.p, c: v.c, days: Object.keys(map).filter(k => k >= kOf(a) && k <= kOf(b) && map[k].byP[p] && map[k].byP[p].a + map[k].byP[p].p > 0).length })).join('') : stlDetail(o)) + '</details>';
   else h += '<details class="stlMore"><summary>공제·지급 자세히</summary>' + stlDetail(o) + '</details>';
   box.innerHTML = h;
+  if (Date.now() - stlSweepAt > 6e5) { stlSweepAt = Date.now(); wxSweep().then(n => { if (n) renderStl(); }).catch(() => { }); }
 }
 $('#stl').addEventListener('click', e => {
   const t = e.target.closest('[data-act],#stlNext,#stlPrev,#stlNow,#stlP button,#stlF button'); if (!t) return;
@@ -909,11 +921,40 @@ $('#stl').addEventListener('click', e => {
     const a = t.dataset.act;
     if (a === 'm') stlM = t.dataset.v;
     else if (a === 'sel') stlSel = stlSel === t.dataset.k ? '' : t.dataset.k;
+    else if (a === 'day') { const s = stlSpan(); stlP = 'day'; stlOff = Math.round((dayStart(t.dataset.k) - s.base.getTime()) / 864e5); stlSel = ''; localStorage.setItem('stlP', stlP); }
+    else if (a === 'edit') { openEdit(stlRows[t.dataset.id]); return; }
+    else if (a === 'add') { $('#iDate').value = t.dataset.k; openAdd(); return; }
+    else if (a === 'map') { $('#mapDate').value = t.dataset.k; show('map'); return; }
     else if (a === 'gom') { const s = stlSpan(); stlOff = (s.a.getFullYear() - s.base.getFullYear()) * 12 + Number(t.dataset.m) - s.base.getMonth(); stlP = 'month'; stlSel = ''; localStorage.setItem('stlP', stlP); }
     else if (a === 'promo') { stlPromo = t.checked; }
   }
   renderStl();
 });
+/* 적은 수입 한 줄 고치기·지우기 (같은 id 로 덮어써서 내역이 두 번 세지지 않게) */
+let editRow = null;
+function openEdit(r) {
+  if (!r) return; editRow = r;
+  const ps = PLATS.includes(r.plat) ? PLATS : [r.plat, ...PLATS];
+  $('#ePlat').innerHTML = ps.map(p => '<option' + (p === r.plat ? ' selected' : '') + '>' + esc(p) + '</option>').join('');
+  $('#eCnt').value = r.cnt || 0; $('#eAmt').value = r.amt || 0; $('#ePromo').value = r.promo || ''; $('#eDate').value = r.day || dayKey(r.t); $('#eMemo').value = r.memo || '';
+  $('#editSheet').classList.add('show');
+}
+{ const sh = $('#editSheet'), cl = () => { sh.classList.remove('show'); editRow = null; };
+  $('#eClose').onclick = cl; sh.onclick = e => { if (e.target === sh) cl(); };
+  $('#eSave').onclick = async () => {
+    const r = editRow; if (!r) return;
+    const amt = Number($('#eAmt').value) || 0, promo = Number($('#ePromo').value) || 0, cnt = Number($('#eCnt').value) || 0, k = $('#eDate').value || r.day;
+    if (!amt && !promo) { toast('배달료를 적어 주세요. 없앨 거면 "이 내역 지우기"를 누르세요.'); return; }
+    if (k > today()) { toast('앞으로 올 날짜에는 넣을 수 없어요.'); return; }
+    await put('income', { ...r, plat: $('#ePlat').value, cnt, amt, promo, memo: $('#eMemo').value.trim(), day: k, t: k === r.day ? r.t : tOf(k) });
+    cl(); toast('고쳤어요.'); renderIncome(); renderToday().catch(() => { });
+  };
+  $('#eDel').onclick = async () => {
+    const r = editRow; if (!r) return;
+    if (!(await ask('이 내역을 지울까요?', '되돌릴 수 없어요.'))) return;
+    await del('income', r.id); cl(); toast('지웠어요.'); renderIncome(); renderToday().catch(() => { });
+  };
+}
 $('#stl').addEventListener('change', e => { if (e.target.id === 'gWeek') { localStorage.setItem('gWeek', e.target.value); renderStl(); } });
 /* ===== 입금 예정: 앱마다 정해진 지급 규칙으로 날짜를 계산한다 (휴일·주말이면 다음 영업일) ===== */
 const payDate = GolmokRules.payDate;
@@ -1800,13 +1841,31 @@ async function wxSweep() {
   const have = wxJ('wxDay', {});
   const set = new Set(); for (const i of inc) if (i.day) set.add(i.day); for (const t of trips) if (t.t) set.add(dayKey(t.t));
   const need = [...set].filter(k => !have[k] && k < today()).sort();
-  if (!need.length) return;
+  if (!need.length) return 0;
   let got = {}; try { got = await wxDayFetch(need, wxLoc()); } catch (e) { }
   let n = 0; for (const k of need) if (got[k]) { have[k] = got[k]; n++; }
   if (n) lsSet('wxDay', JSON.stringify(have));
+  return n;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wxSweep().catch(() => { }); });
 const WX_NAME = c => c == null ? '' : c === -1 ? '강수 없음' : c === 0 ? '맑음' : c <= 3 ? '구름' : c <= 48 ? '안개' : c <= 57 ? '이슬비' : c <= 67 ? '비' : c <= 77 ? '눈' : c <= 82 ? '소나기' : c <= 86 ? '눈보라' : '뇌우';
+// 정산 화면용: 그날 날씨 한 줄. 하루 요약(wxDay)이 있으면 그것, 없으면 운행 중 표본(wxLog)으로 대신한다.
+function wxOfDay(k) {
+  const d = wxJ('wxDay', {})[k]; if (d) return d;
+  const s = dayStart(k), log = wxJ('wxLog', []).filter(x => x.t >= s && x.t < s + 864e5);
+  if (!log.length) return null;
+  const ts = log.map(x => x.temp).filter(v => typeof v === 'number');
+  const snow = log.some(x => x.code >= 68 && x.code <= 77), wet = log.some(x => x.wet);
+  return { code: snow ? 71 : wet ? 61 : -1, tmax: ts.length ? Math.max(...ts) : null, tmin: ts.length ? Math.min(...ts) : null, prec: null, part: 1 };
+}
+const wxIcon = w => !w ? '' : w.code >= 68 && w.code <= 77 ? '❄️' : w.code > 0 ? '🌧️' : '☀️';
+function wxLine(k) {
+  const w = wxOfDay(k);
+  if (!w) return !wxKey() ? '날씨는 자료 탭에서 기상청 인증키를 한 번 넣으면 자동으로 채워져요.' : k >= today() ? '오늘 날씨는 운행하는 동안 받아요.' : '이 날 날씨는 아직 못 받았어요. 앱을 다시 열면 받아요.';
+  const t = w.tmin != null && w.tmax != null ? (Math.round(w.tmin) === Math.round(w.tmax) ? Math.round(w.tmax) + '℃' : Math.round(w.tmin) + '~' + Math.round(w.tmax) + '℃') : '';
+  const mm = w.prec > 0 ? ' ' + (Math.round(w.prec * 10) / 10) + 'mm' : '', cm = w.snow > 0 ? ' 눈 ' + w.snow + 'cm' : '';
+  return wxIcon(w) + ' ' + WX_NAME(w.code) + mm + cm + (t ? ' · ' + t : '') + (w.part ? ' (운행 중 관측)' : '');
+}
 
 /* ---------- 내보내기 ---------- */
 let exFile = null, exDriveMode = false;

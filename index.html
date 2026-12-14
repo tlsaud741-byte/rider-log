@@ -415,6 +415,17 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
 .stlCal .dt{position:absolute;top:6px;right:5px;display:flex;gap:2px}
 .stlCal .dt span{width:5px;height:5px;border-radius:50%;display:block}
 
+/* 정산: 날짜별 날씨·운행·고치기 */
+.stlPop .wxL,.stlPop .wkL{margin:0 0 6px;font-size:14px;color:var(--ink)}
+.stlPop .wkL{color:var(--mut);font-size:13px}
+.stlPop .eHint{margin:10px 0 2px;font-size:12.5px}
+.eRow{display:grid;grid-template-columns:10px auto 1fr auto;gap:2px 8px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:10px 2px;min-height:52px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.eRow .n{font-weight:700}.eRow b{text-align:right;font-size:15px}.eRow em{font-style:normal;color:var(--lime);font-size:13px;font-weight:700}
+.eRow>span:not(.n){grid-column:2/4;color:var(--mut);font-size:13px}
+.stlPop>div.eBtns{display:flex;gap:8px;margin-top:10px;padding:0}.eBtns button{flex:1;min-height:44px;font-size:14px}
+.stlCal .wxi{position:absolute;top:4px;left:4px;font-size:10px;line-height:1}
+button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-radius:10px;background:none;text-align:left;color:var(--ink);min-height:44px}
+
 /* 최종 건당 + 일반/미션 분리 */
 .fin{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(198,255,61,.1)}
 .fin span{color:var(--mut);font-size:12.5px;font-weight:700;flex-basis:100%}
@@ -870,6 +881,18 @@ button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
  <label style="display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:8px"><input type="checkbox" id="bgMoney" style="width:26px;min-height:26px;flex:none"> 수입 금액 넣기</label>
  <p class="mut web-only" style="margin:10px 0 0">공유가 안 되면 사진을 길게 눌러 사진 앱에 저장하세요.</p>
  <div class="row" style="margin-top:12px"><button id="bgClose" type="button">닫기</button><button class="app-only" id="bgSave" type="button">사진첩에 저장</button><button class="pri" id="bgShare" type="button">공유하기</button></div>
+</div></div>
+
+<div class="sheet" id="editSheet"><div class="in">
+ <div class="sheetHd"><h2 style="margin:0">내역 고치기</h2><button type="button" id="eClose">닫기</button></div>
+ <label for="ePlat">앱</label><select id="ePlat"></select>
+ <div class="row"><div><label for="eCnt">건수</label><input type="number" inputmode="numeric" id="eCnt" min="0"></div>
+ <div><label for="eAmt">배달료 합계(원)</label><input type="number" inputmode="numeric" id="eAmt" min="0"></div></div>
+ <div class="row"><div><label for="ePromo">미션·프로모션·팁(원)</label><input type="number" inputmode="numeric" id="ePromo" min="0" placeholder="없으면 비움"></div>
+ <div><label for="eDate">날짜</label><input type="date" id="eDate"></div></div>
+ <label for="eMemo">메모</label><input id="eMemo">
+ <button class="pri full" id="eSave" type="button" style="margin-top:12px">저장</button>
+ <button class="full danger" id="eDel" type="button" style="margin-top:8px">이 내역 지우기</button>
 </div></div>
 
 <div class="sheet" id="askSheet"><div class="in">
