@@ -139,6 +139,32 @@ nav button{background:none;border:0;border-radius:12px;color:#8B909A;min-height:
 nav button svg{width:24px;height:24px}
 nav button.sel{color:var(--lime)}
 nav button:active{transform:scale(.96)}
+
+/* 첫 실행 시작 화면 */
+#onb{position:fixed;inset:0;z-index:1000;background:var(--bg);display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 16px)}
+#onb.show{display:flex}
+#onb .pg{display:none;flex:1;min-height:0;overflow:auto;flex-direction:column}
+#onb .pg.on{display:flex}
+#onb h2{font-size:26px;letter-spacing:-.03em;margin:8px 0 6px}
+#onb .lead{color:var(--mut);margin:0 0 14px}
+#onb .logoBig{width:96px;height:96px;border-radius:24px;margin:18px 0 6px}
+#onb .pt{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
+#onb .pt i{font-style:normal;font-size:24px;line-height:1}
+#onb .pt b{display:block;font-size:16px}#onb .pt span{color:var(--mut);font-size:14px}
+#onb dl{margin:0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px}
+#onb dt{font-weight:800;font-size:13px;color:var(--lime);margin-top:10px}#onb dd{margin:2px 0 10px;font-size:14px}
+#onb label.ck{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:14px;border-radius:16px;background:var(--card2);border:1px solid var(--line);font-size:15px}
+#onb label.ck input{width:24px;height:24px;flex:none;accent-color:#C6FF3D;margin-top:2px}
+#onb label.ck small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
+#onb .pr{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:10px}
+#onb .pr div{flex:1}#onb .pr b{display:block}#onb .pr span{color:var(--mut);font-size:13px}
+#onb .pchip{flex:none;align-self:center;font-style:normal;white-space:nowrap;line-height:1.2;font-size:12px;font-weight:800;padding:5px 10px;border-radius:99px;background:#2C2918;color:#E6D48A}
+#onb .pchip.ok{background:var(--lime);color:var(--ink-on)}
+#onb .dots{display:flex;gap:6px;justify-content:center;margin:10px 0}
+#onb .dots i{width:8px;height:8px;border-radius:50%;background:#3A3F48}#onb .dots i.on{background:var(--lime)}
+#onb .bt{display:flex;flex-direction:column;gap:8px}
+#onb a{color:var(--lime)}
+.cgRow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.cgRow b{font-weight:800}
 .sheet{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.62);display:none;align-items:flex-end;justify-content:center}
 .sheet.show{display:flex}
 .sheet.show .in{animation:sheetUp .22s ease}
@@ -748,6 +774,17 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <button class="pri full" id="wxKeySave" type="button" style="margin-top:8px">키 저장</button>
   <button class="lane full" id="wxKeyDel" type="button" style="margin-top:8px">키 지우기</button>
  </div>
+ <div class="card" id="consentCard">
+  <h2>📍 위치정보 동의 관리</h2>
+  <div class="cgRow"><span>위치정보 수집·이용</span><b id="cgLoc">–</b></div>
+  <div class="cgRow"><span>1분 실시간 전송</span><b id="cgLive">–</b></div>
+  <div class="cgRow"><span>동의한 때</span><b id="cgAt">–</b></div>
+  <button class="lane full" id="cgLiveBtn" type="button" style="margin-top:12px">실시간 전송 켜기</button>
+  <button class="lane full" id="cgStop" type="button" style="margin-top:8px">수집 멈추기</button>
+  <button class="danger full" id="cgRevoke" type="button" style="margin-top:8px">동의 철회</button>
+  <button class="full" id="cgAgain" type="button" style="margin-top:8px">시작 안내 다시 보기</button>
+  <p class="mut" style="margin-top:8px">‘수집 멈추기’는 지금 하는 기록을 끝내요. ‘동의 철회’는 기록을 끝내고 전송을 끄며, 다시 동의하기 전에는 운행 기록을 못 켜요. 이미 저장된 기록은 ‘모든 자료 지우기’로 지워요.</p>
+ </div>
  <div class="card" id="liveCard">
   <h2>📡 실시간 전송 (시험용)</h2>
   <p class="mut">운행 중 1분마다 새 기록(위치·속도·충격·급제동·정차)을 내 비공개 저장소로 보내요. 수입·사진·메모는 보내지 않아요. 시험이 끝나면 끄세요.</p>
@@ -799,7 +836,7 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <details class="web-only"><summary>위치 허용을 거절했을 때</summary>
    <p>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → 앱을 사용하는 동안. 동작 센서는 페이지를 다시 열고 REC를 누르면 다시 물어요.</p></details>
   <details><summary>자료는 어디에 저장되나요</summary>
-   <p>이 휴대폰 안에만 저장돼요. 서버로 보내지 않아요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 있어요.</p></details>
+   <p>이 휴대폰 안에만 저장돼요. ‘1분 실시간 전송’에 동의하고 연결 정보를 넣은 경우에만 운행 중 기록을 밖으로 보내요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 있어요.</p></details>
   <p class="mut" style="margin-top:12px">지도 © <a href="https://www.vworld.kr">브이월드</a>(국토교통부) · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 <span id="appVer"></span></p>
   <p class="mut"><a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
  </div>
@@ -900,6 +937,48 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
  <button class="full danger" id="eDel" type="button" style="margin-top:8px">이 내역 지우기</button>
 </div></div>
 
+<div id="onb" role="dialog" aria-modal="true" aria-label="시작 안내">
+ <section class="pg on" data-p="0">
+  <img class="logoBig" src="icon-192.png" alt="">
+  <h2>라이더월렛</h2>
+  <p class="lead">배달 수입과 운행 기록을 한 곳에서.</p>
+  <div class="pt"><i aria-hidden="true">💰</i><div><b>정산</b><span>배민·쿠팡 수입, 세금, 비용을 일·주·월로 한눈에 봐요.</span></div></div>
+  <div class="pt"><i aria-hidden="true">🛵</i><div><b>운행 기록</b><span>운행을 켜면 경로·거리·시간이 저절로 쌓여요. 시간당·km당 수입도 계산해요.</span></div></div>
+  <div class="pt"><i aria-hidden="true">🗺️</i><div><b>지도</b><span>다녀온 길과 정차, 위험했던 곳을 지도에서 다시 봐요.</span></div></div>
+ </section>
+ <section class="pg" data-p="1">
+  <h2>위치정보 수집·이용 동의</h2>
+  <p class="lead">운행을 기록하려면 위치를 써야 해요. 아래 내용을 읽고 정해 주세요.</p>
+  <dl>
+   <dt>수집 항목</dt><dd>위치(GPS 좌표·속도·정확도), 가속도 센서 값</dd>
+   <dt>이용 목적</dt><dd>운행 경로·거리·시간 기록, 정차·충격 분석, 시간당·km당 수입 계산</dd>
+   <dt>수집 시점</dt><dd>내가 ‘운행’을 시작한 때부터 끝낼 때까지만. 화면이 꺼져도 알림이 떠 있는 동안 이어져요.</dd>
+   <dt>보관</dt><dd>내 휴대폰 안. 아래 ‘선택’에 동의한 경우에만 운행 중 1분마다 밖으로 보내요.</dd>
+   <dt>멈추는 방법</dt><dd>운행 화면에서 기록 끝내기, 또는 자료 탭 → 위치정보 동의 관리 → 수집 멈추기·동의 철회. 언제든 할 수 있어요.</dd>
+  </dl>
+  <label class="ck"><input type="checkbox" id="onbLoc"><span><b>[필수]</b> 위치정보 수집·이용에 동의해요 · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#loc" target="_blank" rel="noopener">개인정보 처리방침</a><small>동의하지 않아도 정산은 쓸 수 있어요. 운행 기록만 못 써요.</small></span></label>
+  <label class="ck"><input type="checkbox" id="onbLive"><span><b>[선택]</b> 운행 중 1분마다 기록을 전송해요<small>그 사이의 위치·충격 기록을 라이더월렛 운영자가 정한 곳으로 보내요. 수입·사진·메모는 보내지 않아요. 동의하지 않아도 모든 기능을 써요. 지금은 시험 단계라 운영자에게 받은 연결 정보를 넣은 경우에만 실제로 전송돼요.</small></span></label>
+ </section>
+ <section class="pg" data-p="2">
+  <h2>이것만 허용해 주세요</h2>
+  <p class="lead">화면을 꺼도 기록이 끊기지 않게 하는 설정이에요. 다음 창에서 ‘허용’을 눌러 주세요.</p>
+  <div class="pr"><div><b>📍 위치</b><span>‘앱 사용 중에만 허용’이면 돼요. 경로 기록에 써요.</span></div><em class="pchip" id="cLoc">필요</em></div>
+  <div class="pr app-only"><div><b>🔔 알림</b><span>기록 중임을 알림으로 보여 줘요. 이게 있어야 화면을 꺼도 안 멈춰요.</span></div><em class="pchip" id="cNot">필요</em></div>
+  <div class="pr app-only"><div><b>🏃 신체 활동</b><span>움직이기 시작하면 ‘기록 켤까요?’ 알림만 띄워요. 몸 정보는 안 써요.</span></div><em class="pchip" id="cAct">필요</em></div>
+  <button class="pri full" id="onbAsk" type="button" style="margin-top:14px">권한 허용하기</button>
+  <div class="pr app-only" style="margin-top:14px"><div><b>🔋 배터리 절약 예외</b><span>갤럭시가 오래 켠 앱을 멈추지 않게 해요.</span></div><em class="pchip" id="cBat">필요</em></div>
+  <button class="lane full app-only" id="onbBat" type="button" style="margin-top:8px">배터리 예외 켜기</button>
+ </section>
+ <section class="pg" data-p="3">
+  <img class="logoBig" src="icon-192.png" alt="">
+  <h2>준비됐어요</h2>
+  <p class="lead" id="onbDoneTxt"></p>
+  <div class="pt"><i aria-hidden="true">▶</i><div><b>운행 시작</b><span>아래 가운데 ‘운행’ 탭에서 시작해요. 시작하기 전에는 위치를 쓰지 않아요.</span></div></div>
+  <div class="pt"><i aria-hidden="true">⏹</i><div><b>멈추기</b><span>운행 화면에서 끝내면 수집이 멈춰요. 동의 철회는 자료 탭에 있어요.</span></div></div>
+ </section>
+ <div class="dots" id="onbDots"><i class="on"></i><i></i><i></i><i></i></div>
+ <div class="bt"><button class="pri full" id="onbNext" type="button">다음</button><button class="full" id="onbSkip" type="button" hidden>동의하지 않고 둘러보기</button></div>
+</div>
 <div class="sheet" id="askSheet"><div class="in">
  <h2 id="askT"></h2><p id="askB"></p>
  <div class="row" style="margin-top:12px"><button id="askNo" type="button">취소</button><button class="pri" id="askYes" type="button">확인</button></div>
