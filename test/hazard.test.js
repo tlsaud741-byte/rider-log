@@ -177,10 +177,11 @@ test('storage names and the signing key stay put', () => {
   assert.match(rec, /HANDLE_DEG = 35/);
   assert.match(rec, /BUMP_CONFIRM_MS = 1000/);
   const box = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/Blackbox.java'], { encoding: 'utf8' });
-  assert.match(box, /192\.72\.1\.1/);
   assert.match(box, /MotoDV_/);
   assert.match(box, /RecService\.running/);
-  assert.match(box, /action=dir&property=Normal&format=all&count=\.\.&from=\.\./);
+  const proto = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/BlackboxProto.java'], { encoding: 'utf8' });
+  assert.match(proto, /"192\.72\.1\.1", 80/);
+  assert.match(proto, /action=dir&property=Normal&format=all&count=16&from=\{from\}/);
 
   const manifest = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/AndroidManifest.xml'], { encoding: 'utf8' });
   assert.equal(manifest.includes('usesCleartextTraffic'), false);
@@ -191,9 +192,9 @@ test('storage names and the signing key stay put', () => {
   assert.equal((nsc.match(/cleartextTrafficPermitted="true"/g) || []).length, 1);
   const hosts = [...nsc.matchAll(/<domain[^>]*>([^<]+)<\/domain>/g)].map(m => m[1]);
   // 블랙박스 주소 후보 (서버 설정 config.json 으로 고름). RemoteConfig.HOSTS 와 똑같아야 한다.
-  assert.deepEqual(hosts, ['192.72.1.1', '192.168.1.254', '192.168.1.1', '192.168.0.1']);
+  assert.deepEqual(hosts, ['192.72.1.1', '192.168.1.254', '192.168.1.1', '192.168.0.1', '192.168.169.1', '192.168.42.1', '192.168.10.1', '192.168.43.1', '192.168.100.1', '192.168.201.1', '192.168.8.1', '192.168.25.1']);
   const rc = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/RemoteConfig.java'], { encoding: 'utf8' });
-  assert.match(rc, /Arrays\.asList\("192\.72\.1\.1", "192\.168\.1\.254", "192\.168\.1\.1", "192\.168\.0\.1"\)/);
+  assert.match(rc, /Arrays\.asList\(\s*"192\.72\.1\.1", "192\.168\.1\.254", "192\.168\.1\.1", "192\.168\.0\.1", "192\.168\.169\.1"/);
 });
 
 test('daily prompt counts an overnight trip that was already asked', () => {

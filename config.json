@@ -1,9 +1,22 @@
 {
-  "_설명": "앱이 읽는 서버 설정이에요. GitHub에서 이 파일을 고치면 앱을 새로 만들지 않아도 몇 분 안에 바뀌어요. clipUpload: 모자이크 영상 올리기 (true 켜기 / false 끄기, 개발자 계정 폰에서만 효과). blackbox: 블랙박스 주소 (실기기에서 확인되면 바꿈).",
+  "_설명": "앱이 읽는 서버 설정이에요. GitHub에서 이 파일을 고치면 앱을 새로 만들지 않아도 몇 분 안에 바뀌어요. clipUpload: 모자이크 영상 올리기 (true 켜기 / false 끄기, 개발자 계정 폰에서만 효과). blackbox.protocols: 새로 알게 된 블랙박스 칩 말투를 여기에 한 줄씩 더하면 모든 폰이 그것도 두드려 봐요 (앱에 든 7가지 앞에 붙음, 같은 id 면 바꿈). blackbox.ssidHints: 블랙박스 와이파이 이름 앞부분 (고르기 목록 맨 위로).",
   "clipUpload": false,
   "blackbox": {
-    "host": "192.72.1.1",
-    "listNormal": "http://192.72.1.1/cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=..&from=..",
-    "listGsr": "http://192.72.1.1/cgi-bin/Config.cgi?action=dir&property=GSR&format=all&count=..&from=.."
+    "ssidHints": [],
+    "protocols": [],
+    "_예시": {
+      "id": "ait",
+      "name": "AIT 계열",
+      "host": "192.72.1.1",
+      "port": 80,
+      "sign": "<file",
+      "lists": [
+        {
+          "url": "/cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from={from}",
+          "folder": "Normal",
+          "page": 16
+        }
+      ]
+    }
   }
 }

@@ -44,5 +44,9 @@ test('블랙박스: 처음 성공한 와이파이 이름만 기억해서 그 블
   const j = J('Blackbox.java');
   assert.match(j, /if \(!known\.isEmpty\(\)\) exact = known;/);
   assert.match(j, /putString\("ssid", remember\)/);
-  assert.match(j, /RemoteConfig\.validHost\(h\)/);
+  assert.match(j, /RemoteConfig\.protosFrom\(/); // 서버 설정 표도 허용 주소만 (protosFrom 안에서 validHost)
+  // 블랙박스 말투로 대답한 와이파이만 기억 (실수로 고른 집 와이파이는 기억하지 않음)
+  assert.ok(j.indexOf('putString("ssid", remember)') > j.indexOf('proto = sc.proto;'));
+  const rc = J('RemoteConfig.java');
+  assert.match(rc, /if \(!validHost\(host\)\) continue;/);
 });

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# 블랙박스 칩별 자동 연결을 가상 폰에서 시험한다. 사용: bb_sim.sh <결과 폴더>
+# - 이 컴퓨터에 칩 회사별 가짜 블랙박스를 띄우고(fake_dashcams.py, 10.0.2.2:1808x)
+# - 가상 폰 안에서 블랙박스 주소(192.72.1.1 등)로 가는 연결을 그 가짜로 돌린다 (iptables, 한 번에 한 칩만)
+# - 앱의 '블랙박스 연결 테스트'를 시험 신호로 누르고, 와이파이 고르기·허락 창을 눌러 준 뒤
+# - 앱이 남긴 BBPROTO 로그(고른 방식·영상 수)와 화면 사진으로 확인한다.
+# 가상 폰의 와이파이 이름은 AndroidWifi (진짜 블랙박스 와이파이 대신 이것을 고른다).
+set -u
+OUT="$1"; mkdir -p "$OUT"
+PKG=kr.golmok.rider
+LOG="$OUT/checks.txt"; touch "$LOG"
+R="$OUT/bb-result.txt"; : > "$R"
+ok(){ echo "PASS $1" | tee -a "$LOG"; }
+bad(){ echo "FAIL $1" | tee -a "$LOG"; }
+shot(){ adb exec-out screencap -p > "$OUT/$1.png"; }
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
+python3 "$HERE/fake_dashcams.py" > "$OUT/bb-fake-server.txt" 2>&1 &
+FAKE=$!
+trap 'kill $FAKE 2>/dev/null' EXIT
+sleep 2
+
+adb root >/dev/null 2>&1; sleep 3; adb wait-for-device
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION NEARBY_WIFI_DEVICES; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
+adb shell settings put secure location_mode 3 2>/dev/null
+adb shell cmd wifi status 2>/dev/null | head -5 >> "$R"
+adb shell ip addr show wlan0 2>/dev/null | grep inet >> "$R"
+adb shell iptables -t nat -N BBSIM 2>/dev/null
+adb shell iptables -t nat -C OUTPUT -j BBSIM 2>/dev/null || adb shell iptables -t nat -I OUTPUT -j BBSIM
+
+# 화면 구조(네이티브 창)에서 글자를 찾아 누른다. 찾으면 0
+tapText(){ python3 - "$1" "$OUT/ui.xml" <<'PY'
+import re, subprocess, sys
+want, path = sys.argv[1], sys.argv[2]
+try: x = open(path, encoding='utf8').read()
+except Exception: sys.exit(1)
+for m in re.finditer(r'<node [^>]*>', x):
+    n = m.group(0)
+    t = re.search(r' text="([^"]*)"', n); b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if t and b and re.search(want, t.group(1)):
+        x1, y1, x2, y2 = map(int, b.groups())
+        subprocess.run(['adb', 'shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2)])
+        print('tapped', t.group(1)); sys.exit(0)
+sys.exit(1)
+PY
+}
+
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 12
+declare -A IP=([ait]=192.72.1.1 [novatek]=192.168.1.254 [hisi]=192.168.0.1 [yizhi]=192.168.169.1 [amba]=192.168.42.1)
+declare -A PORT=([ait]=18081 [novatek]=18082 [hisi]=18083 [yizhi]=18084 [amba]=18085)
+declare -A WANT=([ait]=21 [novatek]=3 [hisi]=3 [yizhi]=2 [amba]=2)
+n=0
+for fam in ait novatek hisi yizhi amba; do
+  n=$((n+1))
+  adb shell iptables -t nat -F BBSIM
+  adb shell iptables -t nat -A BBSIM -d ${IP[$fam]} -p tcp --dport 80 -j DNAT --to-destination 10.0.2.2:${PORT[$fam]}
+  adb logcat -c
+  adb shell am start -n $PKG/.MainActivity --ez bbTest true >/dev/null
+  got=""
+  for i in $(seq 1 45); do
+    sleep 2
+    got=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'gw=.*' | tail -1)
+    [ -n "$got" ] && break
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 || continue
+    if grep -q '블랙박스 와이파이를 골라' "$OUT/ui.xml"; then cp "$OUT/ui.xml" "$OUT/bb-pick-ui.xml"; shot 20-bb-pick; tapText 'AndroidWifi' >> "$R" && continue; fi
+    # 시스템의 '이 기기에 연결' 허락 창
+    tapText '^(Connect|연결)$' >> "$R" && { shot 20-bb-allow-$fam; continue; }
+  done
+  sleep 4; shot 21-bb-$n-$fam
+  echo "$fam: ${got:-로그 없음}" >> "$R"
+  picked=$(echo "$got" | grep -oE 'picked=[a-z0-9]+' | cut -d= -f2); files=$(echo "$got" | grep -oE 'files=[0-9]+' | cut -d= -f2)
+  if [ "$picked" = "$fam" ] && [ "${files:-0}" = "${WANT[$fam]}" ]; then ok "블랙박스 $fam: 방식 맞춤, 영상 $files개"; else bad "블랙박스 $fam: picked=${picked:-?} files=${files:-?} (기대 $fam ${WANT[$fam]})"; fi
+  adb shell input swipe 540 1600 540 900 600; sleep 1; shot 22-bb-$n-$fam-steps
+done
+adb shell iptables -t nat -F BBSIM
+grep -E "^(ait|novatek|hisi|yizhi|amba) " "$OUT/bb-fake-server.txt" | head -80 > "$OUT/bb-fake-hits.txt"
+adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/bb-crash.txt"
+[ -s "$OUT/bb-crash.txt" ] && bad "블랙박스 시험 중 앱 오류" || ok "블랙박스 시험 중 앱 오류 없음"

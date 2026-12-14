@@ -26,6 +26,8 @@ adb shell settings put global window_animation_scale 0; adb shell settings put g
 adb install -r "$APK" >/dev/null 2>&1 && ok "APK 설치" || { bad "APK 설치"; exit 1; }
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
 adb emu geo fix 126.9019 37.5663 2>/dev/null
+# 블랙박스 칩별 자동 연결만 빨리 볼 때 (수동 실행에서 only=bb)
+if [ "${EMU_ONLY:-}" = "bb" ]; then bash test/emulator/bb_sim.sh "$OUT"; exit 0; fi
 # 배터리 예외를 미리 켜 둔다 (처음 켤 때 묻는 창이 화면 누르기를 막지 않게, 운행 화면 배치도 늘 같게)
 adb shell dumpsys deviceidle whitelist +$PKG >/dev/null 2>&1
 # 런처 아이콘 확인: 홈 화면 + 앱 서랍 사진, 앱 이름은 aapt/패키지 정보로 글자 확인
@@ -99,5 +101,7 @@ adb shell input swipe 540 1700 540 1000 600; sleep 2; shot 12-bb-tap4
 # 블랙박스 카드 바로 아래 🎞 영상 모자이크 카드
 adb shell input swipe 540 1700 540 900 900; sleep 2; shot 12-clip-card
 adb shell input swipe 540 1700 540 900 900; sleep 2; shot 12-clip-card2
+# 블랙박스 칩별 자동 연결 (가짜 블랙박스 5가지, 맨 끝에 — 시험용 관리자 권한을 켜기 때문)
+bash test/emulator/bb_sim.sh "$OUT"
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && bad "앱 오류 로그 있음" || ok "앱 오류 없음"

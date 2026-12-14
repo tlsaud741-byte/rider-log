@@ -523,7 +523,7 @@ function showBbSteps(p) {
   const listed = steps.some(s => s.id === 'list' && s.ok) || !!p.raw;
   if (listed) {
     const parsed = GolmokHazard.clipRanges(files);
-    steps.push({ id: 'parse', title: '해석', ok: parsed.length > 0, detail: parsed.length ? '파일 이름 ' + parsed.length + '개' : '파일 이름 형식이 응답에 없어요' });
+    steps.push({ id: 'parse', title: '해석', ok: parsed.length > 0 || (p.ok && !files.length), detail: parsed.length ? '시각을 읽은 영상 ' + parsed.length + '개' : (p.ok && !files.length ? '블랙박스에 영상이 없어요' : '영상 이름에서 시각을 못 읽었어요') });
     steps.push({ id: 'sample', title: '파일 이름 예시', ok: parsed.length > 0, detail: parsed.slice(0, 5).map(f => f.folder + '/' + f.name).join('\n') || '없음' });
     const clock = p.cameraXml ? { camera: p.cameraXml, source: '목록의 시각' } : GolmokHazard.cameraClock(p.raw || '', files);
     const phone = typeof p.phone === 'number' ? p.phone : Date.now();
@@ -537,7 +537,7 @@ function showBbSteps(p) {
   const head = bad ? '<p class="bbStep"><span class="bad">여기서 멈췄어요</span> ' + esc(bad.title) + '</p>' : '';
   box.innerHTML = head + steps.map(s => '<div class="bbStep"><span class="' + (s.ok ? 'ok' : 'bad') + '">' + (s.ok ? '됨' : '실패') + '</span> ' + esc(s.title) + '<div class="mut">' + esc(s.detail || '').replace(/\n/g, '<br>') + '</div></div>').join('')
     + (p.raw ? '<pre class="bbRaw">' + esc(p.raw) + '</pre>' : '')
-    + '<p class="mut">블랙박스 주소는 실기기에서 아직 확인하지 않았어요. 이 테스트는 파일을 받거나 지우지 않아요.</p>';
+    + '<p class="mut">블랙박스 칩 회사별 연결 방식을 차례로 시도해 맞는 것을 써요. 이 테스트는 파일을 받거나 지우지 않아요.</p>';
 }
 async function withBlackbox(download, events, day) {
   if (S.rec || nstat().rec) { toast('기록 중에는 블랙박스에 연결하지 않아요.', 5000); return null; }
@@ -565,7 +565,7 @@ async function withBlackbox(download, events, day) {
     }
     await new Promise(r => setTimeout(r, 30));
     let pulled;
-    try { pulled = JSON.parse(Android.blackboxPull(JSON.stringify(files.map(f => ({ name: f.name, folder: f.folder }))))); }
+    try { pulled = JSON.parse(Android.blackboxPull(JSON.stringify(files.map(f => ({ name: f.name, folder: f.folder, src: f.src || '' }))))); }
     catch (e) { pulled = { ok: false, saved: [], error: '받기 실패' }; }
     if (pulled.saved && pulled.saved.length) await linkClips(events, pulled.saved, begun.files || []);
     if (!pulled.ok) {
@@ -595,7 +595,7 @@ async function maybeOfferBlackbox(day) {
     toast('블랙박스(' + known + ')에 알아서 붙어 위험 순간 영상을 가져와요.', 6000);
   } else {
     // 처음 한 번만: 비밀번호를 받고 붙는다. 성공하면 다음부터는 묻지 않는다.
-    const pass = await askText('블랙박스 처음 연결', GolmokHazard.offerLine(k, bumps.length, today()) + '\n\nMotoDV_ 로 시작하는 블랙박스 와이파이 비밀번호를 한 번만 넣어 주세요. 다음부터는 기록을 끝내면 알아서 붙어요.', '연결할게요', '다음에', '비밀번호 (없으면 비워 두세요)');
+    const pass = await askText('블랙박스 처음 연결', GolmokHazard.offerLine(k, bumps.length, today()) + '\n\n블랙박스 와이파이 비밀번호를 한 번만 넣어 주세요. 다음 화면에서 블랙박스 와이파이를 고르면, 다음부터는 기록을 끝내면 알아서 붙어요.', '연결할게요', '다음에', '비밀번호 (없으면 비워 두세요)');
     await patchTrip({ bbAsked: k });
     if (pass == null) return;
     if ($('#bbPass')) $('#bbPass').value = pass;
@@ -2021,6 +2021,8 @@ $('#wipe').onclick = async () => {
 };
 // 비밀번호는 처음 연결에 성공하면 앱 안쪽(Android)에 기억한다. 예전에 화면 저장소에 남긴 값은 지운다.
 try { localStorage.removeItem('bbPass'); } catch (e) { }
+// 가상 폰 시험용 (앱이 시험 신호를 받으면 부름): '블랙박스 연결 테스트'를 누른 것과 같다
+window.bbTestFromIntent = () => { show('data'); const b = $('#bbTest'); if (b && !b.disabled) b.click(); };
 if ($('#bbTest')) $('#bbTest').onclick = async () => {
   $('#bbTest').disabled = true;
   $('#bbSteps').textContent = '확인하는 중… 휴대폰 안내가 뜨면 허용해 주세요.';
@@ -2323,7 +2325,7 @@ setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);
 /* ---------- 시작 ---------- */
 // 앱 버전: 화면·기능을 바꿔 새로 내놓을 때마다 1씩 올려요 (sw.js 의 '// 앱 버전' 도 같이. 시험이 확인해요)
 // 안드로이드 versionName 은 '앱 버전.빌드 번호'. APP_BUILD 는 앱 파일을 만들 때 빌드 번호로 바뀌어요 (웹앱은 0).
-const APP_VER = 7, APP_BUILD = 0;
+const APP_VER = 8, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 (async () => {
   const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;

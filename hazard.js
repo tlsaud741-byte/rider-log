@@ -181,18 +181,35 @@
     return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d && t.getUTCHours() === h && t.getUTCMinutes() === mi && t.getUTCSeconds() === s;
   }
 
+  /* 블랙박스 영상 이름에서 시작 시각·앞뒤 카메라를 읽는다. 칩 회사마다 이름 모양이 달라서 몇 가지를 본다:
+     REC_261212-101010F.TS · REC_270523-134938R.MOV (AIT/MotoDV) · 2026_1212_101010_001F.MP4 (노바텍)
+     NO20261212-101010-000001F.MP4 (70mai) · 20261212_101010_f.ts · EMR_261212-100530F.MOV 등 */
+  var VIDEO_RE = /\.(ts|mp4|mov|avi|mkv)$/i;
   function parseClipName(name) {
     if (!name) return null;
     var base = String(name).split(/[/\\]/).pop();
-    var m = /^(REC|GSR)_(\d{2})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})([FR])\.TS$/i.exec(base);
-    if (!m) return null;
-    var year = 2000 + Number(m[2]);
-    if (!validStamp(year, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]), Number(m[7]))) return null;
+    if (!VIDEO_RE.test(base)) return null;
+    var stem = base.replace(VIDEO_RE, '');
+    var y, mo, d, h, mi, s, rest;
+    var m = /(?:^|[^0-9])(20\d{2})[-_]?(\d{2})[-_]?(\d{2})[-_]?(\d{2})[-_]?(\d{2})[-_]?(\d{2})(?![0-9])/.exec(stem);
+    if (m && !validStamp(+m[1], +m[2], +m[3], +m[4], +m[5], +m[6])) m = null;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; h = +m[4]; mi = +m[5]; s = +m[6]; rest = stem.slice(m.index + m[0].length); }
+    else {
+      m = /(?:^|[^0-9])(\d{2})(\d{2})(\d{2})[-_](\d{2})(\d{2})(\d{2})(?![0-9])/.exec(stem);
+      if (!m) return null;
+      y = 2000 + Number(m[1]); mo = +m[2]; d = +m[3]; h = +m[4]; mi = +m[5]; s = +m[6]; rest = stem.slice(m.index + m[0].length);
+    }
+    if (!validStamp(y, mo, d, h, mi, s)) return null;
+    var head = stem.slice(0, m.index + (/^[^0-9]/.test(m[0]) ? 1 : 0)).toUpperCase();
+    var ev = /^(GSR|EV|EMR|EVT|EVENT|LOCK|RO|PROTECT)(?:[_-]|$)/.test(head) || /^(GSR|EV|EMR|EVT|LOCK)/.test(head);
+    var camM = /([FRB])$/i.exec(rest.replace(/[-_]?\d*$/, '')) || /[-_]([FRB])(?:[-_]|$)/i.exec(rest) || /([FRB])$/i.exec(rest);
+    var cam = camM ? camM[1].toUpperCase() : 'F';
+    if (cam === 'B') cam = 'R';
     return {
       name: base,
-      prefix: m[1].toUpperCase(),
-      cam: m[8].toUpperCase(),
-      start: seoulMs(year, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]), Number(m[7]))
+      prefix: ev ? 'GSR' : (head.replace(/[-_]+$/, '') || 'REC'),
+      cam: cam,
+      start: seoulMs(y, mo, d, h, mi, s)
     };
   }
 
@@ -201,14 +218,21 @@
     for (var i = 0; i < files.length; i++) {
       var f = files[i] || {};
       var p = parseClipName(f.name);
+      if (!p && typeof f.t === 'number' && isFinite(f.t) && f.name && VIDEO_RE.test(String(f.name))) {
+        // 이름에 시각이 없으면 블랙박스 목록이 알려 준 시각을 쓴다
+        p = { name: String(f.name).split(/[/\\]/).pop(), prefix: 'REC', cam: /[_-]?([FRB])\.[a-z0-9]+$/i.test(f.name) ? String(/([FRB])\.[a-z0-9]+$/i.exec(f.name)[1]).toUpperCase().replace('B', 'R') : 'F', start: f.t };
+      }
       if (!p) continue;
-      parsed.push({
+      var srcCam = f.src && /\/(R|B|Rear|REAR|back|video_back)\//.test(f.src) ? 'R' : null;
+      var item = {
         name: p.name,
         folder: f.folder || (p.prefix === 'GSR' ? 'GSR' : 'Normal'),
-        cam: p.cam,
+        cam: srcCam || p.cam,
         prefix: p.prefix,
         start: p.start
-      });
+      };
+      if (f.src) item.src = f.src;
+      parsed.push(item);
     }
     parsed.sort(function (a, b) {
       if (a.cam !== b.cam) return a.cam < b.cam ? -1 : 1;
@@ -239,7 +263,9 @@
           var key = c.folder + '/' + c.name;
           if (!seen[key]) {
             seen[key] = true;
-            picked.push({ name: c.name, folder: c.folder, cam: c.cam, start: c.start, end: c.end });
+            var pk = { name: c.name, folder: c.folder, cam: c.cam, start: c.start, end: c.end };
+            if (c.src) pk.src = c.src;
+            picked.push(pk);
           }
         }
       }
