@@ -49,20 +49,24 @@ jobs:
               v = re.sub(r'\s+', '', os.environ.get(env, ''))  # 붙여 넣을 때 섞인 띄어쓰기·줄바꿈은 뺀다
               if not v:
                   print('::warning::' + env + ' 비밀값이 없어 ' + name + ' 는 비워 둬요 (라이더가 자료 탭에 직접 넣어야 함)'); continue
-              if not re.fullmatch(r'[A-Za-z0-9_\-]+', v):
+              # 날씨 키는 공공데이터포털 Decoding 키라 + / = 가 들어갈 수 있다 (앱이 주소에 넣을 때 알아서 바꿔 씀)
+              ok = r'[A-Za-z0-9_\-+/=]+' if env == 'WX_KEY' else r'[A-Za-z0-9_\-]+'
+              if not re.fullmatch(ok, v):
                   # 공개 기록이라 값은 절대 찍지 않고, 어떤 글자가 섞였는지만 알린다
                   why = []
                   if re.search(r'[가-힣]', v): why.append('한글')
                   if re.search(r'[\'"`]', v): why.append('따옴표')
                   if re.search(r'[:=]', v): why.append('콜론(:)이나 =')
-                  if re.search(r'[^A-Za-z0-9_\-가-힣\'"`:=]', v): why.append('그 밖의 기호')
+                  if re.search(r'[^A-Za-z0-9_\-가-힣\'"`:=+/]', v): why.append('그 밖의 기호')
+                  if env == 'WX_KEY' and '%' in v: why.append('%(Encoding 키로 보여요. Decoding 키를 넣어 주세요)')
                   print('::error::' + env + ' 비밀값에 키가 아닌 글자가 섞였어요: ' + ', '.join(why) + ' (글자 수 ' + str(len(v)) + '). 키 값만 다시 넣어 주세요.')
                   bad = True; continue
               old = 'const ' + name + " = '';"
               if s.count(old) != 1:
                   print('::error::app.js 에서 ' + old + ' 를 못 찾았어요'); sys.exit(1)
               s = s.replace(old, 'const ' + name + " = '" + v + "';")
-              print(env + ' 넣었어요 (글자 수 ' + str(len(v)) + ')')
+              shape = '대시 있는 모양' if re.fullmatch(r'[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}', v) else ('+/= 들어감' if re.search(r'[+/=]', v) else '글자·숫자만')
+              print(env + ' 넣었어요 (글자 수 ' + str(len(v)) + ', ' + shape + ')')
           if bad: sys.exit(1)
           open(p, 'w', encoding='utf8').write(s)
           PY
