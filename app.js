@@ -30,6 +30,13 @@ function lsSet(k, v) {
   catch (e) { if (Date.now() - lsFullAt > 6e5) { lsFullAt = Date.now(); toast('휴대폰 작은 저장 칸이 꽉 차서 입구 노트·날씨 기록을 더 저장하지 못했어요. 전체 → 자료에서 확인해 주세요.', 7000); } return false; }
 }
 const lsKB = () => { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) { } return Math.round(n * 2 / 1024); };
+/* 비밀번호 칸이 있는 묻기 창: 확인이면 넣은 글자(빈 글자 포함), 취소면 null */
+async function askText(title, body, yes, no, ph) {
+  const box = $('#askIn');
+  box.value = ''; box.placeholder = ph || ''; box.hidden = false;
+  try { const ok = await ask(title, body, yes, no); return ok ? box.value.trim() : null; }
+  finally { box.hidden = true; box.value = ''; }
+}
 function ask(title, body, yes, no) {
   return new Promise(res => {
     $('#askT').textContent = title;
@@ -540,7 +547,7 @@ async function withBlackbox(download, events, day) {
   toast('블랙박스 연결을 확인해요. 안내가 뜨면 허용해 주세요.', 6000);
   await new Promise(r => setTimeout(r, 40));
   let begun;
-  try { const bp = ($('#bbPass') && $('#bbPass').value || '').trim(); try { localStorage.setItem('bbPass', bp); } catch (e) { } begun = JSON.parse(Android.blackboxBeginP ? Android.blackboxBeginP(bp) : Android.blackboxBegin()); }
+  try { const bp = ($('#bbPass') && $('#bbPass').value || '').trim(); begun = JSON.parse(Android.blackboxBeginP ? Android.blackboxBeginP(bp) : Android.blackboxBegin()); }
   catch (e) { begun = { ok: false, steps: [{ id: 'connect', title: '연결', ok: false, detail: '연결을 시작하지 못했어요.' }], files: [], raw: '' }; }
   showBbSteps(begun);
   try {
@@ -571,6 +578,7 @@ async function withBlackbox(download, events, day) {
     return begun;
   } finally {
     try { Android.blackboxEnd(); } catch (e) { }
+    if ($('#bbPass') && bbKnown()) $('#bbPass').value = '';
     paintBbExtra();
   }
 }
@@ -580,13 +588,29 @@ async function maybeOfferBlackbox(day) {
   const k = day || today();
   const [bumps, trips] = await Promise.all([dayRange('bumps', k), range('trips')]);
   if (!GolmokHazard.shouldOfferClips(true, S.rec, bumps.length, GolmokHazard.askedOnDay(trips, k))) return;
-  const yes = await ask('블랙박스', GolmokHazard.offerLine(k, bumps.length, today()), '가져올게요', '아니요');
-  await patchTrip({ bbAsked: k });
-  if (!yes) return;
+  const known = bbKnown();
+  if (known) {
+    // 전에 한 번 붙었던 내 블랙박스: 묻지 않고 알아서 붙어 위험 순간 영상만 가져온다
+    await patchTrip({ bbAsked: k });
+    toast('블랙박스(' + known + ')에 알아서 붙어 위험 순간 영상을 가져와요.', 6000);
+  } else {
+    // 처음 한 번만: 비밀번호를 받고 붙는다. 성공하면 다음부터는 묻지 않는다.
+    const pass = await askText('블랙박스 처음 연결', GolmokHazard.offerLine(k, bumps.length, today()) + '\n\nMotoDV_ 로 시작하는 블랙박스 와이파이 비밀번호를 한 번만 넣어 주세요. 다음부터는 기록을 끝내면 알아서 붙어요.', '연결할게요', '다음에', '비밀번호 (없으면 비워 두세요)');
+    await patchTrip({ bbAsked: k });
+    if (pass == null) return;
+    if ($('#bbPass')) $('#bbPass').value = pass;
+  }
   if (S.rec || nstat().rec) { toast('기록 중에는 블랙박스에 연결하지 않아요.', 5000); return; }
   await withBlackbox(true, bumps, k);
 }
+function bbKnown() { try { return NATIVE && Android.blackboxKnown ? (Android.blackboxKnown() || '') : ''; } catch (e) { return ''; } }
 async function paintBbExtra() {
+  paintClipCard();
+  try {
+    const kn = bbKnown();
+    if ($('#bbKnownTxt')) $('#bbKnownTxt').textContent = kn ? '기억한 블랙박스: ' + kn + ' · 기록을 끝내면 알아서 붙어요.' : '아직 연결한 블랙박스가 없어요. 처음 한 번만 비밀번호를 넣고 연결하면 다음부터 알아서 붙어요.';
+    if ($('#bbForget')) $('#bbForget').hidden = !kn;
+  } catch (e) { }
   try {
     const btn = $('#bbRetry');
     if (!btn) return;
@@ -1995,7 +2019,8 @@ $('#wipe').onclick = async () => {
   if (NATIVE && Android.wipe) { try { Android.wipe(); } catch (e) { } }
   toast('모두 지웠어요.'); renderToday(); renderIncome(); paintDoorCard();
 };
-if ($('#bbPass')) { try { $('#bbPass').value = localStorage.getItem('bbPass') || ''; } catch (e) { } }
+// 비밀번호는 처음 연결에 성공하면 앱 안쪽(Android)에 기억한다. 예전에 화면 저장소에 남긴 값은 지운다.
+try { localStorage.removeItem('bbPass'); } catch (e) { }
 if ($('#bbTest')) $('#bbTest').onclick = async () => {
   $('#bbTest').disabled = true;
   $('#bbSteps').textContent = '확인하는 중… 휴대폰 안내가 뜨면 허용해 주세요.';
@@ -2221,6 +2246,36 @@ function show(t) {
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
 
 $('#doorOnSel').onchange = e => { localStorage.setItem('doorOff', e.target.value === '1' ? '0' : '1'); paintDoorCard(); if (doorOn()) doorBackfill(); };
+/* 블랙박스 영상 모자이크: 가져온 위험 순간 영상의 얼굴·번호판을 폰 안에서 가린 사본을 만든다 (원본은 폰에만).
+   올리기는 개발자 계정 + 이 폰 스위치(기본 꺼짐) + 서버 설정(config.json clipUpload) + 와이파이 일 때만. */
+function clipInfo() { try { return NATIVE && Android.clipInfo ? JSON.parse(Android.clipInfo()) : null; } catch (e) { return null; } }
+function paintClipCard() {
+  const c = $('#clipCard'); if (!c) return;
+  const i = clipInfo();
+  if (!i) { c.hidden = true; return; }
+  c.hidden = false;
+  const line = [];
+  line.push('가져온 영상 ' + (i.clips || 0) + '개 · 모자이크 끝 ' + (i.blurred || 0) + '개' + (i.waiting ? ' · 기다림 ' + i.waiting + '개' : '') + (i.failed ? ' · 실패 ' + i.failed + '개' : ''));
+  if (i.status) line.push(i.status);
+  $('#clipSum').textContent = line.join('\n');
+  const dev = !!i.dev;
+  $('#clipDev').hidden = !dev;
+  $('#clipNotDev').hidden = dev;
+  if (dev) {
+    $('#clipUpSel').value = i.local ? '1' : '0';
+    $('#clipUpSt').textContent = '서버 설정: ' + (i.server || '모름') + ' · 와이파이: ' + (i.wifi ? '연결됨' : '아님') + ' · 올림 ' + (i.uploaded || 0) + '개 · 남음 ' + (i.toUpload || 0) + '개' + (i.upStatus ? '\n' + i.upStatus : '');
+  }
+}
+if ($('#clipUpSel')) $('#clipUpSel').onchange = e => {
+  const on = e.target.value === '1';
+  const r = NATIVE && Android.clipSetUpload ? Android.clipSetUpload(on) : 'no';
+  if (r === 'notdev') { e.target.value = '0'; toast('개발자 계정에서만 켤 수 있어요.'); }
+  else toast(on ? '켰어요. 서버 설정도 켜져 있고 와이파이일 때만 올라가요.' : '껐어요. 영상은 폰에만 있어요.', 5000);
+  paintClipCard();
+};
+if ($('#clipRefresh')) $('#clipRefresh').onclick = () => { try { Android.clipKick(); } catch (e) { } setTimeout(paintClipCard, 1500); paintClipCard(); };
+if ($('#bbForget')) $('#bbForget').onclick = async () => { if (!await ask('블랙박스 잊기', '기억한 블랙박스 와이파이 이름과 비밀번호를 지울까요? 다음 연결 때 비밀번호를 다시 넣어야 해요.', '지우기', '취소')) return; try { Android.blackboxForget(); } catch (e) { } paintBbExtra(); toast('지웠어요.'); };
+setInterval(() => { if (document.visibilityState === 'visible' && $('#clipCard') && !$('#clipCard').hidden && $('#clipCard').offsetParent) paintClipCard(); }, 5000);
 /* 실시간 전송(시험용): 운행 중 1분마다 새 기록을 사용자의 비공개 GitHub 저장소로 보낸다. 수입·사진·메모 제외.
    localStorage liveRepo(owner/name), liveTok(토큰). 꺼도 기록은 그대로. */
 const LIVE = { cur: 0, trip: null, seq: 0, busy: false };
@@ -2268,7 +2323,7 @@ setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);
 /* ---------- 시작 ---------- */
 // 앱 버전: 화면·기능을 바꿔 새로 내놓을 때마다 1씩 올려요 (sw.js 의 '// 앱 버전' 도 같이. 시험이 확인해요)
 // 안드로이드 versionName 은 '앱 버전.빌드 번호'. APP_BUILD 는 앱 파일을 만들 때 빌드 번호로 바뀌어요 (웹앱은 0).
-const APP_VER = 6, APP_BUILD = 0;
+const APP_VER = 7, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 (async () => {
   const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;

@@ -1,0 +1,9 @@
+{
+  "_설명": "앱이 읽는 서버 설정이에요. GitHub에서 이 파일을 고치면 앱을 새로 만들지 않아도 몇 분 안에 바뀌어요. clipUpload: 모자이크 영상 올리기 (true 켜기 / false 끄기, 개발자 계정 폰에서만 효과). blackbox: 블랙박스 주소 (실기기에서 확인되면 바꿈).",
+  "clipUpload": false,
+  "blackbox": {
+    "host": "192.72.1.1",
+    "listNormal": "http://192.72.1.1/cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=..&from=..",
+    "listGsr": "http://192.72.1.1/cgi-bin/Config.cgi?action=dir&property=GSR&format=all&count=..&from=.."
+  }
+}

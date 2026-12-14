@@ -34,6 +34,8 @@ adb shell input swipe 540 2000 540 600 300; sleep 3; shot 00b-drawer
 adb shell dumpsys package $PKG | grep -iE "labelRes|nonLocalizedLabel" >> "$LOG" 2>&1
 adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER $PKG >> "$LOG" 2>&1
 adb shell input keyevent KEYCODE_HOME; sleep 2
+# 블랙박스 영상 모자이크: 앱을 켜기 전에 얼굴·번호판이 든 시험 영상을 넣어 둔다 (앱이 켜지면 저절로 모자이크)
+bash test/emulator/blur_sim.sh "$OUT" put
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
 shot 01-home; dump 01-home
 # 새 화면(기본): 아래 탭 = 홈 0.10 · 정산 0.30 · 운행(가운데) 0.5 · 지도 0.70 · 전체 0.89
@@ -51,8 +53,12 @@ adb shell input swipe 540 1500 540 2200 550; adb shell input swipe 540 1500 540 
 adb shell input tap 870 2050; sleep 2; shot 01i-sheet
 adb shell input tap 540 320; sleep 1
 
+bash test/emulator/blur_sim.sh "$OUT" check
 tap "전체" 0.89 0.93; shot 02-all
 tap "자료 줄" 0.5 0.345; shot 02-data
+# 블랙박스 카드 아래 🎞 영상 모자이크 카드를 찾아 찍는다
+for i in 1 2 3; do adb shell input swipe 540 1700 540 800 900; sleep 2; shot 02c-clip-$i; done
+adb shell input swipe 540 600 540 2000 300; adb shell input swipe 540 600 540 2000 300; adb shell input swipe 540 600 540 2000 300; adb shell input swipe 540 600 540 2000 300; sleep 1
 
 # 내 위치 점: 기록 안 하는 상태로 지도 탭을 열고, 버튼(전체 보기 옆)도 눌러 본다
 tap "지도" 0.70 0.93; sleep 5; shot 02m-map-norec

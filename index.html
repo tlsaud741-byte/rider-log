@@ -730,6 +730,20 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <button class="full bigBtn" id="bbFast" type="button">블랙박스가 1분 빨라요</button>
   <button class="full bigBtn" id="bbSlow" type="button" style="margin-top:8px">블랙박스가 1분 느려요</button>
   <button class="pri full bigBtn" id="bbRetry" type="button" style="margin-top:8px" hidden>다시 가져오기</button>
+  <p class="mut" id="bbKnownTxt" style="margin-top:8px"></p>
+  <button class="lane full" id="bbForget" type="button" style="margin-top:8px" hidden>기억한 블랙박스 잊기</button>
+ </div>
+ <div class="card app-only" id="clipCard" hidden>
+  <h2>🎞 영상 모자이크</h2>
+  <p class="mut">가져온 위험 순간 영상에서 얼굴과 번호판을 <b>이 폰 안에서</b> 모자이크한 사본을 저절로 만들어요. 소리는 빼요. 원본은 이 폰에만 남고 어디에도 보내지 않아요. 멀리 작게 찍힌 번호판은 못 찾을 수 있어요.</p>
+  <p id="clipSum" style="white-space:pre-line"></p>
+  <p class="mut" id="clipNotDev">모자이크 영상 올리기는 꺼져 있어요 (개발자 계정에서만 켤 수 있어요).</p>
+  <div id="clipDev" hidden>
+   <label for="clipUpSel">모자이크 영상 올리기 (개발자용)</label>
+   <select id="clipUpSel"><option value="0">끄기</option><option value="1">켜기 (와이파이에서만)</option></select>
+   <p class="mut" id="clipUpSt" style="white-space:pre-line;margin-top:8px"></p>
+  </div>
+  <button class="lane full" id="clipRefresh" type="button" style="margin-top:8px">지금 다시 확인</button>
  </div>
  <div class="card" id="doorCard">
   <h2>🚪 입구 노트</h2>
@@ -901,7 +915,8 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
 </div></div>
 
 <div class="sheet" id="askSheet"><div class="in">
- <h2 id="askT"></h2><p id="askB"></p>
+ <h2 id="askT"></h2><p id="askB" style="white-space:pre-line"></p>
+ <input id="askIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" hidden style="width:100%;box-sizing:border-box">
  <div class="row" style="margin-top:12px"><button id="askNo" type="button">취소</button><button class="pri" id="askYes" type="button">확인</button></div>
 </div></div>
 
