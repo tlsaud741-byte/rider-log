@@ -12,8 +12,15 @@ const J = n => fs.readFileSync(path.join(tmp, 'android/app/src/main/java/kr/golm
 test('서버 설정 config.json: 올리기는 기본 꺼짐, 블랙박스 주소는 사설 IP', () => {
   const c = JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8'));
   assert.equal(c.clipUpload, false, '올리기 기본값은 꺼짐(false)이어야 해요');
-  assert.ok(['192.72.1.1', '192.168.1.254', '192.168.1.1', '192.168.0.1'].includes(c.blackbox.host), '블랙박스 주소는 앱이 허락한 후보 중 하나');
-  for (const k of ['listNormal', 'listGsr']) assert.ok(c.blackbox[k].startsWith('http://' + c.blackbox.host + '/'), k);
+  // 블랙박스 말투 표: 주소는 앱이 허락한 후보 중 하나, 목록 주소는 '/' 로 시작하는 경로만
+  const rc = J('RemoteConfig.java');
+  const hosts = [...rc.slice(rc.indexOf('HOSTS = '), rc.indexOf(';', rc.indexOf('HOSTS = '))).matchAll(/"([\d.]+)"/g)].map(m => m[1]);
+  assert.ok(Array.isArray(c.blackbox.protocols), 'blackbox.protocols 는 목록');
+  for (const p of [...c.blackbox.protocols, c.blackbox._예시]) {
+    assert.ok(hosts.includes(p.host), p.id + ': 블랙박스 주소는 앱이 허락한 후보 중 하나');
+    assert.match(p.id, /^[a-z0-9_-]{1,24}$/);
+    for (const l of p.lists) assert.ok(l.url.startsWith('/') && !l.url.includes('..') && !l.url.includes('//'), p.id + ' ' + l.url);
+  }
 });
 
 test('올리기: 원본 폴더는 안 보고, 네 조건을 모두 확인한다', () => {
