@@ -2317,12 +2317,12 @@ function onbOpen(page, from) {
   const c = consentGet();
   $('#onbLoc').checked = c.loc === true; $('#onbLive').checked = c.live === true;
   $('#onb').classList.add('show');
-  if (NATIVE) { try { Android.adHold(true); } catch (e) { } } // 시작 화면 동안 광고 배너가 눌리지 않게
+  if (NATIVE) { try { Android.adHold(true); Android.adShow(false); } catch (e) { } } // 시작 화면 동안 광고 배너를 완전히 숨겨 자리도 비워 둔다
   onbGo(page);
 }
 function onbClose() {
   clearInterval(ONB.timer); $('#onb').classList.remove('show');
-  if (NATIVE) { try { Android.adHold(false); } catch (e) { } }
+  if (NATIVE) { try { Android.adHold(false); paintAd(); } catch (e) { } }
   localStorage.setItem('onbDone', '1'); localStorage.setItem('battAsked', '1');
   if (NATIVE) { try { Android.onbDone(true); } catch (e) { } }
   paintConsent();
