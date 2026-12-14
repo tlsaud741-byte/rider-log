@@ -36,6 +36,27 @@ jobs:
           grep -c 'lib/' $A/index.html
           sed -i 's/APP_BUILD = 0;/APP_BUILD = ${{ github.run_number }};/' $A/app.js
           grep -q 'APP_BUILD = ${{ github.run_number }};' $A/app.js || { echo "::error::app.js 에 빌드 번호를 못 넣었어요"; exit 1; }
+      - name: 지도·날씨 키 넣기 (키는 저장소 코드에 없고, GitHub 비밀값 VW_KEY·WX_KEY 에서 앱 만들 때만 넣음)
+        env:
+          VW_KEY: ${{ secrets.VW_KEY }}
+          WX_KEY: ${{ secrets.WX_KEY }}
+        run: |
+          python3 - build-src/android/app/src/main/assets/www/app.js <<'PY'
+          import os, re, sys
+          p = sys.argv[1]; s = open(p, encoding='utf8').read()
+          for name, env in (('VW_KEY_BUILTIN', 'VW_KEY'), ('WX_KEY_BUILTIN', 'WX_KEY')):
+              v = os.environ.get(env, '').strip()
+              if not v:
+                  print('::warning::' + env + ' 비밀값이 없어 ' + name + ' 는 비워 둬요 (라이더가 자료 탭에 직접 넣어야 함)'); continue
+              if not re.fullmatch(r'[A-Za-z0-9_\-]+', v):
+                  print('::error::' + env + ' 비밀값 모양이 이상해요 (글자·숫자·-·_ 만)'); sys.exit(1)
+              old = 'const ' + name + " = '';"
+              if s.count(old) != 1:
+                  print('::error::app.js 에서 ' + old + ' 를 못 찾았어요'); sys.exit(1)
+              s = s.replace(old, 'const ' + name + " = '" + v + "';")
+              print(env + ' 넣었어요')
+          open(p, 'w', encoding='utf8').write(s)
+          PY
       - name: 앱 버전 읽기 (app.js 의 APP_VER)
         id: ver
         run: |

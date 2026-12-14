@@ -475,7 +475,7 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   </div>
  </div>
  <div class="hQuick">
-  <button type="button" class="pri" id="hRide"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg><span id="hRideLbl">운행 시작</span></button>
+  <button type="button" class="pri" id="hRide"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg><span id="hRideLbl">운행 화면</span></button>
   <button type="button" id="hAdd"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>수입 넣기</span></button>
   <button type="button" id="hBrag"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="m4 16 5-5 4 4 2-2 5 5"/><circle cx="15.5" cy="9.5" r="1.4"/></svg><span>기록 이미지</span></button>
  </div>
@@ -494,11 +494,6 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
 <section class="tab" id="t-rec">
  <div class="card warn" id="gapWarn" hidden></div>
  <div class="card doorHint" id="doorHint" hidden role="status" aria-live="polite"></div>
- <div class="card warn app-only" id="battWarn" hidden>
-  <b>배터리 절약을 예외로 두세요.</b>
-  <p>갤럭시가 오래 켠 앱을 멈출 수 있어요. 아래를 누르고 허용하면 하루 종일 기록이 이어져요.</p>
-  <button id="battBtn" class="full" type="button">배터리 예외 켜기</button>
- </div>
  <div class="card">
   <div class="hud" id="hud">
    <div class="cell"><span>속도</span><b id="nSpd">0</b><small>km/h</small></div>
@@ -518,6 +513,11 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <div class="goal kg" id="kgRec" hidden><div class="bar"><i id="kgRecBar"></i></div><p id="kgRecTxt"></p></div>
   <p class="mut" id="kgHint">하루 km 목표를 정하면 달리는 중간중간 소리·진동으로 알려 드려요. <a href="#" id="kgGo">목표 정하기</a></p>
   <p class="mut" id="wakeMsg">기록 중에는 화면을 켜 두세요. 화면이 꺼지면 GPS가 멈춰요.</p>
+ </div>
+ <div class="card warn app-only" id="battWarn" hidden>
+  <b>배터리 절약을 예외로 두세요.</b>
+  <p>갤럭시가 오래 켠 앱을 멈출 수 있어요. 아래를 누르고 허용하면 하루 종일 기록이 이어져요.</p>
+  <button id="battBtn" class="full" type="button">배터리 예외 켜기</button>
  </div>
  <button class="lane full arrival" id="stopBtn" type="button">
   <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/></svg>
@@ -717,6 +717,7 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <button class="lane full" id="exDrive" type="button" style="margin-top:8px">☁️ 드라이브로 올리기 (수입 뺌)</button>
   <button class="lane full web-only" id="exShare" type="button" style="margin-top:8px" hidden>파일 저장하기</button>
   <p class="mut" id="exMsg"></p>
+  <p class="mut app-only" id="bkLast" style="margin-top:6px"></p>
  </div>
  <div class="card app-only" id="bbCard">
   <h2>블랙박스</h2>

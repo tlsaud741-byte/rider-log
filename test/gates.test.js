@@ -61,3 +61,13 @@ test('빌드가 만든 APK의 서명 인증서 확인 단계가 workflow에 있�
   assert.ok(yml.includes('ecc6fd3be57d8c2520ee30b61d2dd2a15ecf79f9b94391158645cde8a729e234'));
   assert.ok(yml.includes('verify --print-certs'));
 });
+
+test('지도·날씨 키는 저장소 코드에 넣지 않는다 (앱 만들 때 GitHub 비밀값으로만)', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /^const VW_KEY_BUILTIN = '';$/m);
+  assert.match(app, /^const WX_KEY_BUILTIN = '';$/m);
+  assert.equal(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/.test(app), false);
+  const wf = fs.readFileSync(path.join(root, '.github/workflows/apk.yml'), 'utf8');
+  assert.match(wf, /secrets\.VW_KEY/);
+  assert.match(wf, /secrets\.WX_KEY/);
+});

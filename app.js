@@ -254,9 +254,10 @@ function setRecFace(on) {
   const badge = $('#recBadge');
   if (badge) badge.hidden = !on;
   const nl = $('#navRecLbl'); if (nl) nl.textContent = on ? '운행 중' : '운행';
-  const hl = $('#hRideLbl'); if (hl) hl.textContent = on ? '운행 화면' : '운행 시작';
+  const hl = $('#hRideLbl'); if (hl) hl.textContent = on ? '운행 중 보기' : '운행 화면';
   paintDock();
   paintPause();
+  paintAd();
 }
 function nativeUiOn(t0, pausedNow) {
   S.rec = true; S.t0 = t0;
@@ -268,6 +269,8 @@ function nativeUiOn(t0, pausedNow) {
   $('#wakeMsg').textContent = '화면을 꺼도, 배달앱을 써도 계속 기록돼요. 위쪽 알림에 ‘라이더월렛 기록 중’이 보이면 정상이에요.';
 }
 window.nativeMsg = m => toast(m, 7000);
+/* '기록 켤까요?' 알림을 눌러 열면 운행 화면으로 (시작은 REC 버튼으로) */
+window.nativeOpenRec = () => { if (!S.rec) { show('rec'); toast('움직이고 있어요. REC 를 누르면 기록이 시작돼요.', 5000); } };
 window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
 window.nativeResume = () => { if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
 async function restoreNative(st) {
@@ -299,6 +302,7 @@ async function stopNativeRec() {
   setRecFace(false);
   setPill('#pSen', '센서 꺼짐'); setPill('#pGps', 'GPS 대기');
   toast('저장했어요. ' + ((st.dist || 0) / 1000).toFixed(1) + 'km');
+  setTimeout(() => autoBackup('ride').catch(() => { }), 3000);
   doorScanRecent(16 * 3600000).then(paintDoorCard).catch(() => { });
   renderToday();
   if (UI2()) await rideReport(S.trip).catch(() => { });
@@ -1163,8 +1167,9 @@ function shiftOffEnds(view, anchors) {
     view.ox += ux * need; view.oy += uy * need;
   }
 }
-/* 지도 바탕: 브이월드(WMTS). 키는 자료 탭에서 한 번 붙여 넣는다(vwKey). 출시 때는 VW_KEY_BUILTIN 에 넣는다. 키가 없거나 막히면 OpenStreetMap 으로 대신한다. */
-const VW_KEY_BUILTIN = '52141C19-9F84-4E24-81A7-44C8E79F2488'; // 개발키 2027-06-12 만료 (운영키 전환 때 교체)
+/* 지도 바탕: 브이월드(WMTS). 키는 저장소에 넣지 않는다. 앱을 만들 때 GitHub 비밀값 VW_KEY 로 VW_KEY_BUILTIN 을 채운다(apk.yml).
+   자료 탭에서 붙여 넣은 키(vwKey)가 있으면 그게 먼저. 키가 없거나 막히면 OpenStreetMap 으로 대신한다. */
+const VW_KEY_BUILTIN = '';
 const vwKey = () => (localStorage.getItem('vwKey') || VW_KEY_BUILTIN || '').trim();
 const vwOk = () => !!vwKey() && sessionStorage.getItem('vwBad') !== vwKey();
 const tileUrl = (z, x, y) => vwOk()
@@ -1638,7 +1643,6 @@ async function renderMap() {
   $('#mapTitle').textContent = k + ' 기록';
   const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length, nCr = bumps.filter(b => hzKind(b) === 'crash').length;
   $('#mapSum').textContent = pts.length ? '약 ' + (dist / 1000).toFixed(1) + 'km · 위치 점 ' + pts.length + '개 · 최고 ' + A.vmax + 'km/h · 정차 ' + A.halts.length + '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분) · 급감속 ' + A.decels.length + '번 · 충격 ' + nBump + '번 · 급제동 ' + nBrake + '번 · 급핸들 ' + nSw + '번' + (nCr ? ' · 🚨 사고 의심 ' + nCr + '번' : '') + ' · 배달 방문 추정 ' + V.length + '곳 · 도착 기록 ' + stops.length + '곳' + (gm ? ' · 빠진 시간 약 ' + Math.round(gm) + '분' : '') : '이날은 경로 기록이 없어요.';
-  if (hexCells.size) $('#mapSum').textContent += ' · 지나간 칸 ' + hexCells.size + '개(25m 육각형)';
   if (nDoor) $('#mapSum').textContent += ' · 입구 노트 ' + nDoor + '곳(전체 날짜)';
   const hzList = $('#hzList');
   if (hzList) hzList.innerHTML = bumps.length ? bumps.slice().sort((a, b) => a.t - b.t).map(b => '<li><div><b>' + esc(hzText(b)) + '</b></div></li>').join('') : '<li class="empty">이날 위험 순간이 없어요.</li>';
@@ -1771,7 +1775,7 @@ document.addEventListener('click', e => {
 /* ---------- 날씨 자동 기록 (화면 없음, 기상청 공공데이터 — 인증키 필요) ----------
    수입·비용 같은 돈 정보는 절대 넣지 않는다. 날짜별 요약(wxDay)과 운행 중 표본(wxLog)만 휴대폰에 쌓고 내보내기에 별도 파일로 넣는다.
    운행 중 표본: 초단기실황(5km 격자, 1시간 단위 관측). 날짜별 요약: 종관기상관측(ASOS) 가까운 관측소 일자료(다음 날 낮부터).
-   인증키는 자료 탭에서 한 번 붙여 넣는다(wxKey). 출시 때는 WX_KEY_BUILTIN 에 넣거나 중계 서버로 바꾼다. */
+   인증키는 저장소에 넣지 않는다. 앱을 만들 때 GitHub 비밀값 WX_KEY 로 WX_KEY_BUILTIN 을 채운다(apk.yml). 자료 탭에서 붙여 넣은 키(wxKey)가 있으면 그게 먼저. */
 const WX_KEY_BUILTIN = '';
 const WX = { grid: {}, last: 0, trip: null, wet: false, sweepAt: 0 };
 const wxJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -1932,6 +1936,45 @@ $('#exShare').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(exFile); a.download = exFile.name; document.body.appendChild(a); a.click(); a.remove();
 };
 
+/* ---------- 자동 백업 (앱) ----------
+   운행이 끝날 때마다 휴대폰 '다운로드/라이더월렛' 폴더에 자료 zip 을 새 파일로 하나씩 남긴다.
+   이름에 날짜·시각이 들어가 예전 파일을 덮어쓰지 않고, 앱 안의 기록은 지우지 않는다.
+   첫 백업은 처음부터 전부(폰에 남은 예전 원본 포함), 그 뒤로는 지난 백업 하루 전부터 겹치게 담는다.
+   이 폴더는 앱을 지워도 남는다. 서버로는 아무것도 보내지 않는다. */
+let autoBkBusy = false;
+const bkStamp = t => { const d = new Date(t), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()); };
+function paintBkLast() {
+  const e = $('#bkLast'); if (!e) return;
+  const t = Number(localStorage.getItem('autoBk')) || 0;
+  e.textContent = t ? '마지막 자동 백업: ' + new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' · 다운로드/라이더월렛 폴더' : '아직 자동 백업 전이에요. 운행을 끝내면 저절로 저장돼요.';
+}
+async function autoBackup(why) {
+  if (!NATIVE || !Android.fileBegin || autoBkBusy || S.rec) return;
+  autoBkBusy = true;
+  try {
+    await flush(); rawFlush();
+    const now = Date.now(), last = Number(localStorage.getItem('autoBk')) || 0;
+    const from = last ? last - 864e5 : 0, to = now + 6e4;
+    const [trips, pts, bumps, stops, inc, gaps, raw] = await Promise.all(['trips', 'points', 'bumps', 'stops', 'income', 'gaps', 'raw'].map(s => range(s, from, to)));
+    if (last && !trips.length && !pts.length && !inc.length && !stops.length) return;
+    const A = analyze(pts), V = findVisits(pts, gaps);
+    const z = new JSZip();
+    const dRows = wxJ('wxDay', {}), wd = {};
+    for (const k of Object.keys(dRows)) if (dayStart(k) >= from - 864e5) wd[k] = dRows[k];
+    const files = GolmokRules.exportFiles({ pts, bumps, gaps, halts: A.halts, decels: A.decels, vmax: A.vmax, visits: V, doors: doorOn() ? doorLoad().doors : null, raw, trips,
+      wl: wxJ('wxLog', []).filter(x => x.t >= from && x.t <= to), wd, inc, stops, drive: false, now }, { iso, hzKind, wxName: WX_NAME });
+    for (const [n, c] of files) z.file(n, c);
+    for (const s of stops) if (s.photo) z.file('photos/stop_' + s.id + '.jpg', s.photo);
+    const name = 'rw_backup_' + (last ? '' : 'all_') + bkStamp(now) + '.zip';
+    const r = await nativeSaveZip(name, z, false);
+    if (r.startsWith('ERR')) { if (why === 'ride') toast('자동 백업을 못 했어요: ' + r.slice(4) + '. 자료 탭에서 직접 내보내 주세요.', 6000); return; }
+    localStorage.setItem('autoBk', String(now));
+    paintBkLast();
+    toast(last ? '자동 백업했어요 (다운로드/라이더월렛).' : '지금까지 모든 기록을 휴대폰 다운로드/라이더월렛 폴더에 백업했어요.', 4500);
+  } catch (e) { if (why === 'ride') toast('자동 백업을 못 했어요: ' + e.message, 6000); }
+  finally { autoBkBusy = false; }
+}
+
 async function renderStorage() {
   try { const e = await navigator.storage.estimate(); const p = navigator.storage.persisted ? await navigator.storage.persisted() : false; $('#stoMsg').textContent = '사용 중 ' + (e.usage / 1048576).toFixed(1) + 'MB' + (e.quota ? ' / 쓸 수 있는 공간 약 ' + (e.quota / 1073741824).toFixed(1) + 'GB' : '') + (p ? ' · 자동 삭제 방지 켜짐' : ' · 홈 화면에 추가해 쓰면 더 안전해요') + ' · 작은 칸(입구 노트·날씨) ' + lsKB() + 'KB / 약 5000KB'; }
   catch (e) { $('#stoMsg').textContent = '저장 공간 정보를 볼 수 없어요.'; }
@@ -1941,7 +1984,7 @@ $('#rawOn').checked = rawOn;
 $('#rawOn').onchange = e => { rawOn = e.target.checked; localStorage.setItem('rawOn', rawOn ? '1' : '0'); };
 $('#sens').onchange = e => { sens = Number(e.target.value); localStorage.setItem('sens2', sens); };
 /* 모든 자료 지우기: 큰 저장소(경로·사진·수입)와 작은 칸에 따로 있는 위치 자료(입구 노트·식당 장부·날씨·동 이름), 안드로이드 앱 안의 원시 파일까지. 설정은 남긴다 */
-const WIPE_KEYS = ['doorBook', 'placeBook', 'wxLog', 'wxLoc', 'wxDay', 'golmokDong', 'lastDrive'];
+const WIPE_KEYS = ['doorBook', 'placeBook', 'wxLog', 'wxLoc', 'wxDay', 'golmokDong', 'lastDrive', 'autoBk'];
 $('#wipe').onclick = async () => {
   if (S.rec) { toast('운행 기록을 끝낸 뒤에 지울 수 있어요.'); return; }
   if (!(await ask('모든 자료를 지울까요?', '경로, 사진, 수입, 입구 노트(배달한 집 위치), 식당 장부, 날씨 기록이 전부 지워지고 되돌릴 수 없어요. 목표·세율 같은 설정은 남아요. 먼저 내보내기를 해 두세요.'))) return;
@@ -2155,8 +2198,13 @@ async function rideReport(id) {
 }
 
 /* ---------- 탭 ---------- */
+/* 앱 아래 광고(배너): 정산·홈·전체·자료·용품 화면에서만, 화면 맨 위에. 운행 화면·지도·기록 중에는 숨김 */
+function paintAd() {
+  if (!NATIVE || typeof Android.adShow !== 'function') return;
+  try { Android.adShow(!S.rec && !['rec', 'map'].includes(curTab)); } catch (e) { }
+}
 function show(t) {
-  curTab = t; paintDock();
+  curTab = t; paintDock(); paintAd();
   const nt = UI2() && (t === 'shop' || t === 'data') ? 'all' : t;
   $$('nav button').forEach(b => { const on = b.dataset.t === nt; b.classList.toggle('sel', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $$('section.tab').forEach(s => s.classList.toggle('show', s.id === 't-' + t));
@@ -2214,7 +2262,7 @@ setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);
 /* ---------- 시작 ---------- */
 // 앱 버전: 화면·기능을 바꿔 새로 내놓을 때마다 1씩 올려요 (sw.js 의 '// 앱 버전' 도 같이. 시험이 확인해요)
 // 안드로이드 versionName 은 '앱 버전.빌드 번호'. APP_BUILD 는 앱 파일을 만들 때 빌드 번호로 바뀌어요 (웹앱은 0).
-const APP_VER = 3, APP_BUILD = 0;
+const APP_VER = 4, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 (async () => {
   const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
@@ -2225,6 +2273,17 @@ const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' :
     if (st.rec) { localStorage.removeItem('openTrip'); await restoreNative(st); }
     else await syncNative(); // 앱이 꺼진 사이 쌓인 기록 가져오기
     $('#wakeMsg').textContent = st.rec ? $('#wakeMsg').textContent : '시작을 누르면 화면을 꺼도, 배달앱을 써도 계속 기록돼요.';
+    paintBkLast(); paintAd();
+    try { if (typeof Android.takeOpenRec === 'function' && Android.takeOpenRec() === '1') window.nativeOpenRec(); } catch (e) { }
+    // 처음 켤 때 한 번: 배터리 절약 예외를 바로 물어본다 (갤럭시가 기록을 멈추지 않게)
+    if (st.battOk === false && !localStorage.getItem('battAsked')) {
+      localStorage.setItem('battAsked', '1');
+      setTimeout(async () => {
+        if (await ask('배터리 절약 예외를 켜 주세요', '갤럭시가 오래 켠 앱을 멈출 수 있어요. 다음 창에서 ‘허용’을 누르면 하루 종일 기록이 이어져요.', '켜기', '나중에')) { try { Android.batteryOpt(); } catch (e) { } }
+      }, 1500);
+    }
+    // 아직 자동 백업을 한 번도 안 했으면, 지금까지의 기록을 전부 한 번 저장해 둔다
+    if (!st.rec && !localStorage.getItem('autoBk')) setTimeout(() => autoBackup('first').catch(() => { }), 9000);
   }
   document.querySelectorAll('.appVerTxt').forEach(e => { e.textContent = APP_VER_TXT; });
   $('#appVer').textContent = '· 앱 버전 ' + APP_VER_TXT;
