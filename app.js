@@ -317,6 +317,7 @@ async function stopNativeRec() {
 }
 
 async function startRec() {
+  if (!consentOk()) { onbOpen(1, 'gate'); return; } // 위치 동의 없이는 기록을 못 켠다
   if (NATIVE) return startNativeRec();
   await motionPermission();
   startGps();
@@ -2230,7 +2231,7 @@ async function rideReport(id) {
 /* 앱 아래 광고(배너): 정산·홈·전체·자료·용품 화면에서만, 화면 맨 위에. 운행 화면·지도·기록 중에는 숨김 */
 function paintAd() {
   if (!NATIVE || typeof Android.adShow !== 'function') return;
-  try { Android.adShow(!S.rec && !['rec', 'map'].includes(curTab)); } catch (e) { }
+  try { Android.adShow(!S.rec && !['rec', 'map'].includes(curTab) && !document.getElementById('onb').classList.contains('show')); } catch (e) { }
 }
 /* 아래에서 올라오는 창(시트)이 떠 있는 동안은 배너를 안 보이고 안 눌리게: 창을 닫으려고 위쪽을 누르다 광고가 눌리지 않게 */
 if (NATIVE && typeof Android.adHold === 'function') {
@@ -2283,7 +2284,7 @@ setInterval(() => { if (document.visibilityState === 'visible' && $('#clipCard')
 /* 실시간 전송(시험용): 운행 중 1분마다 새 기록을 사용자의 비공개 GitHub 저장소로 보낸다. 수입·사진·메모 제외.
    localStorage liveRepo(owner/name), liveTok(토큰). 꺼도 기록은 그대로. */
 const LIVE = { cur: 0, trip: null, seq: 0, busy: false };
-const liveOn = () => !!(localStorage.getItem('liveRepo') && localStorage.getItem('liveTok'));
+const liveOn = () => !!(localStorage.getItem('liveRepo') && localStorage.getItem('liveTok')) && consentLive(); // 전송 동의가 있어야만 보낸다 (동의 철회·미동의면 꺼짐)
 const liveSet = m => { const e = $('#liveSt'); if (e) e.textContent = m; };
 const liveR = v => typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v;
 async function liveSend(force) {
@@ -2324,6 +2325,95 @@ $('#doorVoiceSel').onchange = e => { localStorage.setItem('doorVoice', e.target.
 $('#doorClear').onclick = async () => { if (!(await ask('입구 노트를 모두 지울까요?', '모은 집 위치와 걸어간 길이 지워져요. 경로 기록은 남아요. 되돌릴 수 없어요.'))) return; doorBookMem = { v: 1, seen: {}, doors: [] }; doorSave(); localStorage.setItem('doorFill1', '1'); paintDoorCard(); toast('입구 노트를 지웠어요.'); };
 setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);
 
+/* ---------- 첫 실행 시작 화면 · 위치정보 동의 ----------
+   localStorage onbDone=1(안내를 봤음), consent={v,t,loc,live,wt}. 동의 철회 뒤에는 loc=false 라서 운행 기록을 못 켜고, 켜려 하면 이 안내의 동의 쪽이 다시 떠요.
+   안드로이드는 동의 전에 권한 창을 띄우지 않는다(앱 쪽 onbDone 표시가 있을 때만 시작할 때 묻고, 여기서는 askPerms 로 묻는다). */
+const CONSENT_V = 1;
+const consentGet = () => { try { return JSON.parse(localStorage.getItem('consent') || 'null') || {}; } catch (e) { return {}; } };
+const consentOk = () => consentGet().loc === true;
+const consentLive = () => consentGet().loc === true && consentGet().live === true;
+function consentSet(loc, live) {
+  const old = consentGet();
+  const c = { v: CONSENT_V, t: loc ? (old.loc ? old.t : Date.now()) : (old.t || 0), loc: !!loc, live: !!(loc && live) };
+  if (!loc) c.wt = Date.now();
+  lsSet('consent', JSON.stringify(c));
+  paintConsent();
+  try { liveSend(false); } catch (e) { }
+}
+const fmtKST = ms => ms ? new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
+function paintConsent() {
+  const c = consentGet();
+  $('#cgLoc').textContent = c.loc ? '동의함' : (c.wt ? '철회함' : '동의 안 함');
+  $('#cgLive').textContent = c.loc && c.live ? '켜짐' : '꺼짐';
+  $('#cgAt').textContent = c.loc ? fmtKST(c.t) : (c.wt ? '철회 ' + fmtKST(c.wt) : '–');
+  $('#cgLiveBtn').textContent = c.live && c.loc ? '실시간 전송 끄기' : '실시간 전송 켜기';
+  $('#cgLiveBtn').disabled = !c.loc; $('#cgStop').disabled = !S.rec && !c.loc; $('#cgRevoke').disabled = !c.loc;
+}
+const ONB = { page: 0, from: 'first', timer: null };
+function onbPerm() {
+  if (NATIVE) { try { return JSON.parse(Android.permState()); } catch (e) { return {}; } }
+  return { loc: ONB.webLoc === true, web: true };
+}
+function onbPaint() {
+  const set = (id, ok) => { const e = $(id); e.textContent = ok ? '허용됨' : '필요'; e.classList.toggle('ok', !!ok); };
+  const p = onbPerm();
+  set('#cLoc', p.loc); set('#cNot', p.notif); set('#cAct', p.act); set('#cBat', p.batt);
+}
+function onbGo(n) {
+  ONB.page = n;
+  document.querySelectorAll('#onb .pg').forEach(e => e.classList.toggle('on', Number(e.dataset.p) === n));
+  document.querySelectorAll('#onbDots i').forEach((e, i) => e.classList.toggle('on', i === n));
+  $('#onbNext').textContent = n === 3 ? '시작하기' : '다음';
+  $('#onbNext').disabled = n === 1 && !$('#onbLoc').checked;
+  $('#onbSkip').hidden = n !== 1;
+  clearInterval(ONB.timer);
+  if (n === 2) { onbPaint(); ONB.timer = setInterval(onbPaint, 800); }
+  if (n === 3) $('#onbDoneTxt').textContent = consentOk() ? '위치 동의가 저장됐어요. 이제 운행을 켜면 기록이 시작돼요.' : '위치 동의 없이 시작해요. 정산은 바로 쓸 수 있고, 운행 기록은 동의한 뒤에 켤 수 있어요.';
+  $('#onb .pg.on').scrollTop = 0;
+}
+function onbOpen(page, from) {
+  ONB.from = from || 'first';
+  const c = consentGet();
+  $('#onbLoc').checked = c.loc === true; $('#onbLive').checked = c.live === true;
+  $('#onb').classList.add('show');
+  paintAd(); // 시작 화면 동안 광고 배너를 완전히 숨기고 자리도 비운다
+  onbGo(page);
+}
+function onbClose() {
+  clearInterval(ONB.timer); $('#onb').classList.remove('show');
+  paintAd();
+  localStorage.setItem('onbDone', '1'); localStorage.setItem('battAsked', '1');
+  if (NATIVE) { try { Android.onbDone(true); } catch (e) { } }
+  paintConsent();
+}
+$('#onbLoc').onchange = () => { $('#onbNext').disabled = ONB.page === 1 && !$('#onbLoc').checked; if (!$('#onbLoc').checked) $('#onbLive').checked = false; };
+$('#onbLive').onchange = () => { if ($('#onbLive').checked) $('#onbLoc').checked = true; $('#onbNext').disabled = ONB.page === 1 && !$('#onbLoc').checked; };
+$('#onbNext').onclick = () => {
+  if (ONB.page === 1) consentSet($('#onbLoc').checked, $('#onbLive').checked);
+  if (ONB.page === 3) { const ok = consentOk(); onbClose(); if (ONB.from === 'gate' && ok) toast('동의했어요. 운행 버튼을 다시 눌러 주세요.', 4000); return; }
+  onbGo(ONB.page + 1);
+};
+$('#onbSkip').onclick = () => { consentSet(false, false); onbGo(3); };
+$('#onbAsk').onclick = () => {
+  if (NATIVE) { try { Android.askPerms(); } catch (e) { } return; }
+  if (!navigator.geolocation) return toast('이 기기는 위치를 지원하지 않아요.');
+  navigator.geolocation.getCurrentPosition(() => { ONB.webLoc = true; onbPaint(); }, () => { ONB.webLoc = false; toast('위치를 허용하지 않았어요. 설정에서 바꿀 수 있어요.'); onbPaint(); }, { timeout: 15000 });
+};
+$('#onbBat').onclick = () => { try { Android.batteryOpt(); } catch (e) { } };
+$('#cgLiveBtn').onclick = () => { const c = consentGet(); if (!c.loc) return; consentSet(true, !c.live); toast(c.live ? '실시간 전송을 껐어요.' : '실시간 전송을 켰어요. (연결 정보가 있을 때만 보내요)'); };
+$('#cgStop').onclick = async () => {
+  if (S.rec) { if (await ask('수집을 멈출까요?', '지금 하는 운행 기록을 끝내고 저장해요. 위치 수집이 멈춰요.', '멈추기', '취소')) { await stopRec(); toast('수집을 멈췄어요.'); } }
+  else toast('지금은 수집 중이 아니에요. 운행을 시작해야만 위치를 써요.');
+  paintConsent();
+};
+$('#cgRevoke').onclick = async () => {
+  if (!(await ask('동의를 철회할까요?', '하는 중인 기록은 끝내고, 실시간 전송을 끄고, 위치 수집을 멈춰요. 다시 동의하기 전에는 운행 기록을 못 켜요. 이미 저장된 기록은 그대로 있어요.', '철회', '취소'))) return;
+  if (S.rec) await stopRec().catch(() => { });
+  consentSet(false, false); toast('동의를 철회했어요. 위치 수집이 멈췄어요.', 4000);
+};
+$('#cgAgain').onclick = () => onbOpen(0, 'again');
+paintConsent();
+
 /* ---------- 시작 ---------- */
 // 앱 버전: 화면·기능을 바꿔 새로 내놓을 때마다 1씩 올려요 (sw.js 의 '// 앱 버전' 도 같이. 시험이 확인해요)
 // 안드로이드 versionName 은 '앱 버전.빌드 번호'. APP_BUILD 는 앱 파일을 만들 때 빌드 번호로 바뀌어요 (웹앱은 0).
@@ -2332,6 +2422,8 @@ const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' :
 (async () => {
   const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (!standalone && !localStorage.getItem('tipDone')) $('#installTip').hidden = false;
+  if (!localStorage.getItem('onbDone')) onbOpen(0, 'first'); // 처음 한 번만
+  else if (NATIVE) { try { Android.onbDone(true); } catch (e) { } }
   if (NATIVE) {
     $('#battBtn').onclick = () => Android.batteryOpt();
     const st = nstat();
@@ -2341,7 +2433,7 @@ const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' :
     paintBkLast(); paintAd();
     try { if (typeof Android.takeOpenRec === 'function' && Android.takeOpenRec() === '1') window.nativeOpenRec(); } catch (e) { }
     // 처음 켤 때 한 번: 배터리 절약 예외를 바로 물어본다 (갤럭시가 기록을 멈추지 않게)
-    if (st.battOk === false && !localStorage.getItem('battAsked')) {
+    if (st.battOk === false && !localStorage.getItem('battAsked') && localStorage.getItem('onbDone')) {
       localStorage.setItem('battAsked', '1');
       setTimeout(async () => {
         // 처음 권한 묻는 창(위치·알림·움직임)이 닫힌 뒤에 묻는다. 겹쳐 뜨면 헷갈려서

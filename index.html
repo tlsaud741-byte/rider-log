@@ -139,6 +139,63 @@ nav button{background:none;border:0;border-radius:12px;color:#8B909A;min-height:
 nav button svg{width:24px;height:24px}
 nav button.sel{color:var(--lime)}
 nav button:active{transform:scale(.96)}
+
+/* 첫 실행 시작 화면 (슈퍼앱 v3 모양: 네온 그림 + 큰 제목 + 둥근 줄) */
+#onb{position:fixed;inset:0;z-index:1000;background:radial-gradient(120% 60% at 50% 0,#171B10 0,var(--bg) 60%);display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 16px)}
+#onb.show{display:flex}
+#onb .pg{display:none;flex:1;min-height:0;overflow:auto;flex-direction:column}
+#onb .pg.on{display:flex}
+#onb .hero{display:block;width:100%;aspect-ratio:420/300;object-fit:cover;border-radius:22px;border:1px solid rgba(198,255,61,.28);box-shadow:0 0 36px rgba(198,255,61,.10);margin:6px 0 20px;background:#0A0A0A}
+#onb .hero.sm{aspect-ratio:420/150;object-position:50% 78%;margin-bottom:16px}
+#onb h2{font-size:28px;line-height:1.25;letter-spacing:-.04em;margin:0 0 10px;font-weight:800}
+#onb h2 em{font-style:normal;color:var(--lime)}
+#onb .lead{color:var(--mut);margin:0 0 16px;font-size:15px;line-height:1.55}
+#onb .rowx{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:8px}
+#onb .rowx .ic{font-size:20px;width:28px;text-align:center;flex:none}
+#onb .rowx b{display:block;font-size:15px}#onb .rowx span.t{color:var(--mut);font-size:13px;line-height:1.4}
+#onb .rowx>div{flex:1}
+#onb .info{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:18px;padding:4px 14px}
+#onb .info div{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
+#onb .info div:last-child{border:0}
+#onb .info b{flex:none;width:68px;color:var(--lime);font-size:13px;font-weight:800;padding-top:1px}
+#onb label.ck{display:flex;gap:12px;align-items:flex-start;margin-top:10px;padding:14px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:15px;line-height:1.4}
+#onb label.ck input{appearance:none;-webkit-appearance:none;width:26px;height:26px;min-width:26px;min-height:26px;max-width:26px;max-height:26px;padding:0;aspect-ratio:1/1;align-self:flex-start;flex:none;border-radius:50%;border:2px solid #4A505A;margin:1px 0 0;display:grid;place-items:center;background:transparent}
+#onb label.ck input:checked{background:var(--lime);border-color:var(--lime)}
+#onb label.ck input:checked::after{content:"";width:6px;height:11px;border:solid var(--ink-on);border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+#onb label.ck small{display:block;color:var(--mut);font-size:12.5px;margin-top:5px;line-height:1.45}
+#onb .pr{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:8px}
+#onb .pr div{flex:1}#onb .pr b{display:block;font-size:15px}#onb .pr span{color:var(--mut);font-size:12.5px;line-height:1.4}
+#onb .pchip{flex:none;align-self:center;font-style:normal;white-space:nowrap;line-height:1.2;font-size:12px;font-weight:800;padding:5px 10px;border-radius:99px;background:#2C2918;color:#E6D48A}
+#onb .pchip.ok{background:var(--lime);color:var(--ink-on)}
+#onb .dots{display:flex;gap:6px;justify-content:center;margin:12px 0 10px}
+#onb .dots i{width:7px;height:7px;border-radius:99px;background:#3A3F48;transition:width .2s}#onb .dots i.on{width:22px;background:var(--lime)}
+#onb .bt{display:flex;flex-direction:column;gap:8px}
+#onb .bt .pri{min-height:54px;font-size:17px;border-radius:16px}
+#onb a{color:var(--lime)}
+.cgRow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.cgRow b{font-weight:800}
+#onb .oi{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:rgba(198,255,61,.09);border:1px solid rgba(198,255,61,.22)}
+#onb .oi svg{width:22px;height:22px;fill:none;stroke:var(--lime);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#onb .rowx,#onb .pr{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 2px;margin-top:0}
+#onb .rowx:last-of-type,#onb .pr:last-of-type{border-bottom:0}
+#onb .info{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:0}
+#onb label.ck{border-radius:20px;background:linear-gradient(180deg,#1E2128,#17191E)}
+#onb.show{animation:onbIn .28s ease both}
+#onb .pg.on{animation:onbPg .32s cubic-bezier(.2,.7,.2,1) both}
+#onb .pg.on>*{animation:onbUp .4s cubic-bezier(.2,.7,.2,1) both}
+#onb .pg.on>*:nth-child(2){animation-delay:.04s}#onb .pg.on>*:nth-child(3){animation-delay:.08s}#onb .pg.on>*:nth-child(4){animation-delay:.12s}#onb .pg.on>*:nth-child(5){animation-delay:.16s}#onb .pg.on>*:nth-child(6){animation-delay:.2s}
+#onb .bt button{transition:transform .12s ease,opacity .2s}#onb .bt button:active{transform:scale(.97)}
+#onb .bt button:disabled{opacity:.4}
+#onb label.ck{transition:border-color .2s,background-color .2s}
+#onb label.ck:has(input:checked){border-color:rgba(198,255,61,.5)}
+#onb label.ck input{transition:background-color .15s,border-color .15s}
+#onb label.ck input:checked{animation:onbPop .28s ease}
+#onb .pchip{transition:background-color .25s,color .25s}
+#onb .dots i{transition:width .25s ease,background-color .25s}
+@keyframes onbIn{from{opacity:0}to{opacity:1}}
+@keyframes onbPg{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes onbUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes onbPop{50%{transform:scale(1.18)}}
+@media (prefers-reduced-motion:reduce){#onb,#onb *{animation:none!important;transition:none!important}}
 .sheet{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.62);display:none;align-items:flex-end;justify-content:center}
 .sheet.show{display:flex}
 .sheet.show .in{animation:sheetUp .22s ease}
@@ -762,6 +819,17 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <button class="pri full" id="wxKeySave" type="button" style="margin-top:8px">키 저장</button>
   <button class="lane full" id="wxKeyDel" type="button" style="margin-top:8px">키 지우기</button>
  </div>
+ <div class="card" id="consentCard">
+  <h2>📍 위치정보 동의 관리</h2>
+  <div class="cgRow"><span>위치정보 수집·이용</span><b id="cgLoc">–</b></div>
+  <div class="cgRow"><span>1분 실시간 전송</span><b id="cgLive">–</b></div>
+  <div class="cgRow"><span>동의한 때</span><b id="cgAt">–</b></div>
+  <button class="lane full" id="cgLiveBtn" type="button" style="margin-top:12px">실시간 전송 켜기</button>
+  <button class="lane full" id="cgStop" type="button" style="margin-top:8px">수집 멈추기</button>
+  <button class="danger full" id="cgRevoke" type="button" style="margin-top:8px">동의 철회</button>
+  <button class="full" id="cgAgain" type="button" style="margin-top:8px">시작 안내 다시 보기</button>
+  <p class="mut" style="margin-top:8px">‘수집 멈추기’는 지금 하는 기록을 끝내요. ‘동의 철회’는 기록을 끝내고 전송을 끄며, 다시 동의하기 전에는 운행 기록을 못 켜요. 이미 저장된 기록은 ‘모든 자료 지우기’로 지워요.</p>
+ </div>
  <div class="card" id="liveCard">
   <h2>📡 실시간 전송 (시험용)</h2>
   <p class="mut">운행 중 1분마다 새 기록(위치·속도·충격·급제동·정차)을 내 비공개 저장소로 보내요. 수입·사진·메모는 보내지 않아요. 시험이 끝나면 끄세요.</p>
@@ -813,7 +881,7 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <details class="web-only"><summary>위치 허용을 거절했을 때</summary>
    <p>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → 앱을 사용하는 동안. 동작 센서는 페이지를 다시 열고 REC를 누르면 다시 물어요.</p></details>
   <details><summary>자료는 어디에 저장되나요</summary>
-   <p>이 휴대폰 안에만 저장돼요. 서버로 보내지 않아요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 있어요.</p></details>
+   <p>이 휴대폰 안에만 저장돼요. ‘1분 실시간 전송’에 동의하고 연결 정보를 넣은 경우에만 운행 중 기록을 밖으로 보내요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 있어요.</p></details>
   <p class="mut" style="margin-top:12px">지도 © <a href="https://www.vworld.kr">브이월드</a>(국토교통부) · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 <span id="appVer"></span></p>
   <p class="mut"><a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
  </div>
@@ -914,6 +982,60 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
  <button class="full danger" id="eDel" type="button" style="margin-top:8px">이 내역 지우기</button>
 </div></div>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="oi-wallet" viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path d="M4 7.5V17a2 2 0 0 0 2 2h12.5a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 8H6.5A2.5 2.5 0 0 1 4 5.5"/><circle cx="16" cy="13.5" r="1.2"/></symbol>
+<symbol id="oi-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/></symbol>
+<symbol id="oi-map" viewBox="0 0 24 24"><path d="M9 5 3.5 7v12L9 17l6 2 5.5-2V5L15 7 9 5z"/><path d="M9 5v12M15 7v12"/></symbol>
+<symbol id="oi-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></symbol>
+<symbol id="oi-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+<symbol id="oi-run" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></symbol>
+<symbol id="oi-batt" viewBox="0 0 24 24"><rect x="3.5" y="8" width="15" height="9" rx="2"/><path d="M21 11v3M11 10l-2 3h3l-1 2.5"/></symbol>
+<symbol id="oi-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.8v6.4l5-3.2-5-3.2z"/></symbol>
+<symbol id="oi-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><rect x="9" y="9" width="6" height="6" rx="1.2"/></symbol>
+</defs></svg>
+<div id="onb" role="dialog" aria-modal="true" aria-label="시작 안내">
+ <section class="pg on" data-p="0">
+  <img class="hero" src="onb-1.png" alt="">
+  <h2>켜두기만 하면<br><em>저절로 기록</em>돼요</h2>
+  <p class="lead">거리·시간·배달한 곳·위험한 길까지. 달리는 동안 아무것도 누를 필요 없어요.</p>
+  <div class="rowx"><span class="oi"><svg viewBox="0 0 24 24"><use href="#oi-wallet"/></svg></span><div><b>정산</b><span class="t">배민·쿠팡 수입과 세금, 비용을 일·주·월로 봐요.</span></div></div>
+  <div class="rowx"><span class="oi"><svg viewBox="0 0 24 24"><use href="#oi-route"/></svg></span><div><b>운행 기록</b><span class="t">경로·거리·시간, 시간당·km당 수입까지 계산해요.</span></div></div>
+  <div class="rowx"><span class="oi"><svg viewBox="0 0 24 24"><use href="#oi-map"/></svg></span><div><b>지도</b><span class="t">다녀온 길과 정차, 위험했던 곳을 다시 봐요.</span></div></div>
+ </section>
+ <section class="pg" data-p="1">
+  <h2>위치를 <em>운행 중에만</em><br>써도 될까요?</h2>
+  <p class="lead">운행을 기록하려면 위치가 필요해요. 내용을 읽고 정해 주세요.</p>
+  <div class="info">
+   <div><b>수집 항목</b><span>위치(GPS 좌표·속도·정확도), 가속도 센서 값</span></div>
+   <div><b>이용 목적</b><span>운행 경로·거리·시간 기록, 정차·충격 분석, 시간당·km당 수입 계산</span></div>
+   <div><b>수집 시점</b><span>내가 ‘운행’을 시작한 때부터 끝낼 때까지만. 화면이 꺼져도 알림이 떠 있는 동안 이어져요.</span></div>
+   <div><b>보관</b><span>내 휴대폰 안. 아래 ‘선택’에 동의한 경우에만 운행 중 1분마다 밖으로 보내요.</span></div>
+   <div><b>멈추기</b><span>운행 화면에서 기록 끝내기, 또는 자료 탭 → 위치정보 동의 관리 → 수집 멈추기·동의 철회. 언제든 할 수 있어요.</span></div>
+  </div>
+  <label class="ck"><input type="checkbox" id="onbLoc"><span><b>[필수]</b> 위치정보 수집·이용에 동의해요 · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#loc" target="_blank" rel="noopener">개인정보 처리방침</a><small>동의하지 않아도 정산은 쓸 수 있어요. 운행 기록만 못 써요.</small></span></label>
+  <label class="ck"><input type="checkbox" id="onbLive"><span><b>[선택]</b> 운행 중 1분마다 기록을 전송해요<small>그 사이의 위치·충격 기록을 라이더월렛 운영자가 정한 곳으로 보내요. 수입·사진·메모는 보내지 않아요. 동의하지 않아도 모든 기능을 써요. 지금은 시험 단계라 운영자에게 받은 연결 정보를 넣은 경우에만 실제로 전송돼요.</small></span></label>
+ </section>
+ <section class="pg" data-p="2">
+  <img class="hero sm" src="onb-2.png" alt="">
+  <h2>이것만 <em>허용</em>해 주세요</h2>
+  <p class="lead">화면을 꺼도 기록이 끊기지 않게 하는 설정이에요. 다음 창에서 ‘허용’을 눌러 주세요.</p>
+  <div class="pr"><span class="oi"><svg viewBox="0 0 24 24"><use href="#oi-pin"/></svg></span><div><b>위치</b><span>‘앱 사용 중에만 허용’이면 돼요. 경로 기록에 써요.</span></div><em class="pchip" id="cLoc">필요</em></div>
+  <div class="pr app-only"><span class="oi"><svg viewBox="0 0 24 24"><use href="#oi-bell"/></svg></span><div><b>알림</b><span>기록 중임을 알림으로 보여 줘요. 이게 있어야 화면을 꺼도 안 멈춰요.</span></div><em class="pchip" id="cNot">필요</em></div>
+  <div class="pr app-only"><span class="oi"><svg viewBox="0 0 24 24"><use href="#oi-run"/></svg></span><div><b>신체 활동</b><span>움직이기 시작하면 ‘기록 켤까요?’ 알림만 띄워요. 몸 정보는 안 써요.</span></div><em class="pchip" id="cAct">필요</em></div>
+  <button class="pri full" id="onbAsk" type="button" style="margin-top:14px">권한 허용하기</button>
+  <div class="pr app-only" style="margin-top:14px"><span class="oi"><svg viewBox="0 0 24 24"><use href="#oi-batt"/></svg></span><div><b>배터리 절약 예외</b><span>갤럭시가 오래 켠 앱을 멈추지 않게 해요.</span></div><em class="pchip" id="cBat">필요</em></div>
+  <button class="lane full app-only" id="onbBat" type="button" style="margin-top:8px">배터리 예외 켜기</button>
+ </section>
+ <section class="pg" data-p="3">
+  <img class="hero" src="onb-3.png" alt="">
+  <h2>준비됐어요</h2>
+  <p class="lead" id="onbDoneTxt"></p>
+  <div class="rowx"><span class="oi"><svg viewBox="0 0 24 24"><use href="#oi-play"/></svg></span><div><b>운행 시작</b><span class="t">가운데 ‘운행’ 탭에서 시작해요. 시작하기 전에는 위치를 쓰지 않아요.</span></div></div>
+  <div class="rowx"><span class="oi"><svg viewBox="0 0 24 24"><use href="#oi-stop"/></svg></span><div><b>멈추기</b><span class="t">운행 화면에서 끝내면 수집이 멈춰요. 동의 철회는 자료 탭에 있어요.</span></div></div>
+ </section>
+ <div class="dots" id="onbDots"><i class="on"></i><i></i><i></i><i></i></div>
+ <div class="bt"><button class="pri full" id="onbNext" type="button">다음</button><button class="full" id="onbSkip" type="button" hidden>동의하지 않고 둘러보기</button></div>
+</div>
 <div class="sheet" id="askSheet"><div class="in">
  <h2 id="askT"></h2><p id="askB" style="white-space:pre-line"></p>
  <input id="askIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" hidden style="width:100%;box-sizing:border-box">

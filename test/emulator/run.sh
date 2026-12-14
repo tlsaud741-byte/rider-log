@@ -41,6 +41,14 @@ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15
 bash test/emulator/blur_sim.sh "$OUT" put
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
+# 첫 실행 시작 화면(0~3쪽): 처음 켜면 뜬다. 권한은 위에서 미리 허용해 둬서 '허용됨'으로 보인다. 웹뷰라 좌표(비율)로 누른다
+shot 00-onb-1-intro
+tap "다음" 0.5 0.953; shot 00-onb-2-consent
+adb shell input swipe 540 1900 540 600 400; sleep 1; shot 00-onb-2b-consent-bottom
+adb shell input tap 128 1410; sleep 1; adb shell input tap 128 1704; sleep 1; shot 00-onb-2c-checked
+tap "다음" 0.5 0.8725; shot 00-onb-3-perms
+tap "다음" 0.5 0.953; shot 00-onb-4-ready
+tap "시작하기" 0.5 0.953
 shot 01-home; dump 01-home
 # 새 화면(기본): 아래 탭 = 홈 0.10 · 정산 0.30 · 운행(가운데) 0.5 · 지도 0.70 · 전체 0.89
 adb shell input swipe 540 1700 540 900 900; sleep 2; shot 01-home2
