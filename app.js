@@ -1125,7 +1125,7 @@ async function bragData(k) {
   const mt = await range('trips', mf, dayStart(k) + 864e5 - 1);
   const segs = {}; for (const p of good) (segs[p.trip] ||= []).push(p);
   const tdist = trips.reduce((a, t) => a + (t.dist || 0), 0);
-  return { k, stairs: NATIVE && Android.stairs ? (Android.stairs(k) | 0) : 0, dist: tdist || dist, ms, vmax: analyze(pts).vmax, cnt: typed, gross: ins.reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), month: mt.reduce((a, t) => a + (t.dist || 0), 0), segs: Object.values(segs), mon: d0.getMonth() + 1 };
+  return { k, stairM: NATIVE && Android.stairsM ? (+Android.stairsM(k) || 0) : 0, dist: tdist || dist, ms, vmax: analyze(pts).vmax, cnt: typed, gross: ins.reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0), month: mt.reduce((a, t) => a + (t.dist || 0), 0), segs: Object.values(segs), mon: d0.getMonth() + 1 };
 }
 function pathCum(seg) {
   const c = [0];
@@ -1449,18 +1449,24 @@ async function drawBrag(d, o) {
   T(d.k === today() ? '오늘 달린 거리' : '이날 달린 거리', 72, 750 + up, 34, '#9AA0A8', 600);
   const km = (d.dist / 1000).toFixed(d.dist < 100000 ? 1 : 0), big = segs.length ? 200 : 280;
   const w = T(km, 64, 940 + up + (segs.length ? 0 : 50), big, '#F4F5F7', 800); T('km', 64 + w + 16, 940 + up + (segs.length ? 0 : 50), 72, '#C6FF3D', 800);
-  if (o.money && d.gross) T('수입 ' + won(d.gross) + '원', 72, segs.length ? 1030 : 780, 52, '#C6FF3D', 800);
+  const sti = GolmokRules.stairInfo(d.stairM);
+  if (o.money && d.gross) { if (sti) T('수입 ' + won(d.gross) + '원', W - 72, 750 + up, 40, '#C6FF3D', 800, 'right'); else T('수입 ' + won(d.gross) + '원', 72, segs.length ? 1030 : 780, 52, '#C6FF3D', 800); }
   const stats = [[hms(d.ms), '운행 시간'], [d.cnt ? d.cnt + '건' : '–', '배달'], [d.vmax ? Math.round(d.vmax) + 'km/h' : '–', '최고 속도']];
-  if (d.stairs > 0) stats.push([d.stairs + '층', d.k === today() ? '오늘 오른 계단' : '이날 오른 계단']);
-  const cw = (W - 144) / stats.length, vs = stats.length > 3 ? 40 : 48, ls = stats.length > 3 ? 22 : 26;
+  const cw = (W - 144) / 3, vs = 48, ls = 26;
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   stats.forEach(([v, l], i) => {
     const x = 72 + cw * i;
     g.fillStyle = '#17191E';
     rr(x, 1088, cw - 16, 150, 24); g.fill();
-    T(v, x + 18, 1168, vs, '#F4F5F7', 800);
-    T(l, x + 18, 1212, ls, '#9AA0A8', 600);
+    T(v, x + 22, 1168, vs, '#F4F5F7', 800);
+    T(l, x + 22, 1212, ls, '#9AA0A8', 600);
   });
+  if (sti) {
+    g.fillStyle = '#1C2410'; g.strokeStyle = '#C6FF3D'; g.lineWidth = 3;
+    rr(72, 972, W - 144, 96, 24); g.fill(); g.stroke();
+    const sw = T('🪜 계단 ' + sti.steps.toLocaleString('ko-KR') + '칸', 100, 1034, 44, '#F4F5F7', 800);
+    T(sti.cmp + '만큼 올랐어요!', W - 100, 1034, 36, '#C6FF3D', 800, 'right');
+  }
   T(d.mon + '월 누적 ' + (d.month / 1000).toFixed(1) + 'km', 72, H - 48, 26, '#6E747C', 600);
   T('라이더월렛', W - 72, H - 48, 26, '#6E747C', 700, 'right');
   return cv;

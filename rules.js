@@ -66,7 +66,21 @@
     return kOf(d);
   }
 
-  const api = { csv: csv, exportFiles: exportFiles, payDate: payDate, isBiz: isBiz, HOLI: HOLI };
+  /* 오른 높이(미터) → 계단 수와 '○○만큼' 비교. 계단 한 칸 17.5cm. 3m 아래는 null(칸 숨김) */
+  const STAIR_M = 0.175;
+  const LAND = [[30, '아파트 10층'], [60, '아파트 20층'], [120, '아파트 40층'], [237, 'N서울타워'], [249, '63빌딩'], [330, '에펠탑'], [555, '롯데월드타워'], [828, '부르즈 할리파'], [1947, '한라산']];
+  function stairInfo(m) {
+    if (!(m >= 3)) return null;
+    const steps = Math.round(m / STAIR_M);
+    let hit = null; for (const l of LAND) if (m >= l[0]) hit = l;
+    const rise = m < 100 ? Math.round(m) + 'm' : Math.round(m / 10) * 10 + 'm';
+    let cmp;
+    if (!hit) cmp = '아파트 ' + Math.max(1, Math.round(m / 3)) + '층 높이';
+    else { const x = m / hit[0]; cmp = hit[1] + (x >= 1.5 ? ' ' + x.toFixed(1) + '배' : '') + ' 높이'; }
+    return { steps: steps, m: m, rise: rise, cmp: cmp, name: hit ? hit[1] : null };
+  }
+
+  const api = { stairInfo: stairInfo, csv: csv, exportFiles: exportFiles, payDate: payDate, isBiz: isBiz, HOLI: HOLI };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   g.GolmokRules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
