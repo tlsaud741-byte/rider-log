@@ -70,6 +70,8 @@ for fam in ait novatek hisi yizhi amba; do
   done
   sleep 4; shot 21-bb-$n-$fam
   echo "$fam: ${got:-로그 없음}" >> "$R"
+  # 길 상태 (요청이 안 나갈 때 원인 찾기용)
+  { echo "-- $fam route/nat"; adb shell ip route show table all 2>/dev/null | grep -E "wlan|10\.0\.2" | head -8; adb shell iptables -t nat -L BBSIM -n -v 2>/dev/null | tail -2; adb shell dumpsys connectivity 2>/dev/null | grep -E "NetworkAgentInfo.*WIFI" | cut -c1-220 | head -4; } >> "$OUT/bb-net.txt"
   picked=$(echo "$got" | grep -oE 'picked=[a-z0-9]+' | cut -d= -f2); files=$(echo "$got" | grep -oE 'files=[0-9]+' | cut -d= -f2)
   if [ "$picked" = "$fam" ] && [ "${files:-0}" = "${WANT[$fam]}" ]; then ok "블랙박스 $fam: 방식 맞춤, 영상 $files개"; else bad "블랙박스 $fam: picked=${picked:-?} files=${files:-?} (기대 $fam ${WANT[$fam]})"; fi
   adb shell input swipe 540 1600 540 900 600; sleep 1; shot 22-bb-$n-$fam-steps
