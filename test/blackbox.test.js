@@ -41,7 +41,7 @@ test('칩 회사별 가짜 블랙박스(AIT·노바텍·하이실리콘·이즈�
   execFileSync('javac', ['-encoding', 'UTF-8', '-d', out, ...rels.map(r => path.join(tmp, r)), path.join(__dirname, 'java', 'BlackboxProtoTest.java')], { env });
   const r = spawnSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', out, 'kr.golmok.rider.BlackboxProtoTest'], { encoding: 'utf8', env, timeout: 100000 });
   assert.equal(r.status, 0, r.stdout.split('\n').filter(l => l.startsWith('FAIL')).join('\n') || r.stderr);
-  assert.ok((r.stdout.match(/PASS/g) || []).length >= 24, r.stdout);
+  assert.ok((r.stdout.match(/PASS/g) || []).length >= 33, r.stdout);
 });
 
 test('블랙박스 주소: 기본 표의 주소 ⊂ 앱 허용 목록(HOSTS) = 안드로이드 암호 없는 http 허용 목록', () => {
@@ -54,7 +54,7 @@ test('블랙박스 주소: 기본 표의 주소 ⊂ 앱 허용 목록(HOSTS) = �
   const allowed = [...nsc.matchAll(/<domain[^>]*>([\d.]+)<\/domain>/g)].map(m => m[1]);
   assert.deepEqual([...hosts].sort(), [...allowed].sort());
   const proto = fs.readFileSync(path.join(tmp, J, 'BlackboxProto.java'), 'utf8');
-  const used = [...proto.matchAll(/new Proto\("[^"]+", "[^"]+", "([\d.]+)"/g)].map(m => m[1]);
+  const used = [...proto.matchAll(/new Proto\("[^"]+", "[^"]+", "([\d.]+)"/g), ...proto.matchAll(/hisi\("[^"]+", "([\d.]+)"\)/g)].map(m => m[1]);
   assert.ok(used.length >= 6);
   for (const h of used) assert.ok(hosts.includes(h), h + ' 가 허용 목록에 없어요');
 });
@@ -76,4 +76,41 @@ test('영상 이름에서 시각 읽기: 칩 회사마다 다른 이름 모양',
   assert.equal(at('clip.mp4', { t: Date.UTC(2026, 11, 12, 1, 0, 0) }), 'Normal F 2026-12-12T10:00:00'); // 이름에 시각 없으면 목록 시각
   const pick = H.clipsForEvents([{ name: 'REC_261212-101010F.MOV', folder: 'Normal', src: '/SD/DCIM/F/REC_261212-101010F.MOV' }], [{ t: Date.UTC(2026, 11, 12, 1, 10, 30) }], 0);
   assert.equal(pick.length, 1); assert.equal(pick[0].src, '/SD/DCIM/F/REC_261212-101010F.MOV');
+});
+
+test('위험 순간 앞뒤 15초: 걸치는 파일과 자를 구간 (1분 파일 경계면 두 파일)', () => {
+  global.window = global; require('../hazard.js');
+  const H = global.GolmokHazard;
+  const files = [
+    { name: 'REC_261212-101000F.MOV', folder: 'Normal', src: '/SD/DCIM/F/REC_261212-101000F.MOV' },
+    { name: 'REC_261212-101100F.MOV', folder: 'Normal', src: '/SD/DCIM/F/REC_261212-101100F.MOV' },
+    { name: 'REC_261212-101200F.MOV', folder: 'Normal', src: '/SD/DCIM/F/REC_261212-101200F.MOV' }
+  ];
+  const at = (h, m, s) => Date.UTC(2026, 11, 12, h - 9, m, s);
+  // 한가운데 (10:10:30): 한 파일, 15~45초
+  let c = H.clipCutsForEvents(files, [{ id: 7, t: at(10, 10, 30) }], 0, 15000);
+  assert.deepEqual(c.map(x => [x.name, x.from, x.to, x.ev]), [['REC_261212-101000F.MOV', 15000, 45000, 7]]);
+  assert.equal(c[0].src, '/SD/DCIM/F/REC_261212-101000F.MOV');
+  // 경계 근처 (10:10:55): 앞 파일 40~60초 + 뒤 파일 0~10초
+  c = H.clipCutsForEvents(files, [{ id: 8, t: at(10, 10, 55) }], 0, 15000);
+  assert.deepEqual(c.map(x => [x.name, x.from, x.to]), [['REC_261212-101000F.MOV', 40000, 60000], ['REC_261212-101100F.MOV', 0, 10000]]);
+  // 블랙박스 시계가 30초 빠름 → 블랙박스 기준 10:11:25
+  c = H.clipCutsForEvents(files, [{ id: 9, t: at(10, 10, 55) }], 30000, 15000);
+  assert.deepEqual(c.map(x => [x.name, x.from, x.to]), [['REC_261212-101100F.MOV', 10000, 40000]]);
+  // 목록에 없는 시각
+  assert.equal(H.clipCutsForEvents(files, [{ id: 1, t: at(9, 0, 0) }], 0, 15000).length, 0);
+});
+
+test('블랙박스 녹화: 멈추면 끝날 때 꼭 재개, 못 켜면 화면에 크게 알림', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bbresume-'));
+  execFileSync('tar', ['xzf', path.join(root, 'android.tar.gz'), '-C', tmp]);
+  const j = fs.readFileSync(path.join(tmp, 'android/app/src/main/java/kr/golmok/rider/Blackbox.java'), 'utf8');
+  const endFn = j.slice(j.indexOf('public static String end('), j.indexOf('private static String beginQ('));
+  assert.ok(endFn.indexOf('BlackboxHttp.resume(') < endFn.indexOf('releaseLocked()'), '연결을 놓기 전에 재개');
+  assert.match(endFn, /o\.put\("resumed", rs\.ok\)/);
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const fin = app.slice(app.indexOf('async function withBlackbox('), app.indexOf('async function maybeOfferBlackbox('));
+  assert.match(fin, /finally \{[\s\S]*Android\.blackboxEnd\(\)[\s\S]*ended\.resumed === false[\s\S]*await ask\(/);
+  const priv = fs.readFileSync(path.join(root, 'privacy.html'), 'utf8');
+  assert.match(priv, /id="blackbox">9\. 블랙박스 영상/);
 });

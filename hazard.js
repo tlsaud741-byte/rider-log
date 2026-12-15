@@ -273,6 +273,35 @@
     return picked;
   }
 
+  /* 위험 순간 앞뒤 padMs(기본 15초) 구간이 걸치는 블랙박스 파일과, 그 파일 안에서 자를 구간(ms).
+     블랙박스 파일은 보통 1분짜리라 위험 순간이 파일 경계 근처면 앞뒤 두 파일이 같이 나온다.
+     skewMs = 블랙박스 시계 − 휴대폰 시계. */
+  function clipCutsForEvents(files, events, skewMs, padMs) {
+    var skew = typeof skewMs === 'number' && isFinite(skewMs) ? skewMs : 0;
+    var pad = typeof padMs === 'number' && padMs > 0 ? padMs : 15000;
+    var ranges = clipRanges(files || []);
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < (events || []).length; i++) {
+      var ev = events[i];
+      if (!ev || typeof ev.t !== 'number') continue;
+      var when = ev.t + skew;
+      var a = when - pad, b = when + pad;
+      for (var j = 0; j < ranges.length; j++) {
+        var c = ranges[j];
+        if (b <= c.start || a >= c.end) continue;
+        var from = Math.max(0, a - c.start), to = Math.max(from + 1000, Math.min(b, c.end) - c.start);
+        var key = c.folder + '/' + c.name + '/' + (ev.id == null ? i : ev.id);
+        if (seen[key]) continue;
+        seen[key] = true;
+        var o = { name: c.name, folder: c.folder, cam: c.cam, start: c.start, end: c.end, ev: ev.id == null ? null : ev.id, from: Math.round(from), to: Math.round(to) };
+        if (c.src) o.src = c.src;
+        out.push(o);
+      }
+    }
+    return out;
+  }
+
   function askedDays(value) {
     if (Array.isArray(value)) {
       var out = [];
@@ -785,6 +814,7 @@
     parseClipName: parseClipName,
     clipRanges: clipRanges,
     clipsForEvents: clipsForEvents,
+    clipCutsForEvents: clipCutsForEvents,
     askedOnDay: askedOnDay,
     markAsked: markAsked,
     dropAsked: dropAsked,

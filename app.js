@@ -506,12 +506,14 @@ async function patchTrip(extra) {
 async function linkClips(events, saved, catalog) {
   for (const ev of events) {
     if (ev.id == null) continue;
-    const hit = GolmokHazard.clipsForEvents(catalog && catalog.length ? catalog : saved, [ev], bbSkewMem);
-    const clips = [];
-    for (const h of hit) {
-      const s = saved.find(x => x.name === h.name && (x.folder || 'Normal') === h.folder);
-      if (!s) continue;
-      clips.push({ name: h.name, folder: h.folder, path: s.path || '', bytes: s.bytes || 0 });
+    // 잘라 받은 영상은 어느 위험 순간 것인지(ev) 알고 있다
+    let clips = saved.filter(x => x.ev === ev.id).map(s => ({ name: s.name, folder: s.folder || 'Normal', path: s.path || '', bytes: s.bytes || 0, from: s.from, to: s.to }));
+    if (!clips.length) {
+      const hit = GolmokHazard.clipsForEvents(catalog && catalog.length ? catalog : saved, [ev], bbSkewMem);
+      for (const h of hit) {
+        const s = saved.find(x => x.name === h.name && (x.folder || 'Normal') === h.folder);
+        if (s) clips.push({ name: h.name, folder: h.folder, path: s.path || '', bytes: s.bytes || 0 });
+      }
     }
     if (clips.length) await put('bumps', { ...ev, clips });
   }
@@ -540,7 +542,7 @@ function showBbSteps(p) {
     + (p.raw ? '<pre class="bbRaw">' + esc(p.raw) + '</pre>' : '')
     + '<p class="mut">블랙박스 칩 회사별 연결 방식을 차례로 시도해 맞는 것을 써요. 이 테스트는 파일을 받거나 지우지 않아요.</p>';
 }
-async function withBlackbox(download, events, day) {
+async function withBlackbox(download, events, day, test) {
   if (S.rec || nstat().rec) { toast('기록 중에는 블랙박스에 연결하지 않아요.', 5000); return null; }
   show('data');
   const box = $('#bbSteps');
@@ -560,16 +562,23 @@ async function withBlackbox(download, events, day) {
       return begun;
     }
     if (!download) return begun;
-    const files = GolmokHazard.clipsForEvents(begun.files || [], events || [], bbSkewMem);
+    if (test) {
+      // 가상 폰 시험: 목록의 첫 영상 시작 20초 뒤를 위험 순간으로 친다 (기록은 건드리지 않음)
+      const r = GolmokHazard.clipRanges(begun.files || [])[0];
+      events = r ? [{ id: null, t: r.start + 20000 - (bbSkewMem || 0) }] : [];
+    }
+    // 위험 순간 앞뒤 15초가 걸치는 파일만 (경계면 앞뒤 두 파일), 자르기는 폰에서
+    const files = GolmokHazard.clipCutsForEvents(begun.files || [], events || [], bbSkewMem, 15000);
     if (!files.length) {
       toast('그 시각의 영상 파일이 목록에 없어요.', 5000);
-      await patchTrip({ bbFail: true, bbDone: false, bbFailDay: failDay });
+      if (!test) await patchTrip({ bbFail: true, bbDone: false, bbFailDay: failDay });
       return begun;
     }
     await new Promise(r => setTimeout(r, 30));
     let pulled;
-    try { pulled = JSON.parse(Android.blackboxPull(JSON.stringify(files.map(f => ({ name: f.name, folder: f.folder, src: f.src || '' }))))); }
+    try { pulled = JSON.parse(Android.blackboxPull(JSON.stringify(files.map(f => ({ name: f.name, folder: f.folder, src: f.src || '', ev: f.ev, from: f.from, to: f.to }))))); }
     catch (e) { pulled = { ok: false, saved: [], error: '받기 실패' }; }
+    if (test) { toast('시험: ' + (pulled.saved || []).length + '개 잘라 받음', 6000); return begun; }
     if (pulled.saved && pulled.saved.length) await linkClips(events, pulled.saved, begun.files || []);
     if (!pulled.ok) {
       toast(pulled.error || '영상을 받지 못했어요.', 6000);
@@ -580,9 +589,14 @@ async function withBlackbox(download, events, day) {
     }
     return begun;
   } finally {
-    try { Android.blackboxEnd(); } catch (e) { }
+    // 블랙박스 녹화를 멈췄으면 여기서 다시 켠다 (실패·중단 때도). 못 켰으면 크게 알린다.
+    let ended = null;
+    try { ended = JSON.parse(Android.blackboxEnd() || '{}'); } catch (e) { }
     if ($('#bbPass') && bbKnown()) $('#bbPass').value = '';
     paintBbExtra();
+    if (ended && ended.resumed === false) {
+      await ask('⚠️ 블랙박스 녹화 확인', (ended.resumeError || '블랙박스 녹화를 다시 켜지 못했을 수 있어요.') + '\n블랙박스 화면이나 불빛으로 녹화 중인지 꼭 확인해 주세요.', '확인했어요', '닫기');
+    }
   }
 }
 async function maybeOfferBlackbox(day) {
@@ -598,7 +612,7 @@ async function maybeOfferBlackbox(day) {
     toast('블랙박스(' + known + ')에 알아서 붙어 위험 순간 영상을 가져와요.', 6000);
   } else {
     // 처음 한 번만: 비밀번호를 받고 붙는다. 성공하면 다음부터는 묻지 않는다.
-    const pass = await askText('블랙박스 처음 연결', GolmokHazard.offerLine(k, bumps.length, today()) + '\n\n블랙박스 와이파이 비밀번호를 한 번만 넣어 주세요. 다음 화면에서 블랙박스 와이파이를 고르면, 다음부터는 기록을 끝내면 알아서 붙어요.', '연결할게요', '다음에', '비밀번호 (없으면 비워 두세요)');
+    const pass = await askText('블랙박스 처음 연결', GolmokHazard.offerLine(k, bumps.length, today()) + '\n\n[블랙박스 영상 동의] 운행을 끝낸 뒤 블랙박스 와이파이에 잠깐 붙어 위험 순간 앞뒤 약 15초 영상만 받아요. 읽는 동안 블랙박스 녹화가 잠깐 멈출 수 있고, 끝나면 다시 켜요. 영상은 이 폰에서 얼굴·번호판을 모자이크하고 원본은 이 폰에만 남아요 (개인정보 처리방침 9번).\n\n동의하면 블랙박스 와이파이 비밀번호를 한 번만 넣어 주세요. 다음 화면에서 블랙박스 와이파이를 고르면, 다음부터는 기록을 끝내면 알아서 붙어요.', '동의하고 연결', '다음에', '비밀번호 (없으면 비워 두세요)');
     await patchTrip({ bbAsked: k });
     if (pass == null) return;
     if ($('#bbPass')) $('#bbPass').value = pass;
@@ -2026,6 +2040,8 @@ $('#wipe').onclick = async () => {
 try { localStorage.removeItem('bbPass'); } catch (e) { }
 // 가상 폰 시험용 (앱이 시험 신호를 받으면 부름): '블랙박스 연결 테스트'를 누른 것과 같다
 window.bbTestFromIntent = () => { show('data'); const b = $('#bbTest'); if (b && !b.disabled) b.click(); };
+// 가상 폰 시험용: 목록을 읽고 첫 영상의 한 순간 앞뒤 15초를 실제로 받아 자르기까지 (기록은 건드리지 않음)
+window.bbPullTestFromIntent = async () => { if ($('#bbTest')) $('#bbTest').disabled = true; try { await withBlackbox(true, [], null, true); } finally { if ($('#bbTest')) $('#bbTest').disabled = false; } };
 if ($('#bbTest')) $('#bbTest').onclick = async () => {
   $('#bbTest').disabled = true;
   $('#bbSteps').textContent = '확인하는 중… 휴대폰 안내가 뜨면 허용해 주세요.';
@@ -2418,7 +2434,7 @@ paintConsent();
 /* ---------- 시작 ---------- */
 // 앱 버전: 화면·기능을 바꿔 새로 내놓을 때마다 1씩 올려요 (sw.js 의 '// 앱 버전' 도 같이. 시험이 확인해요)
 // 안드로이드 versionName 은 '앱 버전.빌드 번호'. APP_BUILD 는 앱 파일을 만들 때 빌드 번호로 바뀌어요 (웹앱은 0).
-const APP_VER = 9, APP_BUILD = 0;
+const APP_VER = 10, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 (async () => {
   const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;

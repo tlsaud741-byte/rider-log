@@ -15,7 +15,10 @@ bad(){ echo "FAIL $1" | tee -a "$LOG"; }
 shot(){ adb exec-out screencap -p > "$OUT/$1.png"; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-python3 "$HERE/fake_dashcams.py" > "$OUT/bb-fake-server.txt" 2>&1 &
+# 60초짜리 진짜 영상 (1초마다 키프레임) — 앞뒤 15초 자르기 시험용
+VID="$(mktemp -d)/bbsim.mp4"
+ffmpeg -loglevel error -f lavfi -i testsrc=size=320x240:rate=15 -t 60 -c:v libx264 -pix_fmt yuv420p -g 15 -movflags +faststart "$VID" && ok "시험 영상 60초 만듦" || bad "시험 영상 못 만듦"
+BBSIM_VIDEO="$VID" python3 "$HERE/fake_dashcams.py" > "$OUT/bb-fake-server.txt" 2>&1 &
 FAKE=$!
 trap 'kill $FAKE 2>/dev/null' EXIT
 sleep 2
@@ -75,7 +78,42 @@ for fam in ait novatek hisi yizhi amba; do
   picked=$(echo "$got" | grep -oE 'picked=[a-z0-9]+' | cut -d= -f2); files=$(echo "$got" | grep -oE 'files=[0-9]+' | cut -d= -f2)
   if [ "$picked" = "$fam" ] && [ "${files:-0}" = "${WANT[$fam]}" ]; then ok "블랙박스 $fam: 방식 맞춤, 영상 $files개"; else bad "블랙박스 $fam: picked=${picked:-?} files=${files:-?} (기대 $fam ${WANT[$fam]})"; fi
   adb shell input swipe 540 1600 540 900 600; sleep 1; shot 22-bb-$n-$fam-steps
+  # 녹화를 멈추는 칩은 끝나면 다시 켜져 있어야 한다
+  if [ "$fam" = novatek ] || [ "$fam" = hisi ]; then
+    last=$(grep "^STATE $fam " "$OUT/bb-fake-server.txt" | tail -1)
+    echo "$fam state: $last" >> "$R"
+    echo "$last" | grep -q "rec=1" && ok "블랙박스 $fam: 목록 읽은 뒤 녹화 다시 켜짐" || bad "블랙박스 $fam: 녹화가 꺼진 채 ($last)"
+  fi
 done
+
+# 실제로 받아 앞뒤 15초 자르기 (녹화를 멈추는 두 칩): 목록의 첫 영상 20초 지점을 위험 순간으로 친다
+for fam in novatek hisi ait; do
+  adb shell iptables -t nat -F BBSIM
+  adb shell iptables -t nat -A BBSIM -d ${IP[$fam]} -p tcp --dport 80 -j DNAT --to-destination 10.0.2.2:${PORT[$fam]}
+  adb logcat -c
+  adb shell am start -n $PKG/.MainActivity --ez bbPullTest true >/dev/null
+  res=""
+  for i in $(seq 1 75); do
+    sleep 2
+    res=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'resume ok=.*' | tail -1)
+    [ -n "$res" ] && break
+    adb logcat -d -s BBPROTO:I 2>/dev/null | grep -q 'picked=none' && break
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 || continue
+    tapText '^(Connect|연결)$' >> "$R" && continue
+  done
+  sleep 3; shot 23-bb-pull-$fam
+  trim=$(adb logcat -d -s BBPULL:I 2>/dev/null | grep -o 'trim .*' | tail -2 | tr '\n' ' ')
+  echo "pull $fam: $trim | ${res:-재개 로그 없음}" >> "$R"
+  echo "$trim" | grep -q "ok=true" && ok "블랙박스 $fam: 받아서 앞뒤 15초 잘라 냄 ($trim)" || bad "블랙박스 $fam: 자르기 실패 ($trim)"
+  if [ "$fam" = ait ]; then
+    echo "$res" | grep -qE "ok=skip" && ok "블랙박스 ait: 녹화를 멈추지 않는 칩 (재개할 것 없음)" || bad "블랙박스 ait: $res"
+  else
+    last=$(grep "^STATE $fam " "$OUT/bb-fake-server.txt" | tail -1)
+    echo "$res" | grep -q "ok=true" && echo "$last" | grep -q "rec=1" && ok "블랙박스 $fam: 받은 뒤 녹화 재개 확인 ($last)" || bad "블랙박스 $fam: 녹화 재개 실패 ($res / $last)"
+  fi
+done
+adb shell ls -l /sdcard/Android/data/$PKG/files/blackbox/*/ 2>/dev/null >> "$R"
+adb shell ls -l /sdcard/Android/data/$PKG/files/bbfull/*/ 2>/dev/null | head -5 >> "$R"
 adb shell iptables -t nat -F BBSIM
 grep -E "^(ait|novatek|hisi|yizhi|amba) " "$OUT/bb-fake-server.txt" | head -80 > "$OUT/bb-fake-hits.txt"
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/bb-crash.txt"
