@@ -71,3 +71,12 @@ test('지도·날씨 키는 저장소 코드에 넣지 않는다 (앱 만들 때
   assert.match(wf, /secrets\.VW_KEY/);
   assert.match(wf, /secrets\.WX_KEY/);
 });
+
+test('동의 도우미(consentOk/consentLive)는 전송 코드가 로드 중에 부르기 전에 만들어진다', () => {
+  // 전송 설정이 저장된 폰에서 consentLive 를 나중에 만들어 앱 전체가 멈추고 REC 가 "초기화 전 접근" 오류를 냈다.
+  const app = read('app.js');
+  const at = n => app.indexOf('const ' + n + ' =');
+  assert.ok(at('consentLive') > 0 && at('consentOk') > 0);
+  assert.ok(at('consentLive') < at('liveOn'), 'consentLive 가 liveOn 보다 먼저 만들어져야 해요');
+  assert.ok(at('consentOk') < app.indexOf('liveSet(liveOn()'), 'consentOk 가 로드 중 실행되는 전송 코드보다 먼저여야 해요');
+});

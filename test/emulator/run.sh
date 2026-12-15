@@ -77,6 +77,9 @@ tap "지도" 0.70 0.93; sleep 5; shot 02m-map-norec
 adb shell input tap 700 330; sleep 3; shot 02n-map-me-btn
 tap "운행" 0.5 0.93; shot 03-rec; dump 03-rec
 tap "REC" 0.5 0.565; sleep 8; shot 04-rec-on; dump 04-rec-on
+# 영구 검사: REC 를 누르면 기록이 정말 시작돼야 한다 (기록 서비스가 떠 있고, 앱 화면에 '초기화 전 접근'·'시작 실패' 오류가 없어야 함)
+if adb shell dumpsys activity services $PKG 2>/dev/null | grep -q "RecService"; then ok "REC 누르면 기록 서비스가 뜸"; else bad "REC 눌러도 기록 서비스가 안 뜸 (시작 실패?)"; fi
+if adb logcat -d 2>/dev/null | grep -iE "before initialization|시작 실패|is not defined" | grep -qiE "chromium|console"; then bad "앱 화면 코드 오류(초기화 전 접근 등)"; else ok "앱 화면 코드 오류 없음"; fi
 adb shell input swipe 540 1500 540 500 550; sleep 2; shot 04b-rec-scrolled
 tap "일시정지" 0.5 0.535; sleep 2; shot 05-paused; dump 05-paused
 tap "다시 시작" 0.5 0.535; sleep 2; shot 06-resumed; dump 06-resumed

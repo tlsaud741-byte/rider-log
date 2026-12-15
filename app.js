@@ -2284,6 +2284,11 @@ setInterval(() => { if (document.visibilityState === 'visible' && $('#clipCard')
 /* 실시간 전송(시험용): 운행 중 1분마다 새 기록을 사용자의 비공개 GitHub 저장소로 보낸다. 수입·사진·메모 제외.
    localStorage liveRepo(owner/name), liveTok(토큰). 꺼도 기록은 그대로. */
 const LIVE = { cur: 0, trip: null, seq: 0, busy: false };
+// 동의 도우미는 아래 전송 코드가 로드 중에 부르므로 먼저 만든다 (뒤에 두면 '초기화 전 접근' 오류로 앱 전체가 멈췄다)
+const CONSENT_V = 1;
+const consentGet = () => { try { return JSON.parse(localStorage.getItem('consent') || 'null') || {}; } catch (e) { return {}; } };
+const consentOk = () => consentGet().loc === true;
+const consentLive = () => consentGet().loc === true && consentGet().live === true;
 const liveOn = () => !!(localStorage.getItem('liveRepo') && localStorage.getItem('liveTok')) && consentLive(); // 전송 동의가 있어야만 보낸다 (동의 철회·미동의면 꺼짐)
 const liveSet = m => { const e = $('#liveSt'); if (e) e.textContent = m; };
 const liveR = v => typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v;
@@ -2328,10 +2333,6 @@ setTimeout(() => { doorBackfill().catch(() => { }); }, 4000);
 /* ---------- 첫 실행 시작 화면 · 위치정보 동의 ----------
    localStorage onbDone=1(안내를 봤음), consent={v,t,loc,live,wt}. 동의 철회 뒤에는 loc=false 라서 운행 기록을 못 켜고, 켜려 하면 이 안내의 동의 쪽이 다시 떠요.
    안드로이드는 동의 전에 권한 창을 띄우지 않는다(앱 쪽 onbDone 표시가 있을 때만 시작할 때 묻고, 여기서는 askPerms 로 묻는다). */
-const CONSENT_V = 1;
-const consentGet = () => { try { return JSON.parse(localStorage.getItem('consent') || 'null') || {}; } catch (e) { return {}; } };
-const consentOk = () => consentGet().loc === true;
-const consentLive = () => consentGet().loc === true && consentGet().live === true;
 function consentSet(loc, live) {
   const old = consentGet();
   const c = { v: CONSENT_V, t: loc ? (old.loc ? old.t : Date.now()) : (old.t || 0), loc: !!loc, live: !!(loc && live) };
@@ -2417,7 +2418,7 @@ paintConsent();
 /* ---------- 시작 ---------- */
 // 앱 버전: 화면·기능을 바꿔 새로 내놓을 때마다 1씩 올려요 (sw.js 의 '// 앱 버전' 도 같이. 시험이 확인해요)
 // 안드로이드 versionName 은 '앱 버전.빌드 번호'. APP_BUILD 는 앱 파일을 만들 때 빌드 번호로 바뀌어요 (웹앱은 0).
-const APP_VER = 8, APP_BUILD = 0;
+const APP_VER = 9, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 (async () => {
   const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
