@@ -75,7 +75,8 @@ adb shell input swipe 540 600 540 2000 300; adb shell input swipe 540 600 540 20
 # 내 위치 점: 기록 안 하는 상태로 지도 탭을 열고, 버튼(전체 보기 옆)도 눌러 본다
 tap "지도" 0.70 0.93; sleep 5; shot 02m-map-norec
 adb shell input tap 700 330; sleep 3; shot 02n-map-me-btn
-tap "운행" 0.5 0.93; shot 03-rec; dump 03-rec
+tap "운행" 0.5 0.915; shot 03-rec; dump 03-rec
+adb shell input tap 540 2195; sleep 3; shot 03-rec-b
 tap "REC" 0.5 0.565; sleep 8; shot 04-rec-on; dump 04-rec-on
 # 영구 검사: REC 를 누르면 기록이 정말 시작돼야 한다 (기록 서비스가 떠 있고, 앱 화면에 '초기화 전 접근'·'시작 실패' 오류가 없어야 함)
 if adb shell dumpsys activity services $PKG 2>/dev/null | grep -q "RecService"; then ok "REC 누르면 기록 서비스가 뜸"; else bad "REC 눌러도 기록 서비스가 안 뜸 (시작 실패?)"; fi
