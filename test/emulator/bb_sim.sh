@@ -23,7 +23,7 @@ FAKE=$!
 trap 'kill $FAKE 2>/dev/null' EXIT
 sleep 2
 
-adb root >/dev/null 2>&1; sleep 3; adb wait-for-device
+adb root >/dev/null 2>&1; sleep 3; timeout 90 adb wait-for-device || { bad "가상 폰이 꺼져 블랙박스 시험 못 함"; exit 0; }
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION NEARBY_WIFI_DEVICES; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
 adb shell settings put secure location_mode 3 2>/dev/null
 adb shell cmd wifi status 2>/dev/null | head -5 >> "$R"
