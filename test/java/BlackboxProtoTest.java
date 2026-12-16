@@ -7,6 +7,7 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
+import java.net.URLDecoder;
 
 /**
  * 칩 회사별 가짜 블랙박스 서버를 띄우고, 앱이 '차례로 두드려 보기'로 맞는 방식을 고르고 목록을 읽고 영상을 받는지 본다.
@@ -51,7 +52,7 @@ public class BlackboxProtoTest {
         return b.append("</").append(prop).append(">\n").toString();
     }
 
-    static BlackboxProto.Proto at(BlackboxProto.Proto p, int port) { return new BlackboxProto.Proto(p.id, p.name, "127.0.0.1", port, p.lists, p.sign == null ? "" : p.sign.pattern()); }
+    static BlackboxProto.Proto at(BlackboxProto.Proto p, int port) { return p.at(p.id, "127.0.0.1", port); }
     static BlackboxProto.Proto def(String id) { for (BlackboxProto.Proto p : BlackboxProto.defaults()) if (p.id.equals(id)) return p; throw new RuntimeException(id); }
     static int deadPort() throws Exception { ServerSocket ss = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")); int p = ss.getLocalPort(); ss.close(); return p; }
     static BlackboxHttp.Maker maker = p -> { BlackboxHttp h = new BlackboxHttp(p.host, p.base(), u -> (HttpURLConnection) u.openConnection(Proxy.NO_PROXY)); h.connectMs = 1500; h.readMs = 1500; h.listDeadlineMs = 3000; h.saveDeadlineMs = 3000; return h; };
@@ -96,25 +97,72 @@ public class BlackboxProtoTest {
           File f = httpFor(sc).saveEntry(tmp(), e0);
           check(f != null && f.length() == 4000 && f.getName().equals("REC_261212-100000F.MOV"), "AIT: 경로 그대로 영상 받음 (.MOV)");
           s.stop(0); }
-        // 2) 노바텍 계열: cmd=3015 XML, FPATH A:\Novatek\Movie\..., RO = 이벤트. 앞 자리(AIT)는 꺼져 있음
+        // 2) 노바텍 계열 (상태가 있는 가짜): 3015 는 재생 모드(3001 par=2)에서만, 녹화는 2001 로 멈추고 켬
         { String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<LIST>\n<ALLFile><File>\n<NAME>2026_1212_101010_001F.MP4</NAME>\n<FPATH>A:\\Novatek\\Movie\\2026_1212_101010_001F.MP4</FPATH>\n<SIZE>4000</SIZE>\n<TIMECODE>1234</TIMECODE>\n<TIME>2026/12/12 10:11:10</TIME>\n<ATTR>32</ATTR></File>\n</ALLFile>\n<ALLFile><File>\n<NAME>2026_1212_101110_002F.MP4</NAME>\n<FPATH>A:\\Novatek\\Movie\\RO\\2026_1212_101110_002F.MP4</FPATH>\n<SIZE>4000</SIZE>\n<TIME>2026/12/12 10:12:10</TIME>\n<ATTR>33</ATTR></File>\n</ALLFile>\n<ALLFile><File>\n<NAME>2026_1212_101010_001F.JPG</NAME>\n<FPATH>A:\\Novatek\\Photo\\2026_1212_101010_001F.JPG</FPATH>\n</File></ALLFile>\n</LIST>\n";
           Set<String> vids = new HashSet<>(Arrays.asList("/Novatek/Movie/2026_1212_101010_001F.MP4", "/Novatek/Movie/RO/2026_1212_101110_002F.MP4"));
-          HttpServer s = fake(vids, new HashMap<>(), x -> { if ("3015".equals(q(x).get("cmd"))) send(x, 200, xml.getBytes(StandardCharsets.UTF_8), "text/xml"); else text(x, 404, "no"); });
+          boolean[] rec = { true }; int[] mode = { 0 }; List<String> seq = new ArrayList<>(); String[] clk = new String[2];
+          HttpServer s = fake(vids, new HashMap<>(), x -> {
+              Map<String, String> m = q(x); String cmd = m.get("cmd"); seq.add(cmd + (m.containsKey("par") ? "/" + m.get("par") : ""));
+              String st = "0";
+              if ("2001".equals(cmd)) rec[0] = "1".equals(m.get("par"));
+              else if ("3001".equals(cmd)) mode[0] = Integer.parseInt(m.getOrDefault("par", "0"));
+              else if ("3015".equals(cmd)) { if (mode[0] == 2 && !rec[0]) { send(x, 200, xml.getBytes(StandardCharsets.UTF_8), "text/xml"); return; } st = "-22"; }
+              else if ("3005".equals(cmd)) clk[0] = URLDecoder.decode(m.getOrDefault("str", ""), "UTF-8");
+              else if ("3006".equals(cmd)) clk[1] = URLDecoder.decode(m.getOrDefault("str", ""), "UTF-8");
+              else if ("3014".equals(cmd)) st = rec[0] && mode[0] == 0 ? "0" : "-1";
+              else if (!"3016".equals(cmd)) { text(x, 404, "no"); return; }
+              send(x, 200, ("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<Function>\n<Cmd>" + cmd + "</Cmd>\n<Status>" + st + "</Status>\n</Function>").getBytes(), "text/xml");
+          });
           BlackboxHttp.Scan sc = run("novatek", s);
-          check(sc.proto != null && sc.proto.id.equals("novatek") && sc.tried.get(0).startsWith("ait"), "노바텍: AIT 실패 뒤 두 번째로 맞춤 " + sc.tried);
+          check(sc.proto != null && sc.proto.id.equals("novatek") && sc.tried.get(0).startsWith("ait") && sc.stopped && !rec[0], "노바텍: AIT 실패 뒤 맞춤, 녹화 멈춤 " + sc.tried);
+          check(seq.subList(0, 4).equals(Arrays.asList("3016", "2001/0", "3001/2", "3015")), "노바텍: 3016 → 2001 par=0 → 3001 par=2 → 3015 순서 " + seq);
           check(sc.files.size() == 2 && sc.files.get(1).folder.equals("GSR") && sc.files.get(0).path.equals("/Novatek/Movie/2026_1212_101010_001F.MP4"), "노바텍: 영상 2개(사진 뺌), RO 폴더 = 이벤트, A:\\ 경로를 주소로 바꿈");
           File f = httpFor(sc).saveEntry(tmp(), sc.files.get(1));
           check(f != null && f.length() == 4000, "노바텍: 이벤트 영상 받음");
+          BlackboxHttp.Resume r = BlackboxHttp.resume(httpFor(sc), sc.proto, sc.stopped, "2026-12-16", "10:20:30");
+          int n = seq.size();
+          check(r.ok && rec[0] && mode[0] == 0 && seq.subList(n - 5, n).equals(Arrays.asList("3005", "3006", "3001/0", "2001/1", "3014")), "노바텍: 시계(3005→3006) → 3001 par=0 → 2001 par=1 → 3014 확인 " + seq.subList(n - 5, n));
+          check("2026-12-16".equals(clk[0]) && "10:20:30".equals(clk[1]), "노바텍: 시계를 폰 시각으로 맞춤");
           s.stop(0); }
-        // 3) 하이실리콘 계열: 세미콜론 글
-        { String body = "sd//norm/2026_1212_101010_0001.MP4;sd//norm/2026_1212_101110_0002.MP4;";
+        // 2b) 노바텍: 녹화 재개가 안 되면(2001 오류) 실패로 알림 (화면이 크게 알림)
+        { HttpServer s = fake(new HashSet<>(), new HashMap<>(), x -> { String cmd = q(x).get("cmd"); String st = "2001".equals(cmd) && "1".equals(q(x).get("par")) ? "-5" : "0";
+              send(x, 200, ("<Function><Cmd>" + cmd + "</Cmd><Status>" + st + "</Status></Function>").getBytes(), "text/xml"); });
+          BlackboxHttp.Scan sc = run("novatek", s);
+          BlackboxHttp.Resume r = BlackboxHttp.resume(httpFor(sc), sc.proto, sc.stopped, null, null);
+          check(sc.stopped && !r.ok, "노바텍: 녹화 재개 실패를 알아챔 " + r.log);
+          s.stop(0); }
+        // 3) 하이실리콘·고케 계열: 녹화 중엔 목록이 -2222 → stop 뒤 다시, 끝나면 start + getworkstate
+        { boolean[] rec = { true }; List<String> seq = new ArrayList<>();
+          String body = "sd//norm/2026_1212_101010_0001.MP4;sd//norm/2026_1212_101110_0002.MP4;";
           String emr = "sd//emr/2026_1212_101040_0003.MP4;";
           Set<String> vids = new HashSet<>(Arrays.asList("/sd/norm/2026_1212_101010_0001.MP4", "/sd/emr/2026_1212_101040_0003.MP4"));
-          HttpServer s = fake(vids, new HashMap<>(), x -> { String d = q(x).get("-dir"); if ("norm".equals(d)) text(x, 200, body); else if ("emr".equals(d)) text(x, 200, emr); else text(x, 404, "no"); });
+          HttpServer s = fake(vids, new HashMap<>(), x -> {
+              String path = x.getRequestURI().getPath(); Map<String, String> m = q(x);
+              String name = path.substring(path.lastIndexOf('/') + 1); seq.add(name + (m.containsKey("-cmd") ? "/" + m.get("-cmd") : ""));
+              if (name.equals("getworkstate.cgi")) { text(x, 200, "var workstate=\"" + (rec[0] ? "NORM_REC" : "IDLE") + "\";\nSvrFuncResult=\"0\""); return; }
+              if (name.equals("workmodecmd.cgi")) { rec[0] = "start".equals(m.get("-cmd")); text(x, 200, "SvrFuncResult=\"0\""); return; }
+              if (name.equals("getdirfilelist.cgi")) {
+                  if (rec[0]) { text(x, 200, "SvrFuncResult=\"-2222\""); return; }
+                  String d = m.get("-dir"); text(x, 200, "norm".equals(d) ? body : "emr".equals(d) ? emr : "SvrFuncResult=\"-1\""); return;
+              }
+              text(x, 404, "no"); });
           BlackboxHttp.Scan sc = run("hisi", s);
-          check(sc.proto != null && sc.proto.id.equals("hisi") && sc.files.size() == 3 && sc.files.get(2).folder.equals("GSR"), "하이실리콘: 맞춤, 3개, emr = 이벤트");
+          check(sc.proto != null && sc.proto.id.equals("hisi") && sc.stopped && sc.files.size() == 3 && sc.files.get(2).folder.equals("GSR"), "하이실리콘: -2222 거절 → 녹화 멈추고 다시 읽어 3개, emr = 이벤트 " + seq);
           check(httpFor(sc).saveEntry(tmp(), sc.files.get(0)) != null, "하이실리콘: 영상 받음");
+          BlackboxHttp.Resume r = BlackboxHttp.resume(httpFor(sc), sc.proto, sc.stopped, "2026-12-16", "10:00:00");
+          check(r.ok && rec[0] && seq.get(seq.size() - 1).equals("getworkstate.cgi") && seq.get(seq.size() - 2).equals("workmodecmd.cgi/start"), "하이실리콘: -cmd=start 뒤 getworkstate 로 확인 " + seq);
           s.stop(0); }
+        // 3b) 하이실리콘: 녹화 중이 아니면 멈추지 않고 바로 읽음 (재개할 것도 없음)
+        { HttpServer s = fake(new HashSet<>(), new HashMap<>(), x -> { String path = x.getRequestURI().getPath();
+              if (path.endsWith("getworkstate.cgi")) text(x, 200, "SvrFuncResult=\"0\""); else if (path.endsWith("getdirfilelist.cgi")) text(x, 200, "sd//norm/2026_1212_101010_0001.MP4;"); else text(x, 404, "no"); });
+          BlackboxHttp.Scan sc = run("hisi", s);
+          check(sc.proto != null && !sc.stopped && sc.files.size() == 2 - 1, "하이실리콘: 녹화 중이 아니면 멈추지 않음");
+          check(BlackboxHttp.resume(httpFor(sc), sc.proto, sc.stopped, null, null).ok, "하이실리콘: 멈춘 적 없으면 재개도 안 함");
+          s.stop(0); }
+        // 3c) 하이실리콘을 와이파이 공유기 주소로도 시도 (주소가 허용 목록에 있을 때만)
+        { List<BlackboxProto.Proto> w = BlackboxProto.withGateway(BlackboxProto.defaults(), "192.168.169.1", Arrays.asList("192.168.169.1"));
+          check(w.get(0).id.equals("hisigw") && w.get(0).host.equals("192.168.169.1") && w.get(0).stops(), "하이실리콘: 공유기 주소 192.168.169.1 로도 시도");
+          check(BlackboxProto.withGateway(BlackboxProto.defaults(), "10.9.9.9", Arrays.asList("192.168.169.1")).size() == BlackboxProto.defaults().size(), "허용 안 된 공유기 주소는 시도 안 함"); }
         // 4) 이즈 계열: JSON
         { String js = "{\"result\":0,\"info\":[{\"folder\":\"loop\",\"count\":2,\"files\":[{\"name\":\"/mnt/card/video_front/20261212_101010_f.ts\",\"duration\":60,\"size\":4000,\"createtime\":1765501810,\"type\":2},{\"name\":\"/mnt/card/video_back/20261212_101010_r.ts\",\"size\":4000}]}]}";
           Set<String> vids = new HashSet<>(Arrays.asList("/mnt/card/video_front/20261212_101010_f.ts"));

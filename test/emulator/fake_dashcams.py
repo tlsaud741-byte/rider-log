@@ -6,6 +6,7 @@
 사용: fake_dashcams.py  (멈출 때까지 돔)
 """
 import json
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -18,7 +19,15 @@ HISI_N = ["sd//norm/2026_1212_101010_0001.MP4", "sd//norm/2026_1212_101110_0002.
 HISI_E = ["sd//emr/2026_1212_101040_0003.MP4"]
 YIZHI = ["/mnt/card/video_front/20261212_101010_f.ts", "/mnt/card/video_back/20261212_101010_r.ts"]
 AMBA = ["20261212_101010_F.MP4", "20261212_101110_F.MP4"]
-VIDEO = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 4000
+# 진짜 영상(가상 폰에서 앞뒤 15초 자르기 시험): BBSIM_VIDEO 에 60초 mp4 가 있으면 그것, 없으면 가짜 바이트
+_vp = os.environ.get("BBSIM_VIDEO", "")
+VIDEO = open(_vp, "rb").read() if _vp and os.path.exists(_vp) else b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 4000
+# 녹화를 멈추고 켜는 칩의 상태 (끝나면 녹화가 다시 켜졌는지 시험이 본다)
+STATE = {"novatek": {"rec": True, "mode": 0}, "hisi": {"rec": True}}
+
+
+def say_state(fam):
+    print("STATE", fam, " ".join(f"{k}={int(v)}" for k, v in STATE[fam].items()), flush=True)
 
 
 def ait_xml(prop, paths):
@@ -67,12 +76,34 @@ def make(family):
                 if p in AIT_N + AIT_E:
                     return self.send(200, VIDEO, "video/quicktime")
             elif family == "novatek":
-                if p == "/" and q.get("cmd") == "3015":
-                    return self.send(200, nova_xml(), "text/xml")
+                st = STATE["novatek"]
+                if p == "/" and "cmd" in q:
+                    cmd, par, status = q["cmd"], q.get("par"), "0"
+                    if cmd == "2001":
+                        st["rec"] = par == "1"; say_state("novatek")
+                    elif cmd == "3001":
+                        st["mode"] = int(par or 0); say_state("novatek")
+                    elif cmd == "3015":
+                        if st["mode"] == 2 and not st["rec"]:
+                            return self.send(200, nova_xml(), "text/xml")
+                        status = "-22"  # 재생 모드가 아니면 목록을 안 줌
+                    elif cmd == "3014":
+                        status = "0" if st["rec"] and st["mode"] == 0 else "-1"
+                    elif cmd not in ("3016", "3005", "3006"):
+                        return self.send(404, "no")
+                    return self.send(200, f'<?xml version="1.0" encoding="UTF-8" ?>\n<Function>\n<Cmd>{cmd}</Cmd>\n<Status>{status}</Status>\n</Function>', "text/xml")
                 if p in NOVA:
                     return self.send(200, VIDEO, "video/mp4")
             elif family == "hisi":
+                st = STATE["hisi"]
+                if p == "/cgi-bin/hisnet/getworkstate.cgi":
+                    return self.send(200, f'var workstate="{"NORM_REC" if st["rec"] else "IDLE"}";\nSvrFuncResult="0"')
+                if p == "/cgi-bin/hisnet/workmodecmd.cgi":
+                    st["rec"] = q.get("-cmd") == "start"; say_state("hisi")
+                    return self.send(200, 'SvrFuncResult="0"')
                 if p == "/cgi-bin/hisnet/getdirfilelist.cgi":
+                    if st["rec"]:
+                        return self.send(200, 'SvrFuncResult="-2222"')  # 녹화 중에는 거절
                     d = q.get("-dir")
                     if d == "norm":
                         return self.send(200, ";".join(HISI_N) + ";")
