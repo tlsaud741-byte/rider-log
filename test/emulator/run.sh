@@ -24,6 +24,13 @@ adb shell settings put global hide_error_dialogs 1
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb install -r "$APK" >/dev/null 2>&1 && ok "APK 설치" || { bad "APK 설치"; exit 1; }
+# 진단: 가상 폰이 기록 중 꺼지는 원인 찾기용 — 폰 로그 전체와 이 컴퓨터의 메모리·에뮬레이터 상태를 계속 남긴다
+adb logcat -c 2>/dev/null; adb logcat -v time -b main,system,crash > "$OUT/.logcat-all.txt" 2>&1 &
+LCAT=$!
+( while :; do echo "$(date +%T) $(free -m | awk 'NR==2{print "mem used="$3" free="$4" avail="$7}') emu=$(pgrep -f qemu-system >/dev/null && echo up || echo DOWN) adb=$(timeout 5 adb get-state 2>&1 | head -1)"; sleep 5; done ) > "$OUT/host-mon.txt" 2>&1 &
+HMON=$!
+diag_end(){ kill $LCAT $HMON 2>/dev/null; tail -4000 "$OUT/.logcat-all.txt" > "$OUT/logcat-tail.txt" 2>/dev/null; rm -f "$OUT/.logcat-all.txt"; sudo dmesg -T 2>/dev/null | tail -80 > "$OUT/dmesg.txt"; ls -la /tmp/android-runner 2>/dev/null > "$OUT/emu-crash-dir.txt"; }
+trap diag_end EXIT
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
 adb emu geo fix 126.9019 37.5663 2>/dev/null
 # 배터리 예외를 미리 켜 둔다 (처음 켤 때 묻는 창이 화면 누르기를 막지 않게, 운행 화면 배치도 늘 같게)
