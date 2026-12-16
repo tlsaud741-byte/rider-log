@@ -29,7 +29,7 @@ adb logcat -c 2>/dev/null; adb logcat -v time -b main,system,crash > "$OUT/.logc
 LCAT=$!
 ( while :; do echo "$(date +%T) $(free -m | awk 'NR==2{print "mem used="$3" free="$4" avail="$7}') emu=$(pgrep -f qemu-system >/dev/null && echo up || echo DOWN) adb=$(timeout 5 adb get-state 2>&1 | head -1)"; sleep 5; done ) > "$OUT/host-mon.txt" 2>&1 &
 HMON=$!
-diag_end(){ kill $LCAT $HMON 2>/dev/null; tail -4000 "$OUT/.logcat-all.txt" > "$OUT/logcat-tail.txt" 2>/dev/null; rm -f "$OUT/.logcat-all.txt"; sudo dmesg -T 2>/dev/null | tail -80 > "$OUT/dmesg.txt"; ls -la /tmp/android-runner 2>/dev/null > "$OUT/emu-crash-dir.txt"; }
+diag_end(){ kill $LCAT $HMON 2>/dev/null; tail -4000 "$OUT/.logcat-all.txt" > "$OUT/logcat-tail.txt" 2>/dev/null; rm -f "$OUT/.logcat-all.txt"; timeout 10 sudo -n dmesg -T 2>/dev/null | tail -80 > "$OUT/dmesg.txt"; ls -la /tmp/android-runner 2>/dev/null > "$OUT/emu-crash-dir.txt"; }
 trap diag_end EXIT
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
 adb emu geo fix 126.9019 37.5663 2>/dev/null
