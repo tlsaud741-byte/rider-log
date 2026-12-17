@@ -2441,7 +2441,7 @@ paintConsent();
 /* ---------- 시작 ---------- */
 // 앱 버전: 화면·기능을 바꿔 새로 내놓을 때마다 1씩 올려요 (sw.js 의 '// 앱 버전' 도 같이. 시험이 확인해요)
 // 안드로이드 versionName 은 '앱 버전.빌드 번호'. APP_BUILD 는 앱 파일을 만들 때 빌드 번호로 바뀌어요 (웹앱은 0).
-const APP_VER = 11, APP_BUILD = 0;
+const APP_VER = 12, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 (async () => {
   const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;

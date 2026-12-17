@@ -7,6 +7,9 @@
 """
 import json
 import os
+import queue
+import re
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -19,6 +22,10 @@ HISI_N = ["sd//norm/2026_1212_101010_0001.MP4", "sd//norm/2026_1212_101110_0002.
 HISI_E = ["sd//emr/2026_1212_101040_0003.MP4"]
 YIZHI = ["/mnt/card/video_front/20261212_101010_f.ts", "/mnt/card/video_back/20261212_101010_r.ts"]
 AMBA = ["20261212_101010_F.MP4", "20261212_101110_F.MP4"]
+BV = ["/Record/20261212_101010_NF.mp4", "/Record/20261212_101110_NF.mp4", "/Record/20261212_101040_EF.mp4"]
+# 앰바렐라 7878: (폴더, 이름, 시각)
+A78 = [("/tmp/SD0/cont_rec", "REC_0001.MP4", "2026-12-12 10:10:10"), ("/tmp/SD0/cont_rec", "REC_0002.MP4", "2026-12-12 10:11:10"),
+       ("/tmp/SD0/evt_rec", "EVT_0001.MP4", "2026-12-12 10:10:40")]
 # 진짜 영상(가상 폰에서 앞뒤 15초 자르기 시험): BBSIM_VIDEO 에 60초 mp4 가 있으면 그것, 없으면 가짜 바이트
 _vp = os.environ.get("BBSIM_VIDEO", "")
 VIDEO = open(_vp, "rb").read() if _vp and os.path.exists(_vp) else b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 4000
@@ -117,6 +124,11 @@ def make(family):
                     return self.send(200, json.dumps({"result": 0, "info": [{"folder": q.get("folder"), "count": len(files), "files": files}]}), "application/json")
                 if p in YIZHI:
                     return self.send(200, VIDEO, "video/mp2t")
+            elif family == "blackvue":
+                if p == "/blackvue_vod.cgi":
+                    return self.send(200, "v:1.00\r\n" + "".join(f"n:{x},s:{len(VIDEO)}\r\n" for x in BV))
+                if p in BV:
+                    return self.send(200, VIDEO, "video/mp4")
             elif family == "amba":
                 if p == "/DCIM/":
                     links = "".join(f'<a href="{n}">{n}</a><br>' for n in AMBA)
@@ -127,11 +139,74 @@ def make(family):
     return H
 
 
-PORTS = {"ait": 18081, "novatek": 18082, "hisi": 18083, "yizhi": 18084, "amba": 18085}
+PORTS = {"ait": 18081, "novatek": 18082, "hisi": 18083, "yizhi": 18084, "amba": 18085, "blackvue": 18086}
+A78_CTRL, A78_DATA = 18087, 18088
+_dq = queue.Queue()
+
+
+def a78_data():
+    srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind(("0.0.0.0", A78_DATA)); srv.listen(5)
+    while True:
+        c, _ = srv.accept(); _dq.put(c)
+
+
+def a78_serve(c):
+    buf, depth, cur = b"", 0, b""
+    try:
+        while True:
+            ch = c.recv(1)
+            if not ch:
+                return
+            if depth == 0 and ch != b"{":
+                continue
+            cur += ch
+            if ch == b"{":
+                depth += 1
+            elif ch == b"}":
+                depth -= 1
+                if depth == 0:
+                    m = json.loads(cur.decode()); cur = b""
+                    mid = m.get("msg_id"); print("amba7878", mid, m.get("param", ""), flush=True)
+                    if mid == 257:
+                        r = {"rval": 0, "msg_id": 257, "param": 3}
+                    elif mid == 1282:
+                        d = str(m.get("param", "")).split(" ")[0].rstrip("/")
+                        items = [{n: f"{len(VIDEO)} bytes|{t}"} for (f, n, t) in A78 if f == d]
+                        r = {"rval": 0, "msg_id": 1282, "listing": items} if items else {"rval": -26, "msg_id": 1282}
+                    elif mid == 1285:
+                        path = m.get("param", "")
+                        if path not in [f + "/" + n for (f, n, t) in A78]:
+                            r = {"rval": -26, "msg_id": 1285}
+                        else:
+                            c.sendall(json.dumps({"rval": 0, "msg_id": 1285, "size": len(VIDEO), "rem_size": 0}).encode())
+                            try:
+                                d = _dq.get(timeout=5)
+                                d.sendall(VIDEO); d.close()
+                            except queue.Empty:
+                                pass
+                            r = {"msg_id": 7, "type": "get_file_complete", "param": path + "|md5"}
+                    else:
+                        r = {"rval": 0, "msg_id": mid}
+                    c.sendall(json.dumps(r).encode())
+    except OSError:
+        return
+    finally:
+        c.close()
+
+
+def a78_ctrl():
+    srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind(("0.0.0.0", A78_CTRL)); srv.listen(5)
+    while True:
+        c, _ = srv.accept()
+        threading.Thread(target=a78_serve, args=(c,), daemon=True).start()
+
 
 if __name__ == "__main__":
     for fam, port in PORTS.items():
         s = ThreadingHTTPServer(("0.0.0.0", port), make(fam))
         threading.Thread(target=s.serve_forever, daemon=True).start()
         print("fake", fam, "on", port, flush=True)
+    threading.Thread(target=a78_data, daemon=True).start()
+    threading.Thread(target=a78_ctrl, daemon=True).start()
+    print("fake amba7878 on", A78_CTRL, A78_DATA, flush=True)
     threading.Event().wait()
