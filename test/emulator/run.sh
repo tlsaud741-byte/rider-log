@@ -121,6 +121,12 @@ adb shell input swipe 540 1700 540 1000 600; sleep 2; shot 12-bb-tap4
 adb shell input swipe 540 1700 540 900 900; sleep 2; shot 12-clip-card
 adb shell input swipe 540 1700 540 900 900; sleep 2; shot 12-clip-card2
 # 블랙박스 칩별 자동 연결 (가짜 블랙박스 5가지, 맨 끝에 — 시험용 관리자 권한을 켜기 때문)
+# 앱은 '기록 중에는 블랙박스에 연결하지 않아요' 라서, 위에서 켠 기록을 지우고 깨끗한 앱으로 블랙박스 시험을 한다
+# (only=bb 와 같은 상태: 설치 직후. 권한은 bb_sim 이 다시 준다)
+adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash-before-bb.txt"
+adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null 2>&1
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
 bash test/emulator/bb_sim.sh "$OUT"
+[ -s "$OUT/crash-before-bb.txt" ] && bad "블랙박스 시험 전 앱 오류 로그 있음" || ok "블랙박스 시험 전 앱 오류 없음"
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && bad "앱 오류 로그 있음" || ok "앱 오류 없음"
