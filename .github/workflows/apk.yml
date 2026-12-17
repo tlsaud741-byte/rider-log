@@ -158,4 +158,4 @@ jobs:
           cd shots 2>/dev/null || exit 0
           git init -q -b emu-shots && git config user.name github-actions && git config user.email actions@github.com
           git add -A && git commit -qm "emulator shots run ${{ github.run_number }} (${{ github.sha }})"
-          git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} emu-shots
+          git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} emu-shots:refs/heads/emu-shots-$(echo "${{ github.ref_name }}" | tr / -)

@@ -77,6 +77,10 @@ tap "전체" 0.89 0.93; shot 02-all
 tap "자료 줄" 0.5 0.345; shot 02-data
 # 블랙박스 카드 아래 🎞 영상 모자이크 카드를 찾아 찍는다
 for i in 1 2 3; do adb shell input swipe 540 1700 540 800 900; sleep 2; shot 02c-clip-$i; done
+# 내 기기 번호 카드(위치정보 동의 관리 바로 아래)까지 더 내려 찍는다
+adb shell input tap 894 1364; sleep 1; shot 02d-dev-0
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do adb shell input swipe 540 1700 540 800 900; sleep 1; shot 02d-dev-$i; done
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do adb shell input swipe 540 600 540 2000 300; done
 adb shell input swipe 540 600 540 2000 300; adb shell input swipe 540 600 540 2000 300; adb shell input swipe 540 600 540 2000 300; adb shell input swipe 540 600 540 2000 300; sleep 1
 
 # 내 위치 점: 기록 안 하는 상태로 지도 탭을 열고, 버튼(전체 보기 옆)도 눌러 본다
@@ -126,7 +130,7 @@ adb shell input swipe 540 1700 540 900 900; sleep 2; shot 12-clip-card2
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash-before-bb.txt"
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null 2>&1
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
-bash test/emulator/bb_sim.sh "$OUT"
+[ "${EMU_ONLY:-}" = "nobb" ] || bash test/emulator/bb_sim.sh "$OUT"
 [ -s "$OUT/crash-before-bb.txt" ] && bad "블랙박스 시험 전 앱 오류 로그 있음" || ok "블랙박스 시험 전 앱 오류 없음"
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && bad "앱 오류 로그 있음" || ok "앱 오류 없음"
