@@ -68,3 +68,12 @@ test('정차(halts)·급감속(decels) 줄이 있어도 내보내기가 깨지�
   const halts = files.find(f => f[0] === 'halts.csv')[1];
   assert.match(String(halts), /1970-01-01T00:00:00\.001Z/);
 });
+
+test('trips.csv 에 기록 꼬리표 열이 들어간다', () => {
+  const R = require('../rules.js');
+  const base = { pts: [], bumps: [], gaps: [], halts: [], decels: [], vmax: 0, visits: [], doors: null, raw: [], wl: [], wd: {}, inc: [], stops: [], drive: false, now: 0 };
+  const files = R.exportFiles({ ...base, trips: [{ id: 1, t: 0, end: 1000, dist: 5, appVer: 12, sens: 22, rawOn: 1, model: 'samsung SM-S911N', mount: 'handle', bike: 'PCX' }] }, { iso: t => 'T' + t, hzKind: () => 'bump', wxName: () => '' });
+  const t = files.find(f => f[0] === 'trips.csv')[1];
+  assert.match(t.split('\n')[0], /appVer,sens,rawOn,model,mount,bike/);
+  assert.match(t, /12,22,1,samsung SM-S911N,handle,PCX/);
+});

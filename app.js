@@ -92,8 +92,24 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
+const APP_VER = 12, APP_BUILD = 0;
+const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
+// 기록 꼬리표: 운행마다 '어떤 설정으로 찍었는지'를 같이 저장한다 (나중에 설정이 다른 날을 골라낼 수 있게).
+// 개인정보는 넣지 않는다: 앱 버전, 충격 감도, 진동 원본 저장 여부, 폰 기종, 거치 위치, 오토바이(선택).
+const MOUNTS = ['handle', 'chest', 'bag', 'other'];
+function phoneModel() {
+  try { if (typeof Android !== 'undefined' && typeof Android.model === 'function') { const m = String(Android.model() || '').trim(); if (m) return m.slice(0, 40); } } catch (e) { }
+  const u = navigator.userAgent || '';
+  if (/iPhone/.test(u)) return 'iPhone';
+  const m = u.match(/Android [\d.]+; ([^;)]+)/);
+  return m && m[1].trim().length > 1 ? m[1].trim().slice(0, 40) : '';
+}
+function recTag() {
+  const mt = localStorage.getItem('mount') || '';
+  return { appVer: APP_VER, sens, rawOn: rawOn ? 1 : 0, model: phoneModel(), mount: MOUNTS.includes(mt) ? mt : '', bike: (localStorage.getItem('bike') || '').trim().slice(0, 30) };
+}
 const NATIVE = !!window.Android; // 안드로이드 앱 안에서 열렸는지
 if (NATIVE) document.documentElement.classList.add('native');
 const R = { k: 0, t: 0, x: [], y: [], z: [], gx: [], gy: [], gz: [] };
@@ -285,7 +301,7 @@ async function restoreNative(st) {
 }
 async function startNativeRec() {
   const t = Date.now();
-  S.trip = await put('trips', { t, end: null, dist: 0, src: 'android' });
+  S.trip = await put('trips', { t, end: null, dist: 0, src: 'android', ...recTag() });
   Object.assign(S, { last: null, lastGood: null, dist: 0, bumps: 0 });
   HZ.prev = null; HZ.lastBrake = 0; HZ.lastSwerve = 0;
   localStorage.setItem('openTrip', S.trip);
@@ -322,7 +338,7 @@ async function startRec() {
   await motionPermission();
   startGps();
   const t = Date.now();
-  S.trip = await put('trips', { t, end: null, dist: 0 });
+  S.trip = await put('trips', { t, end: null, dist: 0, ...recTag() });
   Object.assign(S, { rec: true, last: null, lastGood: null, dist: 0, bumps: 0 });
   resetPause();
   await kgArm().catch(() => { });
@@ -342,7 +358,8 @@ async function stopRec() {
   endPause(); S.rec = false; clearInterval(S.timer); rawFlush(); await flush();
   const skew = bbSkewSet ? { bbSkewMs: bbSkewMem } : {};
   const pz = S.pauses.length ? { pauses: S.pauses } : {};
-  await put('trips', { id: S.trip, t: S.t0, end: Date.now(), dist: Math.round(S.dist), ...skew, ...pz });
+  const tr0 = (await range('trips')).find(x => x.id === S.trip) || {};
+  await put('trips', { ...tr0, id: S.trip, t: S.t0, end: Date.now(), dist: Math.round(S.dist), ...skew, ...pz });
   localStorage.removeItem('openTrip'); wakeOff();
   setRecFace(false);
   toast('저장했어요. ' + (S.dist / 1000).toFixed(1) + 'km');
@@ -2031,6 +2048,10 @@ $('#sens').value = String(sens);
 $('#rawOn').checked = rawOn;
 $('#rawOn').onchange = e => { rawOn = e.target.checked; localStorage.setItem('rawOn', rawOn ? '1' : '0'); };
 $('#sens').onchange = e => { sens = Number(e.target.value); localStorage.setItem('sens2', sens); };
+$('#mountSel').value = MOUNTS.includes(localStorage.getItem('mount')) ? localStorage.getItem('mount') : '';
+$('#mountSel').onchange = e => localStorage.setItem('mount', e.target.value);
+$('#bikeIn').value = localStorage.getItem('bike') || '';
+$('#bikeIn').onchange = e => localStorage.setItem('bike', e.target.value.trim().slice(0, 30));
 /* 모든 자료 지우기: 큰 저장소(경로·사진·수입)와 작은 칸에 따로 있는 위치 자료(입구 노트·식당 장부·날씨·동 이름), 안드로이드 앱 안의 원시 파일까지. 설정은 남긴다 */
 const WIPE_KEYS = ['doorBook', 'placeBook', 'wxLog', 'wxLoc', 'wxDay', 'golmokDong', 'lastDrive', 'autoBk'];
 $('#wipe').onclick = async () => {
@@ -2441,8 +2462,6 @@ paintConsent();
 /* ---------- 시작 ---------- */
 // 앱 버전: 화면·기능을 바꿔 새로 내놓을 때마다 1씩 올려요 (sw.js 의 '// 앱 버전' 도 같이. 시험이 확인해요)
 // 안드로이드 versionName 은 '앱 버전.빌드 번호'. APP_BUILD 는 앱 파일을 만들 때 빌드 번호로 바뀌어요 (웹앱은 0).
-const APP_VER = 11, APP_BUILD = 0;
-const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 (async () => {
   const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (!standalone && !localStorage.getItem('tipDone')) $('#installTip').hidden = false;
