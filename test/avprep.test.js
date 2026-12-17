@@ -86,6 +86,13 @@ test('avprep: 3번 이상 지나가 절반 넘게 찍힌 곳만 확정, 2번 이
   const card = JSON.parse(fs.readFileSync(path.join(out, 'shareable', 'dataset_card.json'), 'utf8'));
   assert.equal(card.thresholds.pass_min_kmh, 5);
   assert.equal(card.record_tags.sens['22'], 4);
+  assert.equal(card.version, 3);
+  assert.equal(card.field_check.checked, 0);
+  if (spawnSync('python3', ['-I', '-c', 'import h3']).status === 0) {
+    assert.match(conf[0][10], /^8b[0-9a-f]{13}$/, 'H3 칸 번호(해상도 11)');
+    assert.match(conf[0][11], /^8c[0-9a-f]{13}$/, 'H3 칸 번호(해상도 12)');
+    assert.ok(card.coverage.cells_passed > 20 && card.coverage.cells_3plus_share > 0);
+  }
   const head = fs.readFileSync(path.join(out, 'shareable', 'road_cells_15m.csv'), 'utf8').split('\n')[0];
   assert.match(head, /cell_trust/); assert.doesNotMatch(head, /conf\b/);
 });

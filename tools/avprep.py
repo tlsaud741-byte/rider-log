@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """골목기록 내보내기 zip(여러 날) → 자율주행 학습용 가공 자료.
 
-사용: python3 tools/avprep.py <출력폴더> <zip 또는 폴더> [<zip 또는 폴더> ...]
+사용: python3 tools/avprep.py <출력폴더> <zip 또는 폴더> [<zip 또는 폴더> ...] [--roads <도로 칸 csv(h3_11 열)>]
 
 출력
   shareable/  남에게 줘도 되는 층 (도로 칸, 충격 지점, 정차 지점, 회전 지점, dataset_card.json)
@@ -18,6 +18,12 @@
 """
 import csv, io, json, math, os, statistics, sys, zipfile
 from datetime import datetime
+
+try:                      # H3 칸 번호(Uber H3, Apache-2.0)는 선택: pip install h3 가 있으면 칸 번호를 같이 적는다
+    import h3 as _h3
+except ImportError:
+    _h3 = None
+H3_RES = (11, 12)         # 11: 변 평균 약 29m, 12: 약 11m (h3 라이브러리의 평균 변 길이)
 
 CELL_M = 15
 TRIM_M = 200
@@ -90,6 +96,11 @@ def cell_key(lat, lon):
     la = CELL_M / 111320.0
     lo = CELL_M / (111320.0 * math.cos(math.radians(37.55)))
     return (round(lat / la), round(lon / lo)), (round(lat / la) * la, round(lon / lo) * lo)
+
+
+def h3c(lat, lon, res):
+    if _h3 is None: return ''
+    return _h3.latlng_to_cell(lat, lon, res)
 
 
 def pct(v, p):
@@ -293,9 +304,34 @@ def confirm_points(keep, B, ends, doors):
         n, nh = len(passes), sum(hit)
         status = 'unknown' if n < CONFIRM_MIN_PASSES else 'confirmed' if nh / n > CONFIRM_HIT_FRAC else 'weak'
         row = [round(la, 6), round(lo, 6), n, nh, round(nh / n, 2) if n else '', len({p[0] for p in passes}),
-               len({p[0] for p, h in zip(passes, hit) if h}), round(e['g'], 2), round(statistics.mean(e['sp'])), status]
+               len({p[0] for p, h in zip(passes, hit) if h}), round(e['g'], 2), round(statistics.mean(e['sp'])), status, h3c(la, lo, 11), h3c(la, lo, 12)]
         (conf if status == 'confirmed' else unc).append(row)
     return conf, unc
+
+
+def coverage(keep, roads_path=None):
+    """범위 숫자. 한 변 약 29m(H3 해상도 11) 칸 기준. 분모(도로 칸 전체)가 없으면 '지난 칸 중' 비율만 낸다.
+    roads_path: 도로가 지나는 H3 해상도 11 칸 번호 목록 csv(열 이름 h3_11). 도로 자료는 아직 정하지 않아 기본은 없음."""
+    if _h3 is None:
+        return dict(available=False, reason='h3 라이브러리(pip install h3)가 없어 칸 번호를 못 만들었어요')
+    passes = {}
+    for p in keep:
+        if p['acc'] is None or p['acc'] > ACC_PASS_MAX or p['spd'] is None or p['spd'] * 3.6 < PASS_KMH: continue
+        passes.setdefault(_h3.latlng_to_cell(p['lat'], p['lon'], 11), set()).add((p['day'], p['trip']))
+    n = len(passes)
+    ge3 = sum(1 for v in passes.values() if len(v) >= 3)
+    ge2d = sum(1 for v in passes.values() if len({d for d, _ in v}) >= 2)
+    out = dict(available=True, h3_res=11, cells_passed=n, cells_3plus_passes=ge3, cells_3plus_share=round(ge3 / n, 3) if n else None,
+               cells_2plus_days=ge2d, denominator='없음 (도로 자료를 정하면 도로 칸 대비 비율을 계산)')
+    if roads_path:
+        with open(roads_path, encoding='utf-8-sig') as f:
+            road = {r['h3_11'] for r in csv.DictReader(f) if r.get('h3_11')}
+        if road:
+            on = [c for c in passes if c in road]
+            out.update(denominator='도로 칸 %d개 (%s)' % (len(road), os.path.basename(roads_path)), road_cells=len(road), road_cells_passed=len(on),
+                       road_cells_3plus_passes=sum(1 for c in on if len(passes[c]) >= 3),
+                       road_cells_3plus_share=round(sum(1 for c in on if len(passes[c]) >= 3) / len(road), 3))
+    return out
 
 
 def missing_report(P, counts):
@@ -318,7 +354,7 @@ def tag_summary(tags):
     return out
 
 
-def build(out, sources):
+def build(out, sources, roads=None):
     P, V, B, Hh, tags, counts = load(sources)
     if not P:
         sys.exit('점이 없어요')
@@ -351,8 +387,8 @@ def build(out, sources):
         trust = '높음' if passes >= 5 and days >= 2 else '보통' if passes >= 2 or c['n'] >= 20 else '낮음'
         rows.append([round(la, 6), round(lo, 6), passes, days, c['n'], '' if mspd is None else round(mspd, 1),
                      '' if p85 is None else round(p85, 1), cls_of(p85), '' if vib is None else round(vib, 2), rough_of(vib),
-                     round(statistics.median(c['acc']), 1), trust])
-    write(sh('road_cells_15m.csv'), ['la', 'lo', 'passes', 'days', 'n', 'mspd', 'p85', 'cls', 'vib', 'rough', 'acc', 'cell_trust'], rows)
+                     round(statistics.median(c['acc']), 1), trust, h3c(la, lo, 11)])
+    write(sh('road_cells_15m.csv'), ['la', 'lo', 'passes', 'days', 'n', 'mspd', 'p85', 'cls', 'vib', 'rough', 'acc', 'cell_trust', 'h3_11'], rows)
     n_cells = len(rows)
 
     # 2) 충격 지점 (같은 칸끼리 묶음)
@@ -366,14 +402,14 @@ def build(out, sources):
         k, ctr = cell_key(la, lo)
         e = bc.setdefault(k, dict(ctr=ctr, n=0, g=0, sp=[], days=set()))
         e['n'] += 1; e['g'] = max(e['g'], g); e['sp'].append(sp * 3.6); e['days'].add(b['time'][:10])
-    rows = [[round(e['ctr'][0], 6), round(e['ctr'][1], 6), e['n'], len(e['days']), round(e['g'], 2), round(statistics.mean(e['sp']))]
+    rows = [[round(e['ctr'][0], 6), round(e['ctr'][1], 6), e['n'], len(e['days']), round(e['g'], 2), round(statistics.mean(e['sp'])), h3c(e['ctr'][0], e['ctr'][1], 11), h3c(e['ctr'][0], e['ctr'][1], 12)]
             for e in bc.values() if not near_any(e['ctr'][0], e['ctr'][1], doors, DOOR_EXCL_M)]
-    write(sh('bump_candidates.csv'), ['la', 'lo', 'n', 'days', 'gmax', 'spd'], rows)
+    write(sh('bump_candidates.csv'), ['la', 'lo', 'n', 'days', 'gmax', 'spd', 'h3_11', 'h3_12'], rows)
     n_bump = len(rows)
 
     # 2b) 통과 횟수와 확정 지점: 충격 후보 칸마다 '몇 번 지나갔고 그중 몇 번 충격이 찍혔나'
     conf_rows, unc_rows = confirm_points(keep, B, ends, doors)
-    head = ['la', 'lo', 'passes', 'hits', 'hit_rate', 'days', 'days_hit', 'gmax', 'spd', 'status']
+    head = ['la', 'lo', 'passes', 'hits', 'hit_rate', 'days', 'days_hit', 'gmax', 'spd', 'status', 'h3_11', 'h3_12']
     write(sh('confirmed_points.csv'), head, conf_rows)
     write(sh('unconfirmed_points.csv'), head, unc_rows)
     n_conf, n_unc = len(conf_rows), len(unc_rows)
@@ -434,12 +470,17 @@ def build(out, sources):
                 d = hav(tr[i - 1]['lat'], tr[i - 1]['lon'], tr[i]['lat'], tr[i]['lon'])
                 if d < 500: km += d / 1000
     card = dict(
-        version=2, built=datetime.now().isoformat(timespec='seconds'),
+        version=3, built=datetime.now().isoformat(timespec='seconds'),
         days=sorted({p['day'] for p in P}), trips=len(trips), points=len(P), km=round(km, 1),
         points_after_privacy_trim=len(keep), points_trimmed=cut,
         layers=dict(road_cells_15m=n_cells, bump_candidates=n_bump, confirmed_points=n_conf, unconfirmed_points=n_unc, stop_points=n_stop, turn_points=n_turn),
         thresholds=dict(bump_min_kmh=BUMP_KMH, bump_min_ms2=BUMP_MS2, pass_min_kmh=PASS_KMH, gps_acc_max_m=ACC_PASS_MAX, pass_gap_s=PASS_GAP_MS // 1000,
                         hit_window_s=HIT_WIN_MS // 1000, confirm_min_passes=CONFIRM_MIN_PASSES, confirm_hit_fraction_over=CONFIRM_HIT_FRAC),
+        spatial_index=dict(system='H3 (Uber, Apache-2.0)', available=_h3 is not None, resolutions=list(H3_RES),
+                           avg_edge_m={'11': 28.7, '12': 10.8}, columns='h3_11, h3_12 (칸 번호). 판매층에는 우리 좌표·H3 칸만 넣고 OSM 도로 번호·모양은 넣지 않는다'),
+        coverage=coverage(keep, roads),
+        field_check=dict(checked=0, correct=0, note='현장 확인은 아직 안 함. 확정 지점 처음 30~50곳을 가서 보고 맞은 비율을 적을 자리'),
+        baseline='기록 꼬리표(앱 v12 이후)가 있는 운행부터 새 기준. 그 전 기록과 섞이면 record_tags 로 알 수 있다',
         record_tags=tag_summary(tags), missing_records=missing_report(P, counts),
         cells_seen_on_2plus_days=sum(1 for r in rows_days(cells) if r >= 2),
         privacy=dict(trim_trip_ends_m=TRIM_M, door_exclusion_m=DOOR_EXCL_M, door_points_used=len(doors), cells_dropped_near_doors=excl,
@@ -461,4 +502,8 @@ def rows_days(cells):
 if __name__ == '__main__':
     if len(sys.argv) < 3:
         sys.exit(__doc__)
-    build(sys.argv[1], sys.argv[2:])
+    args = sys.argv[1:]
+    roads = None
+    if '--roads' in args:
+        i = args.index('--roads'); roads = args[i + 1]; del args[i:i + 2]
+    build(args[0], args[1:], roads)
