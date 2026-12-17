@@ -92,7 +92,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 15, APP_BUILD = 0;
+const APP_VER = 16, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2195,7 +2195,7 @@ function paintDock() {
 $('#liveDock').onclick = () => show('rec');
 setInterval(paintDock, 1000);
 // 운행 마침 리포트: 기록을 끝내면 이번 운행만 모아 보여 준다. 닫거나, 거기서 연 창을 닫으면 다음 단계(블랙박스 묻기)로
-function routeSvg(pts, mark) {
+function routeSvg(pts, mark, zoom) {
   const g = pts.filter(p => p.acc == null || p.acc <= 35);
   if (g.length < 2) return '<text x="160" y="90" text-anchor="middle" fill="#6E747C" font-size="13">경로가 짧아서 그림이 없어요</text>';
   // 지도 위에 경로를 그린다. 타일은 SVG 안에 같이 넣어서 지도 탭과 같은 브이월드·밝기 설정을 따른다
@@ -2203,10 +2203,11 @@ function routeSvg(pts, mark) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const p of g) { const [x, y] = mercPx(p.lat, p.lon, 0); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const dx = Math.max(x1 - x0, 1e-7), dy = Math.max(y1 - y0, 1e-7);
-  const zf = Math.max(6, Math.min(17.5, Math.log2(Math.min((VW - 2 * PAD) / dx, (VH - 2 * PAD) / dy)))); // 화면 폭에 경로가 꽉 차는 확대 수준
+  const zf = typeof zoom === 'number' && mark ? zoom : Math.max(6, Math.min(17.5, Math.log2(Math.min((VW - 2 * PAD) / dx, (VH - 2 * PAD) / dy)))); // 화면 폭에 경로가 꽉 차는 확대 수준 (zoom 을 주면 표시한 곳을 가운데 두고 그 확대로)
   const vw = vwOk(), dark = mapDark(), z = Math.min(Math.floor(zf), vw && dark ? 18 : 19), sc = 2 ** (zf - z);
   const w0 = 2 ** zf; // 줌 0 좌표 → 화면 배율
-  const cx = (x0 + x1) / 2 * w0, cy = (y0 + y1) / 2 * w0;
+  let cx = (x0 + x1) / 2 * w0, cy = (y0 + y1) / 2 * w0;
+  if (typeof zoom === 'number' && mark) { const [mx0, my0] = mercPx(mark.lat, mark.lon, 0); cx = mx0 * w0; cy = my0 * w0; }
   const pj = p => { const [x, y] = mercPx(p.lat, p.lon, 0); return [VW / 2 + x * w0 - cx, VH / 2 + y * w0 - cy]; };
   const n = 2 ** z, ts = 256 * sc, ox = VW / 2 - cx, oy = VH / 2 - cy; // 줌 z 타일 (i,j)의 화면 위치 = o + i*ts
   const tx0 = Math.max(0, Math.floor(-ox / ts)), tx1 = Math.min(n - 1, Math.floor((VW - ox) / ts));
@@ -2302,11 +2303,17 @@ async function askSpots() {
   for (; i < list.length; i++) {
     const s = list[i];
     $('#chkN').textContent = (i + 1) + ' / ' + list.length;
-    const near = pts.filter(p => Math.abs(p.lat - s.lat) < 0.003 && Math.abs(p.lon - s.lon) < 0.004 && hav(p, s) < 220);
+    const near = pts.filter(p => Math.abs(p.lat - s.lat) < 0.003 && Math.abs(p.lon - s.lon) < 0.004 && hav(p, s) < 700);
     const lastTrip = near.length ? near[near.length - 1].trip : null;
-    $('#chkMap').innerHTML = routeSvg(near.filter(p => p.trip === lastTrip), { lat: s.lat, lon: s.lon });
+    // 넓게(약 600m 폭) 보여 주고, +/- 로 크기를 바꾼다. 이 자리를 가운데 두고 지나온 길도 같이 그린다
+    let zoom = 16; const trail = near.filter(p => p.trip === lastTrip), mark = { lat: s.lat, lon: s.lon };
+    const draw = () => { $('#chkMap').innerHTML = routeSvg(trail, mark, zoom); $('#chkZi').disabled = zoom >= 18; $('#chkZo').disabled = zoom <= 14; };
+    $('#chkZi').onclick = () => { zoom = Math.min(18, zoom + 1); draw(); }; $('#chkZo').onclick = () => { zoom = Math.max(14, zoom - 1); draw(); };
+    draw();
+    const base = s.passes + '번 지나갔고 그중 ' + s.hits + '번 덜컹했어요. 빨간 점이 그 자리예요.';
     const dong = dongNear(s.lat, s.lon);
-    $('#chkTxt').textContent = (dong ? dong + ' · ' : '') + s.passes + '번 지나갔고 그중 ' + s.hits + '번 덜컹했어요. 빨간 점이 그 자리예요.';
+    $('#chkTxt').textContent = (dong ? dong + ' · ' : '') + base;
+    if (!dong) lookupDong(s.lat, s.lon).then(n => { if (n && $('#chkSheet').classList.contains('show') && $('#chkN').textContent.startsWith((i + 1) + ' /')) $('#chkTxt').textContent = n + ' · ' + base; }).catch(() => { });
     const pick = await new Promise(res => { $('#chkYes').onclick = () => res('y'); $('#chkNo').onclick = () => res('n'); $('#chkMaybe').onclick = () => res('?'); $('#chkStop').onclick = () => res('stop'); });
     if (pick === 'stop') break;
     hzLabelSave(s.key, pick, s);
