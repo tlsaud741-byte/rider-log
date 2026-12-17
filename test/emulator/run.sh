@@ -52,7 +52,7 @@ tapf 0.30 0.925 "정산" 3; shot 04-inc-top
 adb shell input swipe 540 1700 540 700 600; sleep 1; shot 04b-inc-scrolled
 tapf 0.70 0.925 "지도" 5; shot 05-map
 tapf 0.90 0.925 "전체" 2; shot 06-all
-tapf 0.5 0.385 "설정 줄" 2; shot 06b-settings
+tapf 0.5 0.47 "설정 줄" 2; shot 06b-settings
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 06c-back-to-all
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 06d-back-to-home
 if focus_ok; then ok "안쪽 화면에서 뒤로가기 두 번 = 앱이 내려가지 않고 홈으로"; else bad "뒤로가기로 앱이 내려감"; fi
@@ -67,7 +67,7 @@ if adb logcat -d 2>/dev/null | grep -iE "before initialization|시작 실패|is 
 tapf 0.10 0.925 "홈(기록 중)" 3; shot 09-home-rec
 tapf 0.70 0.925 "지도(기록 중)" 5; shot 10-map-rec
 tapf 0.90 0.925 "전체" 2
-tapf 0.5 0.61 "앱 정보 줄" 2; shot 11-app-info
+tapf 0.5 0.645 "앱 정보 줄" 2; shot 11-app-info
 tapf 0.5 0.69 "(여유)" 1; shot 11b-more
 adb shell input keyevent KEYCODE_BACK; sleep 2
 tapf 0.10 0.925 "홈" 2
