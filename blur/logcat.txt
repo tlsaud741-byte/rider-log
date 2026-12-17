@@ -1,0 +1,10 @@
+--------- beginning of main
+12-17 11:45:27.182  4374  4618 I ClipBlur: 찾기: 가져온 영상 0개 (/storage/emulated/0/Android/data/kr.golmok.rider/files/blackbox)
+12-17 11:45:27.525  4374  4648 I ClipBlur: 찾기: 가져온 영상 0개 (/storage/emulated/0/Android/data/kr.golmok.rider/files/blackbox)
+12-17 11:45:45.070  5338  5428 I ClipBlur: 찾기: 가져온 영상 1개 (/storage/emulated/0/Android/data/kr.golmok.rider/files/blackbox)
+12-17 11:45:45.326  5338  5428 I ClipBlur: 모자이크 중 REC_261214-120000F.TS
+12-17 11:46:52.664  5338  5428 I ClipBlur: 프레임 30 · 얼굴 10 · 번호판 10
+12-17 11:47:38.778  5338  5428 I ClipBlur: 프레임 60 · 얼굴 20 · 번호판 20
+12-17 11:48:23.755  5338  5428 I ClipBlur: 프레임 90 · 얼굴 30 · 번호판 30
+12-17 11:49:05.495  5338  5428 I ClipBlur: 모자이크 끝 REC_261214-120000F.TS · 프레임 119 · 가린 곳 470
+12-17 11:49:05.504  5338  5428 I ClipBlur: 찾기: 가져온 영상 1개 (/storage/emulated/0/Android/data/kr.golmok.rider/files/blackbox)
