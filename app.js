@@ -92,7 +92,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 17, APP_BUILD = 0;
+const APP_VER = 18, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -1982,7 +1982,7 @@ const makeExport = async drive => {
       const r = await nativeSaveZip(name, z, drive);
       if (r.startsWith('ERR')) { $('#exMsg').textContent = (drive ? '보내지 못했어요: ' : '저장하지 못했어요: ') + r; return; }
       const [where, nr] = r.split('|');
-      const rawTxt = Number(nr) ? ' (흔들림 원시값 파일 ' + nr + '개도 같은 폴더에' + (drive ? ', 함께 올려요)' : ')') : '';
+      const rawTxt = Number(nr) ? ' (흔들림 원시값 ' + nr + '개 운행도 zip 안에 같이 들어 있어요)' : '';
       if (drive) { localStorage.setItem('lastDrive', Date.now()); $('#exMsg').textContent = '열린 창에서 Drive를 고르세요. 수입 파일은 빼고 올려요' + rawTxt + '. 폴더는 라이더월렛 → 원본_내보내기 → ' + today() + ' (없으면 새 폴더).'; }
       else { $('#exMsg').textContent = '저장했어요: ' + where + rawTxt + '. 내 파일 앱 → 다운로드 → 라이더월렛 폴더에서 찾을 수 있어요.'; setTimeout(maybeInter, 1500); }
       return;
