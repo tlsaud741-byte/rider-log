@@ -92,7 +92,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 13, APP_BUILD = 0;
+const APP_VER = 14, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2375,12 +2375,19 @@ const CONSENT_V = 1;
 const consentGet = () => { try { return JSON.parse(localStorage.getItem('consent') || 'null') || {}; } catch (e) { return {}; } };
 const consentOk = () => consentGet().loc === true;
 const consentLive = () => consentGet().loc === true && consentGet().live === true;
+// 기기 번호: 처음 켤 때 무작위로 만들어 폰에만 저장. 서버로 올리는 기록 경로에 들어가서 '내 기록 지우기'에 쓴다 (이름·전화번호와 무관)
+const devId = () => {
+  let d = localStorage.getItem('devId');
+  if (!/^[0-9a-f]{16}$/.test(d || '')) { const a = new Uint8Array(8); crypto.getRandomValues(a); d = [...a].map(b => b.toString(16).padStart(2, '0')).join(''); lsSet('devId', d); }
+  return d;
+};
+const devIdShow = () => devId().replace(/(.{4})(?=.)/g, '$1-').toUpperCase();
 const liveOn = () => !!(localStorage.getItem('liveRepo') && localStorage.getItem('liveTok')) && consentLive(); // 전송 동의가 있어야만 보낸다 (동의 철회·미동의면 꺼짐)
 const liveSet = m => { const e = $('#liveSt'); if (e) e.textContent = m; };
 const liveR = v => typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v;
 async function liveSend(force) {
   if (NATIVE && typeof Android.setLive === 'function') {
-    try { Android.setLive(localStorage.getItem('liveRepo') || '', localStorage.getItem('liveTok') || ''); } catch (e) { }
+    try { if (typeof Android.setDevId === 'function') Android.setDevId(devId()); Android.setLive(localStorage.getItem('liveRepo') || '', localStorage.getItem('liveTok') || ''); } catch (e) { }
     if (liveOn()) liveSet('앱 서비스가 화면 꺼져도 1분마다 보냄 · ' + Android.liveStatus());
     return;
   }
@@ -2396,7 +2403,7 @@ async function liveSend(force) {
     const body = { trip, from, to, pts: pts.map(slim), bumps: bumps.map(slim), stops: stops.map(slim), gaps: gaps.map(slim) };
     const repo = localStorage.getItem('liveRepo').trim(), tok = localStorage.getItem('liveTok').trim();
     const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(body))));
-    const path = 'live/' + new Date(trip).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '/' + String(++LIVE.seq).padStart(4, '0') + '.json';
+    const path = 'live/' + devId() + '/' + new Date(trip).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '/' + String(++LIVE.seq).padStart(4, '0') + '.json';
     const r = await fetch('https://api.github.com/repos/' + repo + '/contents/' + path, { method: 'PUT', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'live ' + path, content: b64 }) });
     if (!r.ok) { LIVE.seq--; liveSet('전송 실패 ' + r.status + ' (' + new Date().toLocaleTimeString('ko-KR') + ')'); return; }
     LIVE.cur = to; liveSet('보냈어요 ' + new Date().toLocaleTimeString('ko-KR') + ' · 점 ' + pts.length + ' · 충격 ' + bumps.length);
@@ -2409,6 +2416,41 @@ liveSet(liveOn() ? '켜짐 — 운행 중 1분마다 전송' : '꺼짐');
 $('#liveSave').onclick = () => { const r = $('#liveRepo').value.trim(), t = $('#liveTok').value.trim(); if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return toast('저장소를 "아이디/이름"으로 적어 주세요.'); if (t && !t.startsWith('저장됨')) lsSet('liveTok', t); if (!localStorage.getItem('liveTok')) return toast('토큰을 붙여 넣어 주세요.'); lsSet('liveRepo', r); $('#liveTok').value = '저장됨 (바꾸려면 새 토큰 붙여넣기)'; liveSet('켜짐 — 운행 중 1분마다 전송'); liveSend(false); toast('켰어요.'); };
 $('#liveNow').onclick = () => { if (!liveOn()) return toast('먼저 저장하고 켜 주세요.'); liveSend(true); };
 $('#liveOff').onclick = () => { localStorage.removeItem('liveRepo'); localStorage.removeItem('liveTok'); $('#liveRepo').value = ''; $('#liveTok').value = ''; liveSet('꺼짐'); liveSend(false); toast('껐어요.'); };
+/* 내 기기 번호 + 서버 기록 지우기: 서버(개발자 저장소)의 live/<기기번호>/ 와 clips/<기기번호>/ 아래 파일을 모두 지운다 */
+if ($('#devIdTxt')) $('#devIdTxt').textContent = devIdShow();
+async function ghList(repo, tok, path) {
+  const r = await fetch('https://api.github.com/repos/' + repo + '/contents/' + path, { headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' } });
+  if (r.status === 404) return [];
+  if (!r.ok) throw new Error('목록 ' + r.status);
+  const j = await r.json(); return Array.isArray(j) ? j : [];
+}
+async function serverEraseMine(prog) {
+  const repo = (localStorage.getItem('liveRepo') || '').trim(), tok = (localStorage.getItem('liveTok') || '').trim();
+  if (!repo || !tok) return { none: true };
+  const dev = devId(); let n = 0;
+  const walk = async dir => {
+    for (const it of await ghList(repo, tok, dir)) {
+      if (it.type === 'dir') { await walk(it.path); continue; }
+      const r = await fetch('https://api.github.com/repos/' + repo + '/contents/' + it.path, { method: 'DELETE', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'erase ' + it.path, sha: it.sha }) });
+      if (!r.ok && r.status !== 404) throw new Error('삭제 ' + r.status);
+      n++; if (prog) prog(n);
+    }
+  };
+  await walk('live/' + dev); await walk('clips/' + dev);
+  return { n };
+}
+if ($('#devErase')) $('#devErase').onclick = async () => {
+  if (S.rec) return toast('운행 기록을 끝낸 뒤에 지울 수 있어요.');
+  if (!localStorage.getItem('liveRepo') || !localStorage.getItem('liveTok')) return toast('이 폰은 서버로 올린 기록이 없어요. (올리기를 켠 적이 없어요)', 5000);
+  if (!await ask('서버에 올린 내 기록을 지울까요?', '기기 번호 ' + devIdShow() + ' 로 올라간 위치 기록과 영상을 서버에서 모두 지워요. 이 폰 안의 기록은 그대로예요. 되돌릴 수 없어요.', '지우기', '취소')) return;
+  const b = $('#devErase'), st = $('#devEraseSt'); b.disabled = true; st.textContent = '지우는 중…';
+  try {
+    const r = await serverEraseMine(n => { st.textContent = '지우는 중… ' + n + '개'; });
+    st.textContent = r.n ? '서버에서 ' + r.n + '개를 지웠어요 · ' + new Date().toLocaleTimeString('ko-KR') : '서버에 지울 기록이 없어요 · ' + new Date().toLocaleTimeString('ko-KR');
+    toast(r.n ? '서버 기록을 지웠어요.' : '서버에 지울 기록이 없어요.');
+  } catch (e) { st.textContent = '지우다 멈췄어요: ' + (e.message || e) + ' — 다시 누르면 이어서 지워요'; toast('지우다 멈췄어요. 다시 눌러 주세요.'); }
+  finally { b.disabled = false; }
+};
 $('#wxKeyIn').value = localStorage.getItem('wxKey') ? '저장됨 (바꾸려면 새 키 붙여넣기)' : '';
 $('#wxKeySave').onclick = () => { const v = $('#wxKeyIn').value.trim(); if (!v || v.startsWith('저장됨')) return toast('새 키를 붙여 넣어 주세요.'); lsSet('wxKey', v); $('#wxKeyIn').value = '저장됨 (바꾸려면 새 키 붙여넣기)'; WX.sweepAt = 0; wxSweep().catch(() => { }); toast('저장했어요. 날씨가 자동으로 기록돼요.'); };
 $('#wxKeyDel').onclick = () => { localStorage.removeItem('wxKey'); $('#wxKeyIn').value = ''; toast('키를 지웠어요. 날씨 기록이 멈춰요.'); };

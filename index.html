@@ -830,6 +830,13 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <button class="full" id="cgAgain" type="button" style="margin-top:8px">시작 안내 다시 보기</button>
   <p class="mut" style="margin-top:8px">‘수집 멈추기’는 지금 하는 기록을 끝내요. ‘동의 철회’는 기록을 끝내고 전송을 끄며, 다시 동의하기 전에는 운행 기록을 못 켜요. 이미 저장된 기록은 ‘모든 자료 지우기’로 지워요.</p>
  </div>
+ <div class="card" id="devCard">
+  <h2>🔑 내 기기 번호</h2>
+  <div class="cgRow"><span>기기 번호</span><b id="devIdTxt" style="user-select:all">–</b></div>
+  <p class="mut">앱을 처음 켤 때 무작위로 만든 번호예요. 이름·전화번호와 관계없고, 서버로 올라가는 기록에 이 번호만 붙어요.</p>
+  <button class="danger full" id="devErase" type="button" style="margin-top:8px">서버에 올린 내 기록 지우기</button>
+  <p class="mut" id="devEraseSt" style="margin-top:8px"></p>
+ </div>
  <div class="card" id="liveCard">
   <h2>📡 실시간 전송 (시험용)</h2>
   <p class="mut">운행 중 1분마다 새 기록(위치·속도·충격·급제동·정차)을 내 비공개 저장소로 보내요. 수입·사진·메모는 보내지 않아요. 시험이 끝나면 끄세요.</p>
