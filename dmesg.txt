@@ -1,0 +1,80 @@
+[Thu Dec 17 11:35:20 2026] systemd[1]: systemd-pcrnvdone.service - TPM PCR NvPCR Initialization Separator skipped, unmet condition check ConditionPathExists=/etc/initrd-release
+[Thu Dec 17 11:35:20 2026] systemd[1]: systemd-pcrproduct.service - TPM NvPCR Product ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+[Thu Dec 17 11:35:20 2026] systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
+[Thu Dec 17 11:35:20 2026] systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+[Thu Dec 17 11:35:20 2026] systemd[1]: Finished kmod-static-nodes.service - Create List of Static Device Nodes.
+[Thu Dec 17 11:35:20 2026] systemd[1]: Starting systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully...
+[Thu Dec 17 11:35:20 2026] systemd[1]: Finished systemd-udev-load-credentials.service - Load udev Rules from Credentials.
+[Thu Dec 17 11:35:20 2026] pstore: Using crash dump compression: deflate
+[Thu Dec 17 11:35:20 2026] systemd[1]: Mounted dev-hugepages.mount - Huge Pages File System.
+[Thu Dec 17 11:35:20 2026] pstore: Registered efi_pstore as persistent store backend
+[Thu Dec 17 11:35:20 2026] systemd[1]: Mounted dev-mqueue.mount - POSIX Message Queue File System.
+[Thu Dec 17 11:35:20 2026] systemd[1]: Mounted sys-kernel-debug.mount - Kernel Debug File System.
+[Thu Dec 17 11:35:20 2026] systemd[1]: Mounted sys-kernel-tracing.mount - Kernel Trace File System.
+[Thu Dec 17 11:35:20 2026] EXT4-fs (dm-0): re-mounted 40356322-40cc-4e7f-9053-c3c3d037920c r/w.
+[Thu Dec 17 11:35:20 2026] systemd[1]: modprobe@efi_pstore.service: Deactivated successfully.
+[Thu Dec 17 11:35:20 2026] systemd[1]: Finished modprobe@efi_pstore.service - Load Kernel Module efi_pstore.
+[Thu Dec 17 11:35:20 2026] systemd[1]: Mounted sys-fs-fuse-connections.mount - FUSE Control File System.
+[Thu Dec 17 11:35:20 2026] systemd[1]: Finished systemd-modules-load.service - Load Kernel Modules.
+[Thu Dec 17 11:35:20 2026] systemd[1]: Finished systemd-remount-fs.service - Remount Root and Kernel File Systems.
+[Thu Dec 17 11:35:20 2026] systemd[1]: Starting cloud-init-main.service - Cloud-init: Single Process...
+[Thu Dec 17 11:35:20 2026] systemd-journald[616]: Collecting audit messages is disabled.
+[Thu Dec 17 11:35:20 2026] systemd[1]: Starting configure-dm-snapshot-growpart.service - Configure cloud-init partition growth for COW root...
+[Thu Dec 17 11:35:20 2026] systemd[1]: systemd-hwdb-update.service - Rebuild Hardware Database skipped, unmet condition check ConditionNeedsUpdate=/etc
+[Thu Dec 17 11:35:20 2026] systemd[1]: systemd-pstore.service - Platform Persistent Storage Archival skipped, unmet condition check ConditionDirectoryNotEmpty=/sys/fs/pstore
+[Thu Dec 17 11:35:20 2026] systemd[1]: Starting systemd-random-seed.service - Load/Save OS Random Seed...
+[Thu Dec 17 11:35:20 2026] systemd[1]: Starting systemd-sysctl.service - Apply Kernel Variables...
+[Thu Dec 17 11:35:20 2026] systemd[1]: systemd-tpm2-setup.service - TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+[Thu Dec 17 11:35:20 2026] systemd[1]: Started systemd-journald.service - Journal Service.
+[Thu Dec 17 11:35:20 2026] systemd-journald[616]: Received client request to flush runtime journal.
+[Thu Dec 17 11:35:20 2026] parport_pc 00:02: reported by Plug and Play ACPI
+[Thu Dec 17 11:35:20 2026] vmclock AMZNC10C:00: vmclock0: registered miscdev
+[Thu Dec 17 11:35:20 2026] loop0: detected capacity change from 0 to 151632
+[Thu Dec 17 11:35:20 2026] loop1: detected capacity change from 0 to 66584
+[Thu Dec 17 11:35:20 2026] ppdev: user-space parallel port driver
+[Thu Dec 17 11:35:21 2026] piix4_smbus 0000:00:01.3: SMBus base address uninitialized - upgrade BIOS or use force_addr=0xaddr
+[Thu Dec 17 11:35:21 2026] intel_powerclamp: No package C-state available
+[Thu Dec 17 11:35:21 2026] EXT4-fs (nvme0n1p13): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[Thu Dec 17 11:35:21 2026] EXT4-fs (nvme0n1p13): mounted filesystem 41d4ec56-730a-4d37-ba35-802b830292bd r/w with ordered data mode. Quota mode: none.
+[Thu Dec 17 11:35:22 2026] audit: type=1400 audit(1797507320.870:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=830 comm="apparmor_parser"
+[Thu Dec 17 11:35:22 2026] audit: type=1400 audit(1797507320.870:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=833 comm="apparmor_parser"
+[Thu Dec 17 11:35:22 2026] audit: type=1400 audit(1797507320.870:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=832 comm="apparmor_parser"
+[Thu Dec 17 11:35:22 2026] audit: type=1400 audit(1797507320.870:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=831 comm="apparmor_parser"
+[Thu Dec 17 11:35:22 2026] audit: type=1400 audit(1797507320.909:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=838 comm="apparmor_parser"
+[Thu Dec 17 11:35:22 2026] audit: type=1400 audit(1797507320.910:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=837 comm="apparmor_parser"
+[Thu Dec 17 11:35:22 2026] audit: type=1400 audit(1797507320.910:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=836 comm="apparmor_parser"
+[Thu Dec 17 11:35:22 2026] audit: type=1400 audit(1797507320.911:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=839 comm="apparmor_parser"
+[Thu Dec 17 11:35:22 2026] audit: type=1400 audit(1797507320.911:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Xorg" pid=835 comm="apparmor_parser"
+[Thu Dec 17 11:35:22 2026] audit: type=1400 audit(1797507320.911:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Xorg_wrap" pid=835 comm="apparmor_parser"
+[Thu Dec 17 11:35:24 2026] 8021q: 802.1Q VLAN Support v1.8
+[Thu Dec 17 11:35:24 2026] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[Thu Dec 17 11:35:24 2026] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[Thu Dec 17 11:35:24 2026] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[Thu Dec 17 11:35:24 2026] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[Thu Dec 17 11:35:24 2026] cfg80211: failed to load regulatory.db
+[Thu Dec 17 11:35:26 2026] systemd-fstab-generator[1072]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[Thu Dec 17 11:35:26 2026] EXT4-fs (dm-0): resizing filesystem from 19370235 to 39031035 blocks
+[Thu Dec 17 11:35:26 2026] EXT4-fs (dm-0): resized filesystem to 39031035
+[Thu Dec 17 11:35:26 2026] ephemeral0: Can't lookup blockdev
+[Thu Dec 17 11:35:26 2026] systemd-fstab-generator[1155]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[Thu Dec 17 11:35:27 2026] ephemeral0: Can't lookup blockdev
+[Thu Dec 17 11:35:27 2026] kauditd_printk_skb: 175 callbacks suppressed
+[Thu Dec 17 11:35:27 2026] audit: type=1400 audit(1797507326.076:187): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1260 comm="apparmor_parser"
+[Thu Dec 17 11:35:27 2026] audit: type=1400 audit(1797507326.083:188): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1360 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[Thu Dec 17 11:35:27 2026] audit: type=1400 audit(1797507326.083:189): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1360 comm="systemd-detect-" capability=38  capname="perfmon"
+[Thu Dec 17 11:35:27 2026] audit: type=1400 audit(1797507326.083:190): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1360 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[Thu Dec 17 11:35:27 2026] loop2: detected capacity change from 0 to 8
+[Thu Dec 17 11:35:27 2026] audit: type=1400 audit(1797507326.472:191): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1493 comm="apparmor_parser"
+[Thu Dec 17 11:35:28 2026] nvme nvme0: using unchecked data buffer
+[Thu Dec 17 11:35:28 2026] NET: Registered PF_QIPCRTR protocol family
+[Thu Dec 17 11:35:32 2026] systemd-fstab-generator[1757]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[Thu Dec 17 11:35:32 2026] zram: Added device: zram0
+[Thu Dec 17 11:35:32 2026] zram0: detected capacity change from 0 to 6291456
+[Thu Dec 17 11:35:32 2026] Adding 3145724k swap on /dev/zram0.  Priority:-1 extents:1 across:3145724k SS
+[Thu Dec 17 11:35:37 2026] audit: type=1400 audit(1797507337.789:192): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1902 comm="apparmor_parser"
+[Thu Dec 17 11:35:38 2026] Initializing XFRM netlink socket
+[Thu Dec 17 11:35:38 2026] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[Thu Dec 17 11:53:52 2026] audit: type=1400 audit(1797508432.389:193): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=4092 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Thu Dec 17 11:53:52 2026] audit: type=1400 audit(1797508432.389:194): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=4092 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Thu Dec 17 11:53:52 2026] audit: type=1400 audit(1797508432.481:195): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=4097 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Thu Dec 17 11:53:52 2026] audit: type=1400 audit(1797508432.481:196): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=4097 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
