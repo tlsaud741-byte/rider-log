@@ -51,14 +51,21 @@ PY
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 12
 # '배터리 절약 예외' 안내가 떠 있으면 '나중에' (웹 화면이라 좌표로)
 adb shell input tap 288 2208; sleep 2
-declare -A IP=([ait]=192.72.1.1 [novatek]=192.168.1.254 [hisi]=192.168.0.1 [yizhi]=192.168.169.1 [amba]=192.168.42.1)
-declare -A PORT=([ait]=18081 [novatek]=18082 [hisi]=18083 [yizhi]=18084 [amba]=18085)
-declare -A WANT=([ait]=21 [novatek]=3 [hisi]=3 [yizhi]=2 [amba]=2)
+declare -A IP=([ait]=192.72.1.1 [novatek]=192.168.1.254 [hisi]=192.168.0.1 [yizhi]=192.168.169.1 [amba]=192.168.42.1 [blackvue]=10.99.77.1 [amba7878]=192.168.42.1)
+declare -A PORT=([ait]=18081 [novatek]=18082 [hisi]=18083 [yizhi]=18084 [amba]=18085 [blackvue]=18086)
+declare -A WANT=([ait]=21 [novatek]=3 [hisi]=3 [yizhi]=2 [amba]=2 [blackvue]=3 [amba7878]=3)
+# 그 칩의 블랙박스 주소로 가는 연결만 가짜 서버로 돌린다 (앰바렐라 7878 은 제어 7878 + 내용 8787 두 포트)
+nat(){ adb shell iptables -t nat -F BBSIM
+  if [ "$1" = amba7878 ]; then
+    adb shell iptables -t nat -A BBSIM -d ${IP[$1]} -p tcp --dport 7878 -j DNAT --to-destination 10.0.2.2:18087
+    adb shell iptables -t nat -A BBSIM -d ${IP[$1]} -p tcp --dport 8787 -j DNAT --to-destination 10.0.2.2:18088
+  else
+    adb shell iptables -t nat -A BBSIM -d ${IP[$1]} -p tcp --dport 80 -j DNAT --to-destination 10.0.2.2:${PORT[$1]}
+  fi; }
 n=0
-for fam in ait novatek hisi yizhi amba; do
+for fam in ait novatek hisi yizhi amba blackvue amba7878; do
   n=$((n+1))
-  adb shell iptables -t nat -F BBSIM
-  adb shell iptables -t nat -A BBSIM -d ${IP[$fam]} -p tcp --dport 80 -j DNAT --to-destination 10.0.2.2:${PORT[$fam]}
+  nat $fam
   adb logcat -c
   adb shell am start -n $PKG/.MainActivity --ez bbTest true >/dev/null
   got=""
@@ -87,9 +94,8 @@ for fam in ait novatek hisi yizhi amba; do
 done
 
 # 실제로 받아 앞뒤 15초 자르기 (녹화를 멈추는 두 칩): 목록의 첫 영상 20초 지점을 위험 순간으로 친다
-for fam in novatek hisi ait; do
-  adb shell iptables -t nat -F BBSIM
-  adb shell iptables -t nat -A BBSIM -d ${IP[$fam]} -p tcp --dport 80 -j DNAT --to-destination 10.0.2.2:${PORT[$fam]}
+for fam in novatek hisi ait blackvue amba7878; do
+  nat $fam
   adb logcat -c
   adb shell am start -n $PKG/.MainActivity --ez bbPullTest true >/dev/null
   res=""
@@ -105,8 +111,8 @@ for fam in novatek hisi ait; do
   trim=$(adb logcat -d -s BBPULL:I 2>/dev/null | grep -o 'trim .*' | tail -2 | tr '\n' ' ')
   echo "pull $fam: $trim | ${res:-재개 로그 없음}" >> "$R"
   echo "$trim" | grep -q "ok=true" && ok "블랙박스 $fam: 받아서 앞뒤 15초 잘라 냄 ($trim)" || bad "블랙박스 $fam: 자르기 실패 ($trim)"
-  if [ "$fam" = ait ]; then
-    echo "$res" | grep -qE "ok=skip" && ok "블랙박스 ait: 녹화를 멈추지 않는 칩 (재개할 것 없음)" || bad "블랙박스 ait: $res"
+  if [ "$fam" = ait ] || [ "$fam" = blackvue ] || [ "$fam" = amba7878 ]; then
+    echo "$res" | grep -qE "ok=skip" && ok "블랙박스 $fam: 녹화를 멈추지 않는 칩 (재개할 것 없음)" || bad "블랙박스 $fam: $res"
   else
     last=$(grep "^STATE $fam " "$OUT/bb-fake-server.txt" | tail -1)
     echo "$res" | grep -q "ok=true" && echo "$last" | grep -q "rec=1" && ok "블랙박스 $fam: 받은 뒤 녹화 재개 확인 ($last)" || bad "블랙박스 $fam: 녹화 재개 실패 ($res / $last)"
@@ -115,6 +121,6 @@ done
 adb shell ls -l /sdcard/Android/data/$PKG/files/blackbox/*/ 2>/dev/null >> "$R"
 adb shell ls -l /sdcard/Android/data/$PKG/files/bbfull/*/ 2>/dev/null | head -5 >> "$R"
 adb shell iptables -t nat -F BBSIM
-grep -E "^(ait|novatek|hisi|yizhi|amba) " "$OUT/bb-fake-server.txt" | head -80 > "$OUT/bb-fake-hits.txt"
+grep -E "^(ait|novatek|hisi|yizhi|amba|blackvue|amba7878) " "$OUT/bb-fake-server.txt" | head -80 > "$OUT/bb-fake-hits.txt"
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/bb-crash.txt"
 [ -s "$OUT/bb-crash.txt" ] && bad "블랙박스 시험 중 앱 오류" || ok "블랙박스 시험 중 앱 오류 없음"

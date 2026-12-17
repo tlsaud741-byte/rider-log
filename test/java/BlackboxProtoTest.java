@@ -55,7 +55,7 @@ public class BlackboxProtoTest {
     static BlackboxProto.Proto at(BlackboxProto.Proto p, int port) { return p.at(p.id, "127.0.0.1", port); }
     static BlackboxProto.Proto def(String id) { for (BlackboxProto.Proto p : BlackboxProto.defaults()) if (p.id.equals(id)) return p; throw new RuntimeException(id); }
     static int deadPort() throws Exception { ServerSocket ss = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")); int p = ss.getLocalPort(); ss.close(); return p; }
-    static BlackboxHttp.Maker maker = p -> { BlackboxHttp h = new BlackboxHttp(p.host, p.base(), u -> (HttpURLConnection) u.openConnection(Proxy.NO_PROXY)); h.connectMs = 1500; h.readMs = 1500; h.listDeadlineMs = 3000; h.saveDeadlineMs = 3000; return h; };
+    static BlackboxHttp.Maker maker = p -> { BlackboxHttp h = new BlackboxHttp(p.host, p.base(), u -> (HttpURLConnection) u.openConnection(Proxy.NO_PROXY)); h.connectMs = 1500; h.readMs = 1500; h.listDeadlineMs = 3000; h.saveDeadlineMs = 3000; h.proto = p; return h; };
 
     /** 7가지 방식 모두를 순서대로 두되, 지금 시험하는 칩만 살아 있고 나머지 자리는 꺼진(연결 거부) 상태 */
     static List<BlackboxProto.Proto> lineup(String liveId, int livePort) throws Exception {
@@ -71,6 +71,47 @@ public class BlackboxProtoTest {
         return BlackboxHttp.scan(order, maker, 1000, 1500);
     }
     static BlackboxHttp httpFor(BlackboxHttp.Scan sc) { return maker.make(sc.proto); }
+
+
+    /** 앰바렐라 7878 가짜: 제어 포트 + 내용 포트 */
+    static final class FakeAmba {
+        final ServerSocket ctrl, data; final List<Integer> seen = Collections.synchronizedList(new ArrayList<>());
+        final java.util.concurrent.BlockingQueue<Socket> dq = new java.util.concurrent.LinkedBlockingQueue<>();
+        volatile boolean on = true;
+        FakeAmba() throws Exception {
+            ctrl = new ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")); data = new ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"));
+            Thread a = new Thread(() -> { while (on) try { dq.add(data.accept()); } catch (IOException e) { return; } }); a.setDaemon(true); a.start();
+            Thread c = new Thread(() -> { while (on) try { Socket s = ctrl.accept(); Thread t = new Thread(() -> serve(s)); t.setDaemon(true); t.start(); } catch (IOException e) { return; } }); c.setDaemon(true); c.start();
+        }
+        void serve(Socket s) {
+            try (Socket so = s) {
+                InputStream in = so.getInputStream(); OutputStream out = so.getOutputStream();
+                StringBuilder b = new StringBuilder(); int depth = 0, ch;
+                while ((ch = in.read()) >= 0) {
+                    if (depth == 0 && ch != '{') continue;
+                    b.append((char) ch); if (ch == '{') depth++; if (ch == '}' && --depth == 0) {
+                        String m = b.toString(); b.setLength(0);
+                        int id = Integer.parseInt(m.replaceAll("(?s).*\"msg_id\"\\s*:\\s*(\\d+).*", "$1")); seen.add(id);
+                        String r;
+                        if (id == 257) r = "{\"rval\":0,\"msg_id\":257,\"param\":7}";
+                        else if (id == 1282) {
+                            if (m.contains("/tmp/SD0/cont_rec")) r = "{\"rval\":0,\"msg_id\":1282,\"listing\":[{\"REC_0001.MP4\":\"5000 bytes|2026-12-12 10:10:10\"},{\"REC_0002.MP4\":\"5000 bytes|2026-12-12 10:11:10\"},{\"thumb.jpg\":\"10 bytes|2026-12-12 10:11:10\"}]}";
+                            else if (m.contains("/tmp/SD0/evt_rec")) r = "{\"rval\":0,\"msg_id\":1282,\"listing\":[{\"EVT_0001.MP4\":\"5000 bytes|2026-12-12 10:11:10\"}]}";
+                            else r = "{\"rval\":-26,\"msg_id\":1282}";
+                        } else if (id == 1285) {
+                            out.write("{\"msg_id\":7,\"type\":\"battery\",\"param\":\"90\"}".getBytes()); // 사이에 끼는 알림
+                            out.write("{\"rval\":0,\"msg_id\":1285,\"size\":5000,\"rem_size\":0}".getBytes()); out.flush();
+                            Socket d = dq.poll(3, java.util.concurrent.TimeUnit.SECONDS);
+                            if (d != null) try (Socket dd = d) { dd.getOutputStream().write(vid(5000)); }
+                            r = "{\"msg_id\":7,\"type\":\"get_file_complete\",\"param\":\"x|md5\"}";
+                        } else r = "{\"rval\":0,\"msg_id\":" + id + "}";
+                        out.write(r.getBytes(StandardCharsets.UTF_8)); out.flush();
+                    }
+                }
+            } catch (Exception ignored) { }
+        }
+        void close() throws IOException { on = false; ctrl.close(); data.close(); }
+    }
 
     public static void main(String[] a) throws Exception {
         // 1) AIT 계열 (MotoDV·Vsysto): 일반 20개(16개씩 쪽 넘김) + 이벤트 2개, .MOV, /SD/DCIM/F|R/
@@ -213,6 +254,38 @@ public class BlackboxProtoTest {
           check(m.get(0).id.equals("newchip") && m.get(1).name.equals("AIT 고친 것") && !BlackboxProto.ids(m).contains("bad") && m.size() == BlackboxProto.defaults().size() + 1, "서버 설정 표 합치기 " + BlackboxProto.ids(m)); }
         // 12) 와이파이 이름 고르기 도우미
         { check(BlackboxProto.dashLike("MotoDV_1234", BlackboxProto.SSID_HINTS) && BlackboxProto.dashLike("70mai_d06_abc", BlackboxProto.SSID_HINTS) && BlackboxProto.dashLike("My_CarDVR", BlackboxProto.SSID_HINTS) && !BlackboxProto.dashLike("iptime", BlackboxProto.SSID_HINTS) && !BlackboxProto.dashLike("KT_GiGA_5G", BlackboxProto.SSID_HINTS), "블랙박스 같은 와이파이 이름 알아보기"); }
+        // 13) 블랙뷰 계열: /blackvue_vod.cgi 줄 목록 (n:/Record/..., s:크기), 받기는 같은 경로. 이름의 E 는 이벤트
+        { String vod = "v:1.00\r\nn:/Record/20261212_101010_NF.mp4,s:1000000\r\nn:/Record/20261212_101010_NR.mp4,s:1000000\r\nn:/Record/20261212_101110_EF.mp4,s:1000000\r\n";
+          Set<String> vids = new HashSet<>(Arrays.asList("/Record/20261212_101010_NF.mp4", "/Record/20261212_101110_EF.mp4"));
+          HttpServer s = fake(vids, new HashMap<>(), x -> { if (x.getRequestURI().getPath().equals("/blackvue_vod.cgi")) text(x, 200, vod); else text(x, 404, "no"); });
+          BlackboxHttp.Scan sc = run("blackvue", s);
+          boolean ok = sc.proto != null && sc.proto.id.equals("blackvue") && sc.files.size() == 3;
+          check(ok, "블랙뷰: 맞춤, 3개 " + sc.tried);
+          if (ok) {
+            check(sc.files.get(0).path.equals("/Record/20261212_101010_NF.mp4") && sc.files.get(0).folder.equals("Normal") && sc.files.get(2).folder.equals("GSR"), "블랙뷰: 경로 그대로, _EF 는 이벤트");
+            check(httpFor(sc).saveEntry(tmp(), sc.files.get(2)) != null, "블랙뷰: 영상 받음");
+          }
+          s.stop(0); }
+        // 14) 앰바렐라 7878 계열: JSON 세션 257 → 목록 1282 → 받기 1285(내용은 다른 포트) → 258
+        { FakeAmba f = new FakeAmba();
+          List<BlackboxProto.Proto> order = new ArrayList<>();
+          for (BlackboxProto.Proto p : BlackboxProto.defaults()) { BlackboxProto.Proto q = at(p, p.id.equals("amba7878") ? f.ctrl.getLocalPort() : deadPort()); q.dataPort = f.data.getLocalPort(); order.add(q); }
+          BlackboxHttp.Scan sc = BlackboxHttp.scan(order, maker, 1000, 1500);
+          boolean ok = sc.proto != null && sc.proto.id.equals("amba7878") && sc.files.size() == 3;
+          check(ok, "앰바렐라 7878: 맞춤, 3개 " + sc.tried + " " + sc.raw);
+          if (ok) {
+            BlackboxProto.Entry ev = null; for (BlackboxProto.Entry e : sc.files) if (e.path.contains("evt_rec")) ev = e;
+            check(ev != null && ev.folder.equals("GSR") && "2026-12-12 10:11:10".equals(ev.time), "앰바렐라 7878: 이벤트 폴더·시각 읽음 " + (ev == null ? "" : ev.time));
+            File got = httpFor(sc).saveEntry(tmp(), sc.files.get(0));
+            check(got != null && got.length() == 5000, "앰바렐라 7878: 다른 포트로 영상 받음 (" + (got == null ? "없음" : got.length()) + ")");
+            check(f.seen.contains(257) && f.seen.contains(1282) && f.seen.contains(1285) && f.seen.contains(258), "앰바렐라 7878: 세션 열고 닫음 " + f.seen);
+          }
+          BlackboxProto.Proto bad = at(def("amba7878"), deadPort());
+          check(BlackboxHttp.scan(Arrays.asList(bad), maker, 800, 800).proto == null, "앰바렐라 7878: 대답 없으면 넘어감");
+          f.close(); }
+        // 15) 공유기 주소: 말투마다(HTTP 하나, 7878 하나) 그 주소로도 시도
+        { List<BlackboxProto.Proto> w = BlackboxProto.withGateway(BlackboxProto.defaults(), "192.168.10.1", Arrays.asList("192.168.10.1"));
+          check(w.get(0).id.equals("hisigw") && w.get(1).id.equals("amba7878gw") && w.get(1).tcp() && w.get(1).port == 7878, "공유기 주소 시도: " + BlackboxProto.ids(w).subList(0, 3)); }
         System.exit(fails == 0 ? 0 : 1);
     }
 }
