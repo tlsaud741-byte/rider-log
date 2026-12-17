@@ -1,0 +1,40 @@
+/sdcard/Android/data/kr.golmok.rider/files:
+total 24
+drwxrws--- 3 u0_a192 ext_data_rw 4096 2026-12-17 12:17 .
+drwxrws--- 3 u0_a192 ext_data_rw 4096 2026-12-17 12:17 ..
+drwxrws--- 2 u0_a192 ext_data_rw 4096 2026-12-17 12:17 blackbox
+
+/sdcard/Android/data/kr.golmok.rider/files/blackbox:
+total 16
+drwxrws--- 2 u0_a192 ext_data_rw 4096 2026-12-17 12:17 .
+drwxrws--- 3 u0_a192 ext_data_rw 4096 2026-12-17 12:17 ..
+/sdcard/Android/data/kr.golmok.rider/files:
+total 32
+drwxrws--- 4 u0_a192 ext_data_rw 4096 2026-12-17 12:18 .
+drwxrws--- 3 u0_a192 ext_data_rw 4096 2026-12-17 12:17 ..
+drwxrws--- 3 u0_a192 ext_data_rw 4096 2026-12-17 12:18 blackbox
+drwxrws--- 3 u0_a192 ext_data_rw 4096 2026-12-17 12:18 blurred
+
+/sdcard/Android/data/kr.golmok.rider/files/blackbox:
+total 24
+drwxrws--- 3 u0_a192 ext_data_rw 4096 2026-12-17 12:18 .
+drwxrws--- 4 u0_a192 ext_data_rw 4096 2026-12-17 12:18 ..
+drwxrws--- 2 shell   ext_data_rw 4096 2026-12-17 12:18 2026-12-14
+
+/sdcard/Android/data/kr.golmok.rider/files/blackbox/2026-12-14:
+total 488
+drwxrws--- 2 shell   ext_data_rw   4096 2026-12-17 12:18 .
+drwxrws--- 3 u0_a192 ext_data_rw   4096 2026-12-17 12:18 ..
+-rw-r--r-- 1 shell   ext_data_rw 476580 2026-12-17 12:18 REC_261214-120000F.TS
+
+/sdcard/Android/data/kr.golmok.rider/files/blurred:
+total 24
+drwxrws--- 3 u0_a192 ext_data_rw 4096 2026-12-17 12:18 .
+drwxrws--- 4 u0_a192 ext_data_rw 4096 2026-12-17 12:18 ..
+drwxrws--- 2 u0_a192 ext_data_rw 4096 2026-12-17 12:18 2026-12-14
+
+/sdcard/Android/data/kr.golmok.rider/files/blurred/2026-12-14:
+total 444
+drwxrws--- 2 u0_a192 ext_data_rw   4096 2026-12-17 12:18 .
+drwxrws--- 3 u0_a192 ext_data_rw   4096 2026-12-17 12:18 ..
+-rw-rw---- 1 u0_a192 ext_data_rw 427190 2026-12-17 12:19 REC_261214-120000F.mp4.part

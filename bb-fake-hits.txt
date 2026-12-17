@@ -1,0 +1,80 @@
+ait GET /cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from=16
+ait GET /cgi-bin/Config.cgi?action=dir&property=Event&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=GSR&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Video&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=DCIM&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Photo&format=all&count=16&from=0
+novatek GET /?custom=1&cmd=3016
+novatek GET /?custom=1&cmd=2001&par=0
+novatek GET /?custom=1&cmd=3001&par=2
+novatek GET /?custom=1&cmd=3015
+novatek GET /?custom=1&cmd=3005&str=2026-12-17
+novatek GET /?custom=1&cmd=3006&str=21:36:49
+novatek GET /?custom=1&cmd=3001&par=0
+novatek GET /?custom=1&cmd=2001&par=1
+novatek GET /?custom=1&cmd=3014
+hisi GET /cgi-bin/hisnet/getworkstate.cgi
+hisi GET /cgi-bin/hisnet/getdirfilelist.cgi?-dir=norm&-start=0&-end=299
+hisi GET /cgi-bin/hisnet/workmodecmd.cgi?-cmd=stop
+hisi GET /cgi-bin/hisnet/getdirfilelist.cgi?-dir=norm&-start=0&-end=299
+hisi GET /cgi-bin/hisnet/getdirfilelist.cgi?-dir=emr&-start=0&-end=299
+hisi GET /cgi-bin/hisnet/workmodecmd.cgi?-cmd=start
+hisi GET /cgi-bin/hisnet/getworkstate.cgi
+yizhi GET /app/getfilelist?folder=loop&start=1&end=160
+yizhi GET /app/getfilelist?folder=loop&start=0&end=299
+yizhi GET /app/getfilelist?folder=emr&start=1&end=160
+yizhi GET /app/getfilelist?folder=event&start=1&end=160
+amba GET /DCIM/
+amba GET /DCIM/100MEDIA/
+blackvue GET /blackvue_vod.cgi
+amba7878 257 
+amba7878 1282 /tmp/SD0/DCIM/100MEDIA -D -S
+amba7878 1282 /tmp/fuse_d/DCIM/100MEDIA -D -S
+amba7878 1282 /tmp/SD0/cont_rec -D -S
+amba7878 1282 /tmp/SD0/evt_rec -D -S
+amba7878 1282 /tmp/SD0/NORMAL -D -S
+amba7878 1282 /tmp/SD0/EVENT -D -S
+amba7878 258 
+novatek GET /?custom=1&cmd=3016
+novatek GET /?custom=1&cmd=2001&par=0
+novatek GET /?custom=1&cmd=3001&par=2
+novatek GET /?custom=1&cmd=3015
+novatek GET /Novatek/Movie/RO/2026_1212_101210_003F.MP4
+novatek GET /?custom=1&cmd=3005&str=2026-12-17
+novatek GET /?custom=1&cmd=3006&str=21:39:55
+novatek GET /?custom=1&cmd=3001&par=0
+novatek GET /?custom=1&cmd=2001&par=1
+novatek GET /?custom=1&cmd=3014
+hisi GET /cgi-bin/hisnet/getworkstate.cgi
+hisi GET /cgi-bin/hisnet/getdirfilelist.cgi?-dir=norm&-start=0&-end=299
+hisi GET /cgi-bin/hisnet/workmodecmd.cgi?-cmd=stop
+hisi GET /cgi-bin/hisnet/getdirfilelist.cgi?-dir=norm&-start=0&-end=299
+hisi GET /cgi-bin/hisnet/getdirfilelist.cgi?-dir=emr&-start=0&-end=299
+hisi GET /sd/emr/2026_1212_101040_0003.MP4
+hisi GET /sd/norm/2026_1212_101010_0001.MP4
+hisi GET /sd/norm/2026_1212_101110_0002.MP4
+hisi GET /cgi-bin/hisnet/workmodecmd.cgi?-cmd=start
+hisi GET /cgi-bin/hisnet/getworkstate.cgi
+ait GET /cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from=16
+ait GET /cgi-bin/Config.cgi?action=dir&property=Event&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=GSR&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Video&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=DCIM&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Photo&format=all&count=16&from=0
+ait GET /SD/DCIM/E/EMR_261212-100530F.MOV
+ait GET /SD/DCIM/F/REC_261212-100500F.MOV
+ait GET /SD/DCIM/F/REC_261212-100600F.MOV
+ait GET /SD/DCIM/R/REC_261212-100500R.MOV
+ait GET /SD/DCIM/R/REC_261212-100600R.MOV
+blackvue GET /blackvue_vod.cgi
+blackvue GET /Record/20261212_101040_EF.mp4
+blackvue GET /Record/20261212_101010_NF.mp4
+blackvue GET /Record/20261212_101110_NF.mp4
+amba7878 257 
+amba7878 1282 /tmp/SD0/DCIM/100MEDIA -D -S
+amba7878 1282 /tmp/fuse_d/DCIM/100MEDIA -D -S
+amba7878 1282 /tmp/SD0/cont_rec -D -S
+amba7878 1282 /tmp/SD0/evt_rec -D -S
+amba7878 1282 /tmp/SD0/NORMAL -D -S
