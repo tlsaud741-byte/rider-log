@@ -1,0 +1,80 @@
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.151:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=467 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.151:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=466 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.154:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=468 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.154:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=465 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.161:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=473 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.164:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=471 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.165:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=472 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.166:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=474 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.177:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="buildah" pid=485 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] kauditd_printk_skb: 51 callbacks suppressed
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.260:62): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-attach" pid=540 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.263:63): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-destroy" pid=542 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.264:64): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-execute" pid=544 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.266:65): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-stop" pid=546 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.268:66): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-unshare" pid=548 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.269:67): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-usernsexec" pid=549 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.271:68): apparmor="STATUS" operation="profile_load" profile="unconfined" name="mbsync" pid=550 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.274:69): apparmor="STATUS" operation="profile_load" profile="unconfined" name="mmdebstrap" pid=552 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.276:70): apparmor="STATUS" operation="profile_load" profile="unconfined" name="microsoft-edge-stable" pid=551 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] audit: type=1400 audit(1797486071.277:71): apparmor="STATUS" operation="profile_load" profile="unconfined" name="msedge" pid=554 comm="apparmor_parser"
+[Thu Dec 17 05:41:11 2026] /dev/sr0: Can't lookup blockdev
+[Thu Dec 17 05:41:11 2026] 8021q: 802.1Q VLAN Support v1.8
+[Thu Dec 17 05:41:11 2026] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[Thu Dec 17 05:41:11 2026] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[Thu Dec 17 05:41:11 2026] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[Thu Dec 17 05:41:11 2026] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[Thu Dec 17 05:41:11 2026] cfg80211: failed to load regulatory.db
+[Thu Dec 17 05:41:12 2026] hv_netvsc 0022487c-5901-0022-487c-59010022487c eth0: VF slot 1 added
+[Thu Dec 17 05:41:12 2026] hv_pci 5e70cc03-91ec-4198-bf51-fc7457084143: PCI VMBus probing: Using version 0x10004
+[Thu Dec 17 05:41:12 2026] hv_pci 5e70cc03-91ec-4198-bf51-fc7457084143: PCI host bridge to bus 91ec:00
+[Thu Dec 17 05:41:12 2026] pci_bus 91ec:00: root bus resource [mem 0xfc0000000-0xfc00fffff window]
+[Thu Dec 17 05:41:12 2026] pci_bus 91ec:00: No busn resource found for root bus, will use [bus 00-ff]
+[Thu Dec 17 05:41:12 2026] pci 91ec:00:02.0: [15b3:1016] type 00 class 0x020000 PCIe Endpoint
+[Thu Dec 17 05:41:12 2026] pci 91ec:00:02.0: BAR 0 [mem 0xfc0000000-0xfc00fffff 64bit pref]
+[Thu Dec 17 05:41:12 2026] pci 91ec:00:02.0: enabling Extended Tags
+[Thu Dec 17 05:41:12 2026] pci 91ec:00:02.0: 0.000 Gb/s available PCIe bandwidth, limited by Unknown x0 link at 91ec:00:02.0 (capable of 63.008 Gb/s with 8.0 GT/s PCIe x8 link)
+[Thu Dec 17 05:41:12 2026] pci_bus 91ec:00: busn_res: [bus 00-ff] end is updated to 00
+[Thu Dec 17 05:41:12 2026] pci 91ec:00:02.0: BAR 0 [mem 0xfc0000000-0xfc00fffff 64bit pref]: assigned
+[Thu Dec 17 05:41:13 2026] mlx5_core 91ec:00:02.0: enabling device (0000 -> 0002)
+[Thu Dec 17 05:41:13 2026] mlx5_core 91ec:00:02.0: firmware version: 14.30.5026
+[Thu Dec 17 05:41:13 2026] mlx5_core 91ec:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+[Thu Dec 17 05:41:13 2026] hv_netvsc 0022487c-5901-0022-487c-59010022487c eth0: VF registering: eth1
+[Thu Dec 17 05:41:13 2026] mlx5_core 91ec:00:02.0 eth1: joined to eth0
+[Thu Dec 17 05:41:13 2026] mlx5_core 91ec:00:02.0 eth1: Disabling LRO, not supported in legacy RQ
+[Thu Dec 17 05:41:13 2026] mlx5_core 91ec:00:02.0 eth1: Disabling LRO, not supported in legacy RQ
+[Thu Dec 17 05:41:13 2026] mlx5_core 91ec:00:02.0 eth1: Disabling LRO, not supported in legacy RQ
+[Thu Dec 17 05:41:13 2026] mlx5_core 91ec:00:02.0: MLX5E: StrdRq(0) RqSz(1024) StrdSz(256) RxCqeCmprss(0 basic)
+[Thu Dec 17 05:41:13 2026] mlx5_core 91ec:00:02.0 enP37356s1: renamed from eth1
+[Thu Dec 17 05:41:13 2026] MACsec IEEE 802.1AE
+[Thu Dec 17 05:41:13 2026] mlx5_core 91ec:00:02.0 enP37356s1: Link up
+[Thu Dec 17 05:41:14 2026] hv_netvsc 0022487c-5901-0022-487c-59010022487c eth0: Data path switched to VF: enP37356s1
+[Thu Dec 17 05:41:14 2026] mlx5_core 91ec:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+[Thu Dec 17 05:41:14 2026] EXT4-fs (sda1): resizing filesystem from 19370235 to 39031035 blocks
+[Thu Dec 17 05:41:15 2026] EXT4-fs (sda1): resized filesystem to 39031035
+[Thu Dec 17 05:41:15 2026] ephemeral0: Can't lookup blockdev
+[Thu Dec 17 05:41:15 2026] systemd-fstab-generator[1079]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[Thu Dec 17 05:41:16 2026] ephemeral0: Can't lookup blockdev
+[Thu Dec 17 05:41:16 2026] kauditd_printk_skb: 114 callbacks suppressed
+[Thu Dec 17 05:41:16 2026] audit: type=1400 audit(1797486076.654:186): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1323 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[Thu Dec 17 05:41:16 2026] audit: type=1400 audit(1797486076.654:187): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1323 comm="systemd-detect-" capability=38  capname="perfmon"
+[Thu Dec 17 05:41:16 2026] audit: type=1400 audit(1797486076.654:188): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1323 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[Thu Dec 17 05:41:16 2026] audit: type=1400 audit(1797486076.694:189): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1246 comm="apparmor_parser"
+[Thu Dec 17 05:41:17 2026] loop0: detected capacity change from 0 to 8
+[Thu Dec 17 05:41:17 2026] NET: Registered PF_QIPCRTR protocol family
+[Thu Dec 17 05:41:17 2026] audit: type=1400 audit(1797486077.364:190): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1493 comm="apparmor_parser"
+[Thu Dec 17 05:41:18 2026] audit: type=1400 audit(1797486078.067:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1696 comm="apparmor_parser"
+[Thu Dec 17 05:41:18 2026] systemd-fstab-generator[1766]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[Thu Dec 17 05:41:18 2026] Initializing XFRM netlink socket
+[Thu Dec 17 05:41:18 2026] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[Thu Dec 17 05:41:18 2026] systemd-fstab-generator[2103]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[Thu Dec 17 05:41:19 2026] systemd-fstab-generator[2177]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[Thu Dec 17 05:41:19 2026] systemd-fstab-generator[2253]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[Thu Dec 17 05:41:20 2026] systemd-fstab-generator[2551]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[Thu Dec 17 05:41:20 2026] Adding 3145724k swap on /swapfile.  Priority:-1 extents:8 across:9363452k 
+[Thu Dec 17 05:41:54 2026] hv_balloon: Max. dynamic memory size: 16384 MB
+[Thu Dec 17 05:51:04 2026] audit: type=1400 audit(1797486664.544:192): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=3909 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Thu Dec 17 05:51:04 2026] audit: type=1400 audit(1797486664.544:193): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=3909 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Thu Dec 17 05:51:04 2026] audit: type=1400 audit(1797486664.687:194): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=3914 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Thu Dec 17 05:51:04 2026] audit: type=1400 audit(1797486664.687:195): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/passwd" pid=3914 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+[Thu Dec 17 05:51:55 2026] kvm: kvm [4392]: vcpu0, guest rIP: 0xffffffffae803a51 Unhandled WRMSR(0xc0010007) = 0xffff
