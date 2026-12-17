@@ -92,7 +92,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 14, APP_BUILD = 0;
+const APP_VER = 15, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2050,6 +2050,8 @@ $('#rawOn').checked = rawOn;
 $('#rawOn').onchange = e => { rawOn = e.target.checked; localStorage.setItem('rawOn', rawOn ? '1' : '0'); };
 $('#sens').onchange = e => { sens = Number(e.target.value); localStorage.setItem('sens2', sens); };
 $('#mountSel').value = MOUNTS.includes(localStorage.getItem('mount')) ? localStorage.getItem('mount') : '';
+$('#hzAskSel').value = localStorage.getItem('hzAsk') === '0' ? '0' : '1';
+$('#hzAskSel').onchange = e => localStorage.setItem('hzAsk', e.target.value);
 $('#mountSel').onchange = e => localStorage.setItem('mount', e.target.value);
 $('#bikeIn').value = localStorage.getItem('bike') || '';
 $('#bikeIn').onchange = e => localStorage.setItem('bike', e.target.value.trim().slice(0, 30));
@@ -2274,9 +2276,9 @@ async function rideReport(id) {
 }
 
 /* ---------- 운행 뒤 '맞다/아니다' 확인 ----------
-   자주 지나간 덜컹거림 후보(확정 지점: 3번 이상 지나 절반 넘게 찍힘) 중 아직 답하지 않은 곳을 최대 10곳, 운행이 끝난 뒤에만 한 곳씩 묻는다.
+   자주 지나간 덜컹거림 후보(확정 지점: 3번 이상 지나 절반 넘게 찍힘) 중 아직 답하지 않은 곳을 최대 3곳, 운행이 끝난 뒤에만 한 곳씩 묻는다.
    테슬라도 자동으로 고른 뒤 사람이 검수한다. 운전 중에는 절대 띄우지 않는다. 답(hzLabels)은 폰에만 저장되고 내보내기 labels.csv 에 들어간다. */
-const HZ_ASK_MAX = 10, HZ_LABEL_CAP = 300;
+const HZ_ASK_MAX = 3, HZ_LABEL_CAP = 300;
 const hzLabels = () => { try { const o = JSON.parse(localStorage.getItem('hzLabels') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
 function hzLabelSave(key, a, s) {
   const o = hzLabels(); o[key] = { a, t: Date.now(), lat: s.lat, lon: s.lon, passes: s.passes, hits: s.hits };
@@ -2292,7 +2294,7 @@ async function spotsToAsk() {
   return { list, pts };
 }
 async function askSpots() {
-  if (S.rec) return; // 기록 중에는 절대 묻지 않는다
+  if (S.rec || localStorage.getItem('hzAsk') === '0') return; // 기록 중에는 절대 묻지 않고, 설정에서 끄면 안 묻는다
   const { list, pts } = await spotsToAsk();
   if (!list.length) return;
   const sh = $('#chkSheet'); sh.classList.add('show');
