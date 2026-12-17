@@ -92,7 +92,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 16, APP_BUILD = 0;
+const APP_VER = 17, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2581,7 +2581,6 @@ paintConsent();
     if (!st.rec && !localStorage.getItem('autoBk')) setTimeout(() => autoBackup('first').catch(() => { }), 9000);
   }
   document.querySelectorAll('.appVerTxt').forEach(e => { e.textContent = APP_VER_TXT; });
-  $('#appVer').textContent = '· 앱 버전 ' + APP_VER_TXT;
   $('#hideTip').onclick = () => { $('#installTip').hidden = true; localStorage.setItem('tipDone', '1'); };
   // 갑자기 닫혀서 끝나지 않은 기록 정리
   const open = Number(localStorage.getItem('openTrip'));

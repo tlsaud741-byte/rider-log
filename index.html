@@ -748,24 +748,6 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
 <section class="tab" id="t-data">
  <div class="adslot web-only" data-slot="data"></div>
  <div class="card">
-  <h2>화면 모양</h2>
-  <select class="uiSel" aria-label="화면 모양"><option value="2">새 화면 (홈 · 가운데 운행 버튼)</option><option value="1">예전 화면</option></select>
-  <p class="mut">언제든 바꿀 수 있어요. 기록과 수입 자료는 그대로예요.</p>
- </div>
- <div class="card" id="apkCard">
-  <h2>안드로이드 앱 받기·업데이트</h2>
-  <p style="font-size:20px;margin:4px 0 8px">지금 앱 버전 <b class="appVerTxt">-</b></p>
-  <p class="mut">누르면 최신 앱을 내려받아요. 받은 파일을 눌러 설치하면 기록은 그대로 남아요. 새 버전이 나와도 주소는 늘 같아요. (<b>앱 안 업데이트가 안 될 때</b>도 여기서 받으세요.)</p>
-  <a class="lane full" href="https://github.com/tlsaud741-byte/rider-log/releases/download/app/golmok.apk" style="display:block;text-align:center;text-decoration:none;padding:14px">golmok.apk 내려받기</a>
- </div>
- <div class="card" id="vwCard">
-  <h2>🗺 지도 (브이월드)</h2>
-  <p class="mut">국토교통부 브이월드 지도로 바꿔요. 인증키를 한 번만 붙여 넣으면 돼요. 키가 없으면 OpenStreetMap 지도를 써요.</p>
-  <input id="vwKeyIn" type="text" autocomplete="off" placeholder="브이월드 인증키 붙여넣기">
-  <button class="pri full" id="vwKeySave" type="button" style="margin-top:8px">키 저장</button>
-  <button class="lane full" id="vwKeyDel" type="button" style="margin-top:8px">키 지우기</button>
- </div>
- <div class="card">
   <h2>자료 내보내기</h2>
   <p class="mut">경로, 흔들림, 도착 사진, 수입을 zip으로 묶어요. 하루 끝에 한 번 저장해 두세요.</p>
   <label for="exRange">범위</label>
@@ -775,6 +757,7 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <button class="lane full web-only" id="exShare" type="button" style="margin-top:8px" hidden>파일 저장하기</button>
   <p class="mut" id="exMsg"></p>
   <p class="mut app-only" id="bkLast" style="margin-top:6px"></p>
+  <p id="stoMsg" class="mut" style="margin-top:6px">확인 중…</p>
  </div>
  <div class="card app-only" id="bbCard">
   <h2>블랙박스</h2>
@@ -789,8 +772,7 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <button class="pri full bigBtn" id="bbRetry" type="button" style="margin-top:8px" hidden>다시 가져오기</button>
   <p class="mut" id="bbKnownTxt" style="margin-top:8px"></p>
   <button class="lane full" id="bbForget" type="button" style="margin-top:8px" hidden>기억한 블랙박스 잊기</button>
- </div>
- <div class="card app-only" id="clipCard" hidden>
+ <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)" id="clipCard" hidden>
   <h2>🎞 영상 모자이크</h2>
   <p class="mut">가져온 위험 순간 영상에서 얼굴과 번호판을 <b>이 폰 안에서</b> 모자이크한 사본을 저절로 만들어요. 소리는 빼요. 원본은 이 폰에만 남고 어디에도 보내지 않아요. 멀리 작게 찍힌 번호판은 못 찾을 수 있어요.</p>
   <p id="clipSum" style="white-space:pre-line"></p>
@@ -802,54 +784,6 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   </div>
   <button class="lane full" id="clipRefresh" type="button" style="margin-top:8px">지금 다시 확인</button>
  </div>
- <div class="card" id="doorCard">
-  <h2>🚪 입구 노트</h2>
-  <p class="mut">배달하며 걸어간 길을 저절로 모아요. 아무것도 누르지 않아도 돼요. 다시 그 집 근처에 서면 "지난번엔 이쪽으로 걸어갔어요"라고 알려 드려요. 고객 집 위치라서 <b>이 폰 안에만</b> 저장하고 어디에도 보내지 않아요.</p>
-  <p id="doorSum"></p>
-  <label for="doorOnSel">입구 노트 모으기</label>
-  <select id="doorOnSel"><option value="1">켜기</option><option value="0">끄기</option></select>
-  <label for="doorVoiceSel" style="margin-top:8px">도착하면 소리로 알려 주기</label>
-  <select id="doorVoiceSel"><option value="1">켜기</option><option value="0">끄기 (화면 알림만)</option></select>
-  <button class="lane full" id="doorClear" type="button" style="margin-top:12px">입구 노트 모두 지우기</button>
- </div>
- <div class="card" id="wxCard">
-  <h2>🌦 날씨 자동 기록</h2>
-  <p class="mut">운행 중 날씨(비·눈 오는 날은 2분마다)와 날짜별 날씨를 저절로 모아 내보내기에 넣어요. 수입 정보는 들어가지 않아요. 기상청 공공데이터(data.go.kr) 인증키를 한 번만 붙여 넣으면 돼요. 날씨 자료 출처: 기상청.</p>
-  <input id="wxKeyIn" type="text" autocomplete="off" placeholder="인증키 (Decoding) 붙여넣기">
-  <button class="pri full" id="wxKeySave" type="button" style="margin-top:8px">키 저장</button>
-  <button class="lane full" id="wxKeyDel" type="button" style="margin-top:8px">키 지우기</button>
- </div>
- <div class="card" id="consentCard">
-  <h2>📍 위치정보 동의 관리</h2>
-  <div class="cgRow"><span>위치정보 수집·이용</span><b id="cgLoc">–</b></div>
-  <div class="cgRow"><span>1분 실시간 전송</span><b id="cgLive">–</b></div>
-  <div class="cgRow"><span>동의한 때</span><b id="cgAt">–</b></div>
-  <button class="lane full" id="cgLiveBtn" type="button" style="margin-top:12px">실시간 전송 켜기</button>
-  <button class="lane full" id="cgStop" type="button" style="margin-top:8px">수집 멈추기</button>
-  <button class="danger full" id="cgRevoke" type="button" style="margin-top:8px">동의 철회</button>
-  <button class="full" id="cgAgain" type="button" style="margin-top:8px">시작 안내 다시 보기</button>
-  <p class="mut" style="margin-top:8px">‘수집 멈추기’는 지금 하는 기록을 끝내요. ‘동의 철회’는 기록을 끝내고 전송을 끄며, 다시 동의하기 전에는 운행 기록을 못 켜요. 이미 저장된 기록은 ‘모든 자료 지우기’로 지워요.</p>
- </div>
- <div class="card" id="devCard">
-  <h2>🔑 내 기기 번호</h2>
-  <div class="cgRow"><span>기기 번호</span><b id="devIdTxt" style="user-select:all">–</b></div>
-  <p class="mut">앱을 처음 켤 때 무작위로 만든 번호예요. 이름·전화번호와 관계없고, 서버로 올라가는 기록에 이 번호만 붙어요.</p>
-  <button class="danger full" id="devErase" type="button" style="margin-top:8px">서버에 올린 내 기록 지우기</button>
-  <p class="mut" id="devEraseSt" style="margin-top:8px"></p>
- </div>
- <div class="card" id="liveCard">
-  <h2>📡 실시간 전송 (시험용)</h2>
-  <p class="mut">운행 중 1분마다 새 기록(위치·속도·충격·급제동·정차)을 내 비공개 저장소로 보내요. 수입·사진·메모는 보내지 않아요. 시험이 끝나면 끄세요.</p>
-  <input id="liveRepo" type="text" autocomplete="off" placeholder="저장소 (예: 내아이디/ride-live)">
-  <input id="liveTok" type="text" autocomplete="off" placeholder="토큰 붙여넣기" style="margin-top:8px">
-  <button class="pri full" id="liveSave" type="button" style="margin-top:8px">저장하고 켜기</button>
-  <button class="lane full" id="liveNow" type="button" style="margin-top:8px">지금 한 번 보내기</button>
-  <button class="lane full" id="liveOff" type="button" style="margin-top:8px">끄고 지우기</button>
-  <p class="mut" id="liveSt" style="margin-top:8px">꺼짐</p>
- </div>
- <div class="card">
-  <h2>저장 공간</h2>
-  <p id="stoMsg" class="mut">확인 중…</p>
  </div>
  <div class="card">
   <h2>설정</h2>
@@ -865,7 +799,70 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
   <input id="bikeIn" type="text" maxlength="30" placeholder="예: PCX125">
   <p class="mut">운행마다 앱 버전·감도·거치 위치가 같이 저장돼요. 설정이 다른 날의 기록을 나중에 따로 볼 수 있어요.</p>
   <p class="mut">거치대에 고정하면 가장 정확해요. 주머니에 넣으면 걸음이 섞여요.</p>
+ <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)" id="doorCard">
+  <h2>🚪 입구 노트</h2>
+  <p class="mut">배달하며 걸어간 길을 저절로 모아요. 아무것도 누르지 않아도 돼요. 다시 그 집 근처에 서면 "지난번엔 이쪽으로 걸어갔어요"라고 알려 드려요. 고객 집 위치라서 <b>이 폰 안에만</b> 저장하고 어디에도 보내지 않아요.</p>
+  <p id="doorSum"></p>
+  <label for="doorOnSel">입구 노트 모으기</label>
+  <select id="doorOnSel"><option value="1">켜기</option><option value="0">끄기</option></select>
+  <label for="doorVoiceSel" style="margin-top:8px">도착하면 소리로 알려 주기</label>
+  <select id="doorVoiceSel"><option value="1">켜기</option><option value="0">끄기 (화면 알림만)</option></select>
  </div>
+ </div>
+ <div class="card" id="consentCard">
+  <h2>📍 내 정보 · 동의</h2>
+  <div class="cgRow"><span>위치정보 수집·이용</span><b id="cgLoc">–</b></div>
+  <div class="cgRow"><span>1분 실시간 전송</span><b id="cgLive">–</b></div>
+  <div class="cgRow"><span>동의한 때</span><b id="cgAt">–</b></div>
+  <button class="lane full" id="cgLiveBtn" type="button" style="margin-top:12px">실시간 전송 켜기</button>
+  <button class="lane full" id="cgStop" type="button" style="margin-top:8px">수집 멈추기</button>
+  <button class="danger full" id="cgRevoke" type="button" style="margin-top:8px">동의 철회</button>
+  <button class="full" id="cgAgain" type="button" style="margin-top:8px">시작 안내 다시 보기</button>
+  <p class="mut" style="margin-top:8px">‘수집 멈추기’는 지금 하는 기록을 끝내요. ‘동의 철회’는 기록을 끝내고 전송을 끄며, 다시 동의하기 전에는 운행 기록을 못 켜요. 이미 저장된 기록은 ‘모든 자료 지우기’로 지워요.</p>
+ <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)" id="devCard">
+  <h2>🔑 내 기기 번호</h2>
+  <div class="cgRow"><span>기기 번호</span><b id="devIdTxt" style="user-select:all">–</b></div>
+  <p class="mut">앱을 처음 켤 때 무작위로 만든 번호예요. 이름·전화번호와 관계없고, 서버로 올라가는 기록에 이 번호만 붙어요.</p>
+ </div>
+ </div>
+ <div class="card" id="apkCard">
+  <h2>앱 정보 · 지우기</h2>
+  <p style="font-size:20px;margin:4px 0 8px">지금 앱 버전 <b class="appVerTxt">-</b></p>
+  <p class="mut">누르면 최신 앱을 내려받아요. 받은 파일을 눌러 설치하면 기록은 그대로 남아요. 새 버전이 나와도 주소는 늘 같아요. (<b>앱 안 업데이트가 안 될 때</b>도 여기서 받으세요.)</p>
+  <a class="lane full" href="https://github.com/tlsaud741-byte/rider-log/releases/download/app/golmok.apk" style="display:block;text-align:center;text-decoration:none;padding:14px">golmok.apk 내려받기</a>
+  <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+   <button class="danger full" id="doorClear" type="button">입구 노트 모두 지우기</button>
+   <button class="danger full" id="devErase" type="button" style="margin-top:8px">서버에 올린 내 기록 지우기</button>
+   <p class="mut" id="devEraseSt" style="margin-top:8px"></p>
+   <button class="full danger" id="wipe" type="button" style="margin-top:8px">모든 자료 지우기</button>
+  </div>
+ </div>
+ <details class="fold" id="advFold"><summary>고급 · 지도 키 · 날씨 키 · 실시간 전송</summary>
+ <div class="card" id="vwCard">
+  <h2>🗺 지도 (브이월드)</h2>
+  <p class="mut">국토교통부 브이월드 지도로 바꿔요. 인증키를 한 번만 붙여 넣으면 돼요. 키가 없으면 OpenStreetMap 지도를 써요.</p>
+  <input id="vwKeyIn" type="text" autocomplete="off" placeholder="브이월드 인증키 붙여넣기">
+  <button class="pri full" id="vwKeySave" type="button" style="margin-top:8px">키 저장</button>
+  <button class="lane full" id="vwKeyDel" type="button" style="margin-top:8px">키 지우기</button>
+ </div>
+ <div class="card" id="wxCard">
+  <h2>🌦 날씨 자동 기록</h2>
+  <p class="mut">운행 중 날씨(비·눈 오는 날은 2분마다)와 날짜별 날씨를 저절로 모아 내보내기에 넣어요. 수입 정보는 들어가지 않아요. 기상청 공공데이터(data.go.kr) 인증키를 한 번만 붙여 넣으면 돼요. 날씨 자료 출처: 기상청.</p>
+  <input id="wxKeyIn" type="text" autocomplete="off" placeholder="인증키 (Decoding) 붙여넣기">
+  <button class="pri full" id="wxKeySave" type="button" style="margin-top:8px">키 저장</button>
+  <button class="lane full" id="wxKeyDel" type="button" style="margin-top:8px">키 지우기</button>
+ </div>
+ <div class="card" id="liveCard">
+  <h2>📡 실시간 전송 (시험용)</h2>
+  <p class="mut">운행 중 1분마다 새 기록(위치·속도·충격·급제동·정차)을 내 비공개 저장소로 보내요. 수입·사진·메모는 보내지 않아요. 시험이 끝나면 끄세요.</p>
+  <input id="liveRepo" type="text" autocomplete="off" placeholder="저장소 (예: 내아이디/ride-live)">
+  <input id="liveTok" type="text" autocomplete="off" placeholder="토큰 붙여넣기" style="margin-top:8px">
+  <button class="pri full" id="liveSave" type="button" style="margin-top:8px">저장하고 켜기</button>
+  <button class="lane full" id="liveNow" type="button" style="margin-top:8px">지금 한 번 보내기</button>
+  <button class="lane full" id="liveOff" type="button" style="margin-top:8px">끄고 지우기</button>
+  <p class="mut" id="liveSt" style="margin-top:8px">꺼짐</p>
+ </div>
+ </details>
  <div class="card">
   <h2>사용법</h2>
   <details open class="app-only"><summary>화면을 꺼도 기록돼요</summary>
@@ -896,10 +893,9 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
    <p>설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → 앱을 사용하는 동안. 동작 센서는 페이지를 다시 열고 REC를 누르면 다시 물어요.</p></details>
   <details><summary>자료는 어디에 저장되나요</summary>
    <p>이 휴대폰 안에만 저장돼요. ‘1분 실시간 전송’에 동의하고 연결 정보를 넣은 경우에만 운행 중 기록을 밖으로 보내요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 있어요.</p></details>
-  <p class="mut" style="margin-top:12px">지도 © <a href="https://www.vworld.kr">브이월드</a>(국토교통부) · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 <span id="appVer"></span></p>
+  <p class="mut" style="margin-top:12px">지도 © <a href="https://www.vworld.kr">브이월드</a>(국토교통부) · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자</p>
   <p class="mut"><a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
  </div>
- <div class="card"><button class="full danger" id="wipe" type="button">모든 자료 지우기</button></div>
 </section>
 </main>
 
