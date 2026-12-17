@@ -121,7 +121,8 @@ adb shell input swipe 540 1700 540 1000 600; sleep 2; shot 12-bb-tap4
 adb shell input swipe 540 1700 540 900 900; sleep 2; shot 12-clip-card
 adb shell input swipe 540 1700 540 900 900; sleep 2; shot 12-clip-card2
 # 내 기기 번호 카드: 자료 탭을 위·아래로 훑으며 찍는다
-true
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2; shot 13-dev-start
+tap "전체" 0.89 0.93; tap "자료 줄" 0.5 0.345; sleep 1
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input swipe 540 1700 540 800 500; sleep 1; shot 13-dev-dn$i; done
 # 블랙박스 칩별 자동 연결 (가짜 블랙박스 5가지, 맨 끝에 — 시험용 관리자 권한을 켜기 때문)
 [ "${EMU_ONLY:-}" = "nobb" ] || bash test/emulator/bb_sim.sh "$OUT"
