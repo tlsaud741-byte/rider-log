@@ -842,6 +842,14 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:12px;border:soli
 .stlMore>.stlDet,.stlMore>h3,.stlMore>div{margin:0 0 12px}
 .stlHero .hs .neg{color:var(--mut)}
 .sheet .in .btn{background:var(--surface2)}
+
+/* 디자인 v3-2: 정산 달력 테두리 없음, 광고는 메뉴 줄 위에 얹힘 */
+.stlCal .c,.stlCal .c.now,.stlCal .c.sel{border:0}
+.stlCal .c{background:transparent}
+.stlCal .c.now em{color:var(--lime);font-weight:800}
+.stlCal .c.sel{background:rgba(255,255,255,.08)}
+body.hasAd section.tab.show{padding-bottom:var(--adh)}
+.hQuick{grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 </head>
 <body>
@@ -925,7 +933,7 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:12px;border:soli
   <div><b id="hCnt">0</b><span>배달(건)</span></div>
  </div>
  <div class="hQuick">
-  <button type="button" class="pri" id="hRide"><svg class="ic"><use href="#i-gauge"/></svg><span id="hRideLbl">운행 시작</span></button>
+  <button type="button" class="pri" id="hRide" hidden><svg class="ic"><use href="#i-gauge"/></svg><span id="hRideLbl">운행 시작</span></button>
   <button type="button" id="hAdd"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span></button>
   <button type="button" id="hBrag"><svg class="ic"><use href="#i-image"/></svg><span>기록 이미지</span></button>
  </div>
@@ -933,7 +941,7 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:12px;border:soli
   <h3>목표 <button type="button" class="qm" data-h="하루에 몇 km 달릴지 정하면 운행 중에 소리·진동으로 알려 드려요. 누를 필요 없어요. 이번 달 수입 목표는 정산 탭 아래 ‘목표·공제 설정’에서 정해요.">?</button></h3>
   <div class="goal kg" id="hGoal" hidden><div class="bar"><i id="hGoalBar"></i></div><p id="hGoalTxt"></p></div>
   <div class="goal kg" id="hMon" hidden><div class="bar"><i id="hMonBar"></i></div><p id="hMonTxt"></p></div>
-  <p class="sub" id="hGoalHint">하루 km 목표를 정해 보세요. <a href="#" id="hGoalGo">목표 정하기</a></p>
+  <p class="sub" id="hGoalHint">하루 km 목표를 정해 보세요 · <a href="#" id="hGoalGo">정하기</a></p>
  </div>
  <div class="blk"><h3>들어올 돈</h3><div id="hPay"></div></div>
  <div class="blk">
@@ -1385,7 +1393,7 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:12px;border:soli
    <div><b>보관</b><span>내 휴대폰 안. 아래 ‘선택’에 동의한 경우에만 운행 중 1분마다 밖으로 보내요.</span></div>
    <div><b>멈추기</b><span>운행 화면에서 기록 끝내기, 또는 전체 → 내 정보 · 동의 → 수집 멈추기·동의 철회. 언제든 할 수 있어요.</span></div>
   </div>
-  <label class="ck"><input type="checkbox" id="onbLoc"><span><b>[필수]</b> 위치정보 수집·이용에 동의해요 · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#loc" target="_blank" rel="noopener">개인정보 처리방침</a><small>동의하지 않아도 정산은 쓸 수 있어요. 운행 기록만 못 써요.</small></span></label>
+  <label class="ck"><input type="checkbox" id="onbLoc"><span><b>[필수]</b> 위치정보 수집·이용에 동의해요 · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#loc" target="_blank" rel="noopener">개인정보 처리방침</a></span></label>
   <label class="ck"><input type="checkbox" id="onbLive"><span><b>[선택]</b> 운행 중 1분마다 기록을 전송해요<small>그 사이의 위치·충격 기록을 라이더월렛 운영자가 정한 곳으로 보내요. 수입·사진·메모는 보내지 않아요. 동의하지 않아도 모든 기능을 써요. 지금은 시험 단계라 운영자에게 받은 연결 정보를 넣은 경우에만 실제로 전송돼요.</small></span></label>
  </section>
  <section class="pg" data-p="2">

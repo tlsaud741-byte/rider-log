@@ -930,7 +930,7 @@ async function renderStl() {
   const stlFChips = () => '<div class="stlF" id="stlF">' + [['all', '전체'], ['배민', '배민'], ['쿠팡이츠', '쿠팡']].map(([f, l]) => '<button type="button" data-f="' + f + '"' + (stlF === f ? ' class="sel"' : '') + '>' + l + '</button>').join('') + '</div>';
   // 첫 화면은 큰 숫자 하나. 나머지(건당·일반/미션·앱별)는 아래 '요약'으로 내린다
   let h = '<div class="stlHero"><span class="hl">' + ({ day: '오늘', week: '이번 주', month: '이번 달', year: '올해' }[stlP]) + (stlOff ? ' 기간' : '') + ' 수입</span><b>' + won(g) + '<small>원</small></b>' +
-    '<div class="hs"><span>' + o.c + '건</span><span>공제 −' + won(de.sum) + '</span><span class="pay">실수령 ' + won(de.pay) + '</span></div></div>' + stlFChips();
+    '<div class="hs"><span>' + o.c + '건' + (o.c ? ' · 건당 ' + won(u) + '원' : '') + '</span>' + (de.sum > 0 ? '<span>공제 −' + won(de.sum) + '</span>' : '') + '<span class="pay">실수령 ' + won(de.pay) + '</span></div></div>' + stlFChips();
   let det = '<div class="stlSub"><h3>요약</h3>' +
     '<div class="fin"><span>최종 평균 건당</span><b>' + (o.c ? won(g / o.c) : '–') + '<small>원</small></b>' + (o.c ? '<em>실수령 기준 ' + won(de.pay / o.c) + '원</em>' : '') + '</div>' +
     '<div class="split"><div><span>일반 배달료</span><b>' + won(o.a) + '원</b><small>' + (o.c ? '건당 ' + won(o.a / o.c) : '–') + '</small></div><div class="ms"><span>미션·프로모션</span><b>' + won(o.p) + '원</b><small>' + (o.c ? '건당 ' + won(o.p / o.c) : '–') + '</small></div></div>' +
@@ -1098,7 +1098,7 @@ function kgCheck() {
 function kgLine(tot, g) {
   const G = g.km * 1000, p = Math.min(100, tot / G * 100), st = kgStepM(g);
   let sub = tot >= G ? '목표 달성! 수고하셨어요' : '남은 거리 ' + kmS(G - tot) + 'km';
-  if (kgPer.net > 0) sub += ' · 지금까지 약 ' + manwon(tot / 1000 * kgPer.net) + (tot < G ? ' (목표 채우면 약 ' + manwon(g.km * kgPer.net) + ')' : '');
+  if (kgPer.net > 0) sub += ' · 약 ' + manwon(tot / 1000 * kgPer.net);
   if (S.rec && st && tot < G + st * 20) { const nx = (Math.floor(tot / st) + 1) * st; sub += ' · 다음 알림 ' + kmS(nx) + 'km'; }
   return [p, '오늘 ' + kmS(tot) + ' / ' + kmS(G) + 'km (' + Math.floor(p) + '%)', sub];
 }
@@ -1610,7 +1610,7 @@ function drawHex(cells) {
     L.polygon(b, { color: '#C6FF3D', weight: 1, opacity: .5, fillColor: '#C6FF3D', fillOpacity: Math.min(.4, .12 + n * .01), interactive: false }).addTo(hexLayer);
   }
 }
-let baseLayer = null, tileFail = false;
+let baseLayer = null, tileFail = false, vwSeen = false; // vwSeen: 이번 실행에서 브이월드 타일이 한 번이라도 받아졌는지
 /* 지도 밝기: 자동(낮엔 밝게, 해 진 뒤엔 어둡게) / 밝게 / 어둡게. 낮밤은 서울 기준 일출·일몰 계산 */
 let mapTone = localStorage.getItem('mapTone') || 'auto'; if (!['auto', 'light', 'dark'].includes(mapTone)) mapTone = 'auto';
 function isNight(d) {
@@ -1634,9 +1634,11 @@ function setBase() {
   });
   baseLayer._dark = dark;
   let bad = 0;
+  baseLayer.on('tileload', () => { if (vw) { vwSeen = true; bad = 0; } });
   baseLayer.on('tileerror', () => {
-    if (vw) { // 브이월드 키가 틀렸거나 막혔을 때: 이번 실행 동안 OpenStreetMap 으로 바꾼다
-      if (++bad >= 3) { sessionStorage.setItem('vwBad', vwKey()); toast('브이월드 지도를 못 불러와 기본 지도로 바꿨어요.', 5000); setBase(); }
+    if (vw) { // 브이월드 키가 틀렸거나 막혔을 때만(한 번도 못 받았을 때) 이번 실행 동안 OpenStreetMap 으로 바꾼다. 잠깐 끊긴 건 그냥 둔다
+      if (vwSeen) return;
+      if (++bad >= 6) { sessionStorage.setItem('vwBad', vwKey()); toast('브이월드 지도를 못 불러와 기본 지도로 바꿨어요.', 5000); setBase(); }
       return;
     }
     if (tileFail) return; tileFail = true; toast('지도를 불러오지 못했어요. 인터넷을 확인해 주세요.', 5000);
@@ -2181,7 +2183,7 @@ async function renderHome() {
   if (g.km > 0) { const [p, a, b] = kgLine(dist, g); $('#hGoalBar').style.width = p + '%'; $('#hGoalTxt').innerHTML = esc(a) + '<small>' + esc(b) + '</small>'; }
   { const dd = D(); if (dd.goal > 0) { const [mf, mt] = perRange('month'); const mg = grossOf(await range('income', mf, mt)); const pp = Math.min(100, mg / dd.goal * 100); $('#hMon').hidden = false; $('#hMonBar').style.width = pp + '%'; $('#hMonTxt').innerHTML = '이번 달 ' + won(mg) + ' / ' + won(dd.goal) + '원<small>' + pp.toFixed(0) + '%' + (mg < dd.goal ? ' · 남은 ' + won(dd.goal - mg) + '원' : ' · 달성') + '</small>'; } else $('#hMon').hidden = true; }
   const pc = $('#payCard');
-  $('#hPay').innerHTML = pc && !pc.hidden ? pc.innerHTML.replace(/<div class="ph">[^<]*<\/div>/, '') : '<p class="mut" style="margin:0">수입을 넣으면 배민·쿠팡이츠 지급일에 맞춰 언제 얼마 들어오는지 보여 드려요.</p>';
+  $('#hPay').innerHTML = pc && !pc.hidden ? pc.innerHTML.replace(/<div class="ph">[^<]*<\/div>/, '') : '<p class="mut" style="margin:0">수입을 넣으면 들어올 날짜와 금액이 보여요.</p>';
   $('#hWeek').textContent = $('#weekEarn').textContent;
   const wd = $('#weekDelta'), hd = $('#hWeekDelta'); hd.hidden = wd.hidden; hd.textContent = wd.textContent; hd.className = wd.className;
   $('#hBars').innerHTML = $('#weekBars').innerHTML;
@@ -2239,7 +2241,7 @@ function paintRptMap(pts) {
   if (!vwOk()) return;
   let bad = 0;
   el.querySelectorAll('image').forEach(im => im.addEventListener('error', () => { // 브이월드가 막히면 기본 지도로 한 번 다시 그린다
-    if (++bad >= 2 && vwOk()) { sessionStorage.setItem('vwBad', vwKey()); el.innerHTML = routeSvg(pts); }
+    if (!vwSeen && ++bad >= 3 && vwOk()) { sessionStorage.setItem('vwBad', vwKey()); el.innerHTML = routeSvg(pts); }
   }));
 }
 async function rideReport(id) {
@@ -2328,9 +2330,18 @@ async function askSpots() {
 }
 
 /* ---------- 탭 ---------- */
-/* 앱 아래 광고(배너): 정산·홈·전체·자료·용품 화면에서만, 화면 맨 위에. 운행 화면·지도·기록 중에는 숨김 */
+/* 앱 아래 광고(배너): 정산·홈·전체·자료·용품 화면에서만, 아래 메뉴 줄 바로 위에. 운행 화면·지도·기록 중에는 숨김 */
+window.__ad = h => { document.documentElement.style.setProperty('--adh', (h || 0) + 'px'); document.body.classList.toggle('hasAd', h > 0); };
+function adPlace() { // 광고를 아래 메뉴 줄(운행 버튼 포함) 바로 위에 올린다
+  if (!NATIVE || typeof Android.adOffset !== 'function') return;
+  const nav = document.querySelector('nav'); if (!nav) return;
+  let top = nav.getBoundingClientRect().top; nav.querySelectorAll('*').forEach(e => { const t = e.getBoundingClientRect().top; if (t > 0 && t < top) top = t; });
+  try { Android.adOffset(Math.max(0, Math.ceil(innerHeight - top)) + 4); } catch (e) { }
+}
+addEventListener('resize', adPlace);
 function paintAd() {
   if (!NATIVE || typeof Android.adShow !== 'function') return;
+  adPlace();
   try { Android.adShow(!S.rec && !['rec', 'map'].includes(curTab) && !document.getElementById('onb').classList.contains('show')); } catch (e) { }
 }
 /* 아래에서 올라오는 창(시트)이 떠 있는 동안은 배너를 안 보이고 안 눌리게: 창을 닫으려고 위쪽을 누르다 광고가 눌리지 않게 */
