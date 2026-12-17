@@ -108,7 +108,7 @@ function phoneModel() {
 }
 function recTag() {
   const mt = localStorage.getItem('mount') || '';
-  return { appVer: APP_VER, sens, rawOn: rawOn ? 1 : 0, model: phoneModel(), mount: MOUNTS.includes(mt) ? mt : '', bike: (localStorage.getItem('bike') || '').trim().slice(0, 30) };
+  return { appVer: APP_VER, sens, rawOn: rawOn ? 1 : 0, bumpKmh: GolmokHazard.BUMP_MIN_KMH, passKmh: GolmokHazard.PASS_MIN_KMH, accMax: GolmokHazard.GPS_ACC_MAX, model: phoneModel(), mount: MOUNTS.includes(mt) ? mt : '', bike: (localStorage.getItem('bike') || '').trim().slice(0, 30) };
 }
 const NATIVE = !!window.Android; // 안드로이드 앱 안에서 열렸는지
 if (NATIVE) document.documentElement.classList.add('native');

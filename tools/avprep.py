@@ -27,6 +27,13 @@ ACC_MAX = 20
 TURN_DEG = 55
 TURN_SPAN_M = 15
 BUMP_MS2, BUMP_KMH = 18, 10
+# 속도·GPS 기준은 앱(hazard.js)과 같은 값이어야 한다. test/avprep.test.js 가 hazard.js 의 BUMP_MIN_KMH·PASS_MIN_KMH·GPS_ACC_MAX 와 같은지 확인한다.
+PASS_KMH = 5          # 이 속도(km/h) 이상으로 지나간 점만 '통과'로 센다
+ACC_PASS_MAX = 35     # GPS 오차가 이보다 큰 점은 통과에서 뺀다 (정차 중 GPS 흔들림으로 통과가 부풀던 문제)
+PASS_GAP_MS = 60000   # 같은 곳에서 1분 넘게 떨어지면 새 통과
+HIT_WIN_MS = 3000     # 통과 앞뒤 3초 안에 충격이 있으면 그 통과는 '찍힘'
+CONFIRM_MIN_PASSES = 3   # 확정 지점: 3번 이상 지나가고
+CONFIRM_HIT_FRAC = 0.5   # 그중 절반 넘게 찍힌 곳
 
 
 def read_csv(zf, name):
@@ -92,6 +99,7 @@ def pct(v, p):
 
 def load(sources):
     pts, visits, bumps, halts = {}, [], [], []
+    tags, counts = {}, {}
     for s in sources:
         g = open_source(s)
         for r in read_csv(g, 'points.csv'):
@@ -102,6 +110,12 @@ def load(sources):
                           acc=num(r['acc']), spd=num(r['spd']), vib=num(r['vib']), hdg=num(r['hdg']))
         for r in read_csv(g, 'visits.csv'):
             visits.append(r)
+        for r in read_csv(g, 'trips.csv'):
+            tags[(r.get('start', '')[:10], r.get('id', ''))] = {k: r.get(k, '') for k in ('appVer', 'sens', 'rawOn', 'bumpKmh', 'passKmh', 'accMax', 'model', 'mount', 'bike')}
+        for r in read_csv(g, 'counts.csv'):
+            c = counts.setdefault(r['day'], dict(points=0, bumps=0, raw_samples=0))
+            for k in c:
+                c[k] = max(c[k], int(num(r.get(k)) or 0))   # 같은 날을 여러 번 내보냈으면 가장 큰 값
         for r in read_csv(g, 'bumps.csv'):
             bumps.append(r)
         for r in read_csv(g, 'halts.csv'):
@@ -120,7 +134,7 @@ def load(sources):
     for h in halts:
         k = (h['from'], h['lat'])
         if k not in seen: seen.add(k); Hh.append(h)
-    return P, V, B, Hh
+    return P, V, B, Hh, tags, counts
 
 
 def by_trip(P):
@@ -237,8 +251,75 @@ def turns(P):
     return out
 
 
+def confirm_points(keep, B, ends, doors):
+    """반환: (확정 행들, 아직 모름·약한 행들). 행 = [la, lo, passes, hits, hit_rate, days, days_hit, gmax, spd, status]
+    통과 = 한 운행이 그 칸(반경 CELL_M)을 시속 PASS_KMH 이상, GPS 오차 ACC_PASS_MAX 이하 점으로 지나간 것. 1분 넘게 떨어지면 새 통과.
+    찍힘 = 통과 시간(앞뒤 HIT_WIN_MS) 안에 같은 칸의 충격이 같은 운행에 있음.
+    status: confirmed(3번 이상·절반 넘게 찍힘) / weak(3번 이상이지만 절반 이하) / unknown(2번 이하: 아직 모름)"""
+    grid = {}
+    for p in keep:
+        if p['acc'] is None or p['acc'] > ACC_PASS_MAX or p['spd'] is None or p['spd'] * 3.6 < PASS_KMH:
+            continue
+        grid.setdefault(cell_key(p['lat'], p['lon'])[0], []).append(p)
+    cand = {}
+    for b in B:
+        if b.get('kind') not in ('bump', None, ''): continue
+        la, lo, sp = num(b['lat']), num(b['lon']), num(b.get('spd'))
+        g = num(b.get('ms2')) or ((num(b.get('g')) or 0) * 9.81)
+        if la is None or sp is None or sp * 3.6 < BUMP_KMH or (g or 0) < BUMP_MS2: continue
+        if near_any(la, lo, ends, TRIM_M): continue
+        k, ctr = cell_key(la, lo)
+        e = cand.setdefault(k, dict(ctr=ctr, hits=[], g=0, sp=[]))
+        e['hits'].append((b['time'][:10], b['trip'], ms(b['time']))); e['g'] = max(e['g'], g); e['sp'].append(sp * 3.6)
+    conf, unc = [], []
+    for k, e in cand.items():
+        la, lo = e['ctr']
+        if near_any(la, lo, doors, DOOR_EXCL_M): continue
+        near = []
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                for p in grid.get((k[0] + di, k[1] + dj), ()):
+                    if hav(la, lo, p['lat'], p['lon']) <= CELL_M: near.append(p)
+        trips = {}
+        for p in near: trips.setdefault((p['day'], p['trip']), []).append(p['t'])
+        passes = []   # (day, trip, 시작, 끝)
+        for (day, trip), ts in trips.items():
+            ts.sort(); a = prev = ts[0]
+            for t in ts[1:]:
+                if t - prev > PASS_GAP_MS: passes.append((day, trip, a, prev)); a = t
+                prev = t
+            passes.append((day, trip, a, prev))
+        hit = [any(h[0] == d and h[1] == tr and a - HIT_WIN_MS <= h[2] <= b + HIT_WIN_MS for h in e['hits']) for d, tr, a, b in passes]
+        n, nh = len(passes), sum(hit)
+        status = 'unknown' if n < CONFIRM_MIN_PASSES else 'confirmed' if nh / n > CONFIRM_HIT_FRAC else 'weak'
+        row = [round(la, 6), round(lo, 6), n, nh, round(nh / n, 2) if n else '', len({p[0] for p in passes}),
+               len({p[0] for p, h in zip(passes, hit) if h}), round(e['g'], 2), round(statistics.mean(e['sp'])), status]
+        (conf if status == 'confirmed' else unc).append(row)
+    return conf, unc
+
+
+def missing_report(P, counts):
+    """내보내기 때 앱이 적은 날짜별 점 개수(counts.csv)보다 points.csv 의 점이 적으면 그 날을 알린다."""
+    have = {}
+    for p in P: have[p['day']] = have.get(p['day'], 0) + 1
+    out = []
+    for day, c in sorted(counts.items()):
+        if have.get(day, 0) < c['points']:
+            out.append(dict(day=day, expected_points=c['points'], found_points=have.get(day, 0)))
+    return out
+
+
+def tag_summary(tags):
+    out = {}
+    for k in ('appVer', 'sens', 'rawOn', 'model', 'mount'):
+        d = {}
+        for t in tags.values(): d[t.get(k) or '(없음)'] = d.get(t.get(k) or '(없음)', 0) + 1
+        out[k] = d
+    return out
+
+
 def build(out, sources):
-    P, V, B, Hh = load(sources)
+    P, V, B, Hh, tags, counts = load(sources)
     if not P:
         sys.exit('점이 없어요')
     trips = by_trip(P)
@@ -267,11 +348,11 @@ def build(out, sources):
         p85 = pct(c['spd'], .85); mspd = statistics.median(c['spd']) if c['spd'] else None
         vib = statistics.median(c['vib']) if c['vib'] else None
         passes = len(c['trips']); days = len(c['days'])
-        conf = '높음' if passes >= 5 and days >= 2 else '보통' if passes >= 2 or c['n'] >= 20 else '낮음'
+        trust = '높음' if passes >= 5 and days >= 2 else '보통' if passes >= 2 or c['n'] >= 20 else '낮음'
         rows.append([round(la, 6), round(lo, 6), passes, days, c['n'], '' if mspd is None else round(mspd, 1),
                      '' if p85 is None else round(p85, 1), cls_of(p85), '' if vib is None else round(vib, 2), rough_of(vib),
-                     round(statistics.median(c['acc']), 1), conf])
-    write(sh('road_cells_15m.csv'), ['la', 'lo', 'passes', 'days', 'n', 'mspd', 'p85', 'cls', 'vib', 'rough', 'acc', 'conf'], rows)
+                     round(statistics.median(c['acc']), 1), trust])
+    write(sh('road_cells_15m.csv'), ['la', 'lo', 'passes', 'days', 'n', 'mspd', 'p85', 'cls', 'vib', 'rough', 'acc', 'cell_trust'], rows)
     n_cells = len(rows)
 
     # 2) 충격 지점 (같은 칸끼리 묶음)
@@ -289,6 +370,13 @@ def build(out, sources):
             for e in bc.values() if not near_any(e['ctr'][0], e['ctr'][1], doors, DOOR_EXCL_M)]
     write(sh('bump_candidates.csv'), ['la', 'lo', 'n', 'days', 'gmax', 'spd'], rows)
     n_bump = len(rows)
+
+    # 2b) 통과 횟수와 확정 지점: 충격 후보 칸마다 '몇 번 지나갔고 그중 몇 번 충격이 찍혔나'
+    conf_rows, unc_rows = confirm_points(keep, B, ends, doors)
+    head = ['la', 'lo', 'passes', 'hits', 'hit_rate', 'days', 'days_hit', 'gmax', 'spd', 'status']
+    write(sh('confirmed_points.csv'), head, conf_rows)
+    write(sh('unconfirmed_points.csv'), head, unc_rows)
+    n_conf, n_unc = len(conf_rows), len(unc_rows)
 
     # 3) 정차 지점: 방문(식당·집 앞)과 겹치는 정차는 빼고, 길 위 정차만
     vspans = [(ms(v['from']), ms(v['to'])) for v in V if v.get('from')]
@@ -349,14 +437,21 @@ def build(out, sources):
         version=2, built=datetime.now().isoformat(timespec='seconds'),
         days=sorted({p['day'] for p in P}), trips=len(trips), points=len(P), km=round(km, 1),
         points_after_privacy_trim=len(keep), points_trimmed=cut,
-        layers=dict(road_cells_15m=n_cells, bump_candidates=n_bump, stop_points=n_stop, turn_points=n_turn),
+        layers=dict(road_cells_15m=n_cells, bump_candidates=n_bump, confirmed_points=n_conf, unconfirmed_points=n_unc, stop_points=n_stop, turn_points=n_turn),
+        thresholds=dict(bump_min_kmh=BUMP_KMH, bump_min_ms2=BUMP_MS2, pass_min_kmh=PASS_KMH, gps_acc_max_m=ACC_PASS_MAX, pass_gap_s=PASS_GAP_MS // 1000,
+                        hit_window_s=HIT_WIN_MS // 1000, confirm_min_passes=CONFIRM_MIN_PASSES, confirm_hit_fraction_over=CONFIRM_HIT_FRAC),
+        record_tags=tag_summary(tags), missing_records=missing_report(P, counts),
         cells_seen_on_2plus_days=sum(1 for r in rows_days(cells) if r >= 2),
         privacy=dict(trim_trip_ends_m=TRIM_M, door_exclusion_m=DOOR_EXCL_M, door_points_used=len(doors), cells_dropped_near_doors=excl,
                      income_included=False, photos_included=False, private_folder='private/ 는 공유 금지(고객 집·식당 위치)'),
         notes=['속도 등급: 골목<15 / 이면<25 / 큰길 km/h (p85)', 'vib는 그날 달린 구간 흔들림 중앙값으로 나눈 상대값이라 폰 종류가 달라도 비교할 수 있다',
-               'conf: 높음=5번 이상·2일 이상, 보통=2번 이상 또는 점 20개 이상, 낮음=그 밖'])
+               'cell_trust(도로 칸의 신뢰도): 높음=5번 이상·2일 이상, 보통=2번 이상 또는 점 20개 이상, 낮음=그 밖. 노면 충격 지점이 맞는지(확정 여부)와는 별개이며, 확정 여부는 confirmed_points.csv / unconfirmed_points.csv 의 status 로만 말한다'])
     json.dump(card, open(sh('dataset_card.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(json.dumps(card, ensure_ascii=False, indent=1))
+    for m in card['missing_records']:
+        print('경고: %s 점이 모자라요 (앱이 적은 %d개, 받은 %d개). 내보내기를 다시 하거나 폰에 남은 기록을 확인하세요' % (m['day'], m['expected_points'], m['found_points']), file=sys.stderr)
+    if len(card['record_tags'].get('sens', {})) > 1:
+        print('경고: 충격 감도가 다른 운행이 섞여 있어요: %s' % card['record_tags']['sens'], file=sys.stderr)
 
 
 def rows_days(cells):

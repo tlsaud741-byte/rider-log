@@ -15,6 +15,8 @@
   var SWERVE_COHERENCE = 0.55;
   var SWERVE_COOLDOWN_MS = 8000;
   var BUMP_MIN_KMH = 10;
+  // 통과 세기(가공 쪽 avprep): 시속 5km 이상으로 지나간 점만 '통과'로 센다. 충격 기준(위)과 같은 자리에 모아 둔다 (test/avprep.test.js 가 avprep.py 와 같은지 확인)
+  var PASS_MIN_KMH = 5;
   var HANDLE_DEG = 35;
   var HANDLE_HOLD_MS = 4000;
   var HANDLE_GAP_MS = 400;
@@ -775,6 +777,7 @@
     SWERVE_COHERENCE: SWERVE_COHERENCE,
     SWERVE_COOLDOWN_MS: SWERVE_COOLDOWN_MS,
     BUMP_MIN_KMH: BUMP_MIN_KMH,
+    PASS_MIN_KMH: PASS_MIN_KMH,
     HANDLE_DEG: HANDLE_DEG,
     HANDLE_HOLD_MS: HANDLE_HOLD_MS,
     BUMP_CONFIRM_MS: BUMP_CONFIRM_MS,

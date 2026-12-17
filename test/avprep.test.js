@@ -42,3 +42,59 @@ test('avprep: 수입·집 앞·운행 끝을 shareable 에서 뺀다', { skip: p
   const card = JSON.parse(fs.readFileSync(path.join(out, 'shareable', 'dataset_card.json'), 'utf8'));
   assert.equal(card.privacy.income_included, false);
 });
+
+test('avprep: 속도·GPS 기준이 앱(hazard.js)과 같다', () => {
+  require('../hazard.js');
+  const py = fs.readFileSync(path.join(__dirname, '..', 'tools', 'avprep.py'), 'utf8');
+  const H2 = global.GolmokHazard;
+  assert.ok(H2, 'hazard.js 가 GolmokHazard 를 내놓아야 해요');
+  assert.equal(+py.match(/BUMP_MS2, BUMP_KMH = (\d+), (\d+)/)[2], H2.BUMP_MIN_KMH);
+  assert.equal(+py.match(/BUMP_MS2, BUMP_KMH = (\d+), (\d+)/)[1], H2.BUMP_MS2);
+  assert.equal(+py.match(/^PASS_KMH = (\d+)/m)[1], H2.PASS_MIN_KMH);
+  assert.equal(+py.match(/^ACC_PASS_MAX = (\d+)/m)[1], H2.GPS_ACC_MAX);
+});
+
+function mkRide(dir, trips, { counts } = {}) {
+  const rows = ['time,trip,lat,lon,acc,alt,spd,speed_kmh,hdg,vib,vmax,gx,gy,gz,ns'], bumps = ['time,trip,kind,lat,lon,acc,spd,g,ms2,decel,dps,clips'], tr = ['id,start,end,dist,src,file,appVer,sens,rawOn,bumpKmh,passKmh,accMax,model,mount,bike'];
+  const cosL = Math.cos(37.55 * Math.PI / 180), lonAt = x => (126.92 + x / (111320 * cosL)).toFixed(7);
+  trips.forEach((T, ti) => {
+    const t0 = Date.parse('2026-12-1' + (T.day || 0) + 'T10:00:00+09:00') + ti * 3600e3;
+    const iso = ms => new Date(ms + 9 * 3600e3).toISOString().replace('Z', '+09:00');
+    for (let i = 0; i < 150; i++) rows.push([iso(t0 + i * 1000), ti + 1, 37.55, lonAt(i * 8), 5, 30, 8, 28.8, 90, 1.2, 2, 0, 0, 9, 10].join(','));
+    for (const x of T.bumpAt || []) bumps.push([iso(t0 + (x / 8) * 1000), ti + 1, 'bump', 37.55, lonAt(x), 5, 8, 2.5, 25, '', '', ''].join(','));
+    tr.push([ti + 1, iso(t0), iso(t0 + 150000), 1200, 'android', '', 12, T.sens || 22, 1, 10, 5, 35, 'samsung SM-S911N', 'handle', ''].join(','));
+  });
+  fs.writeFileSync(path.join(dir, 'points.csv'), '﻿' + rows.join('\n'));
+  fs.writeFileSync(path.join(dir, 'bumps.csv'), '﻿' + bumps.join('\n'));
+  fs.writeFileSync(path.join(dir, 'trips.csv'), '﻿' + tr.join('\n'));
+  if (counts) fs.writeFileSync(path.join(dir, 'counts.csv'), counts);
+}
+const run = (dir, out) => spawnSync('python3', ['-I', path.join(__dirname, '..', 'tools', 'avprep.py'), out, dir], { encoding: 'utf8' });
+const readCsv = f => fs.readFileSync(f, 'utf8').replace(/^﻿/, '').trim().split('\n').slice(1).filter(Boolean).map(l => l.split(','));
+
+test('avprep: 3번 이상 지나가 절반 넘게 찍힌 곳만 확정, 2번 이하는 아직 모름', { skip: py.status !== 0 }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-in-')), out = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-out-'));
+  mkRide(dir, [{ bumpAt: [600, 900] }, { bumpAt: [600] }, { bumpAt: [600] }, { bumpAt: [] }]);
+  const r = run(dir, out);
+  assert.equal(r.status, 0, r.stderr);
+  const conf = readCsv(path.join(out, 'shareable', 'confirmed_points.csv'));
+  const unc = readCsv(path.join(out, 'shareable', 'unconfirmed_points.csv'));
+  assert.equal(conf.length, 1, '600m 한 곳만 확정');
+  assert.equal(conf[0][2], '4'); assert.equal(conf[0][3], '3'); assert.equal(conf[0][9], 'confirmed');
+  assert.equal(unc.length, 1);
+  assert.ok(['unknown', 'weak'].includes(unc[0][9]));
+  const card = JSON.parse(fs.readFileSync(path.join(out, 'shareable', 'dataset_card.json'), 'utf8'));
+  assert.equal(card.thresholds.pass_min_kmh, 5);
+  assert.equal(card.record_tags.sens['22'], 4);
+  const head = fs.readFileSync(path.join(out, 'shareable', 'road_cells_15m.csv'), 'utf8').split('\n')[0];
+  assert.match(head, /cell_trust/); assert.doesNotMatch(head, /conf\b/);
+});
+
+test('avprep: 앱이 적은 점 개수보다 받은 점이 적으면 경고, 감도가 섞이면 경고', { skip: py.status !== 0 }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-in-')), out = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-out-'));
+  mkRide(dir, [{ day: 0, sens: 12 }, { day: 0, sens: 22 }], { counts: 'day,trips,points,bumps,gaps,raw_samples\n2026-12-10,2,500,0,0,0\n' });
+  const r = run(dir, out);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /2026-12-10 점이 모자라요/);
+  assert.match(r.stderr, /감도가 다른/);
+});

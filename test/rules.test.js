@@ -70,10 +70,17 @@ test('정차(halts)·급감속(decels) 줄이 있어도 내보내기가 깨지�
 });
 
 test('trips.csv 에 기록 꼬리표 열이 들어간다', () => {
-  const R = require('../rules.js');
   const base = { pts: [], bumps: [], gaps: [], halts: [], decels: [], vmax: 0, visits: [], doors: null, raw: [], wl: [], wd: {}, inc: [], stops: [], drive: false, now: 0 };
-  const files = R.exportFiles({ ...base, trips: [{ id: 1, t: 0, end: 1000, dist: 5, appVer: 12, sens: 22, rawOn: 1, model: 'samsung SM-S911N', mount: 'handle', bike: 'PCX' }] }, { iso: t => 'T' + t, hzKind: () => 'bump', wxName: () => '' });
+  const files = R.exportFiles({ ...base, trips: [{ id: 1, t: 0, end: 1000, dist: 5, appVer: 12, sens: 22, rawOn: 1, bumpKmh: 10, passKmh: 5, accMax: 35, model: 'samsung SM-S911N', mount: 'handle', bike: 'PCX' }] }, { iso: t => 'T' + t, hzKind: () => 'bump', wxName: () => '' });
   const t = files.find(f => f[0] === 'trips.csv')[1];
-  assert.match(t.split('\n')[0], /appVer,sens,rawOn,model,mount,bike/);
-  assert.match(t, /12,22,1,samsung SM-S911N,handle,PCX/);
+  assert.match(t.split('\n')[0], /appVer,sens,rawOn,bumpKmh,passKmh,accMax,model,mount,bike/);
+  assert.match(t, /12,22,1,10,5,35,samsung SM-S911N,handle,PCX/);
+});
+
+test('counts.csv: 날짜별 점·충격·운행 개수가 들어간다', () => {
+  const base = { pts: [{ t: 1e12 }, { t: 1e12 + 1000 }], bumps: [{ t: 1e12, clips: [] }], gaps: [], halts: [], decels: [], vmax: 0, visits: [], doors: null, raw: [], wl: [], wd: {}, inc: [], stops: [], drive: false, now: 0, trips: [{ id: 1, t: 1e12 }] };
+  const files = R.exportFiles(base, { iso: t => new Date(t + 9 * 3600e3).toISOString().replace('Z', '+09:00'), hzKind: () => 'bump', wxName: () => '' });
+  const c = files.find(f => f[0] === 'counts.csv')[1].replace(/^\ufeff/, '').trim().split('\n');
+  assert.equal(c[0], 'day,trips,points,bumps,gaps,raw_samples');
+  assert.match(c[1], /^2001-09-09,1,2,1,0,0$/);
 });
