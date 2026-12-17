@@ -1,0 +1,84 @@
+-- ait route/nat
+10.0.2.0/24 dev eth0 table eth0_local proto static scope link 
+10.0.2.0/24 dev wlan0 table wlan0_local proto static scope link 
+224.0.0.0/24 dev wlan0 table wlan0_local proto static scope link 
+default via 10.0.2.2 dev eth0 table eth0 proto static mtu 1500 
+10.0.2.0/24 dev eth0 table eth0 proto static scope link 
+default via 10.0.2.2 dev wlan0 table wlan0 proto static 
+10.0.2.0/24 dev wlan0 table wlan0 proto static scope link 
+10.0.0.0/8 dev eth0 proto kernel scope link src 10.0.2.15 
+ pkts bytes target     prot opt in     out     source               destination         
+    7   420 DNAT       tcp  --  *      *       0.0.0.0/0            192.72.1.1           tcp dpt:80 to:10.0.2.2:18081
+  NetworkAgentInfo{network{103}  handle{445787328525}  ni{WIFI CONNECTED extra: } created=2026-12-17T06:41:31.514Z Score(Policies : TRANSPORT_PRIMARY&EVER_EVALUATED&IS_UNMETERED&EVER_VALIDATED&IS_VALIDATED ; KeepConnecte
+-- novatek route/nat
+10.0.2.0/24 dev eth0 table eth0_local proto static scope link 
+10.0.2.0/24 dev wlan0 table wlan0_local proto static scope link 
+224.0.0.0/24 dev wlan0 table wlan0_local proto static scope link 
+default via 10.0.2.2 dev eth0 table eth0 proto static mtu 1500 
+10.0.2.0/24 dev eth0 table eth0 proto static scope link 
+default via 10.0.2.2 dev wlan0 table wlan0 proto static 
+10.0.2.0/24 dev wlan0 table wlan0 proto static scope link 
+10.0.0.0/8 dev eth0 proto kernel scope link src 10.0.2.15 
+ pkts bytes target     prot opt in     out     source               destination         
+    9   540 DNAT       tcp  --  *      *       0.0.0.0/0            192.168.1.254        tcp dpt:80 to:10.0.2.2:18082
+  NetworkAgentInfo{network{105}  handle{454377263117}  ni{WIFI CONNECTED extra: } created=2026-12-17T06:41:56.067Z Score(Policies : TRANSPORT_PRIMARY&EVER_EVALUATED&IS_UNMETERED&EVER_VALIDATED&IS_VALIDATED ; KeepConnecte
+-- hisi route/nat
+10.0.2.0/24 dev eth0 table eth0_local proto static scope link 
+10.0.2.0/24 dev wlan0 table wlan0_local proto static scope link 
+224.0.0.0/24 dev wlan0 table wlan0_local proto static scope link 
+default via 10.0.2.2 dev eth0 table eth0 proto static mtu 1500 
+10.0.2.0/24 dev eth0 table eth0 proto static scope link 
+default via 10.0.2.2 dev wlan0 table wlan0 proto static 
+10.0.2.0/24 dev wlan0 table wlan0 proto static scope link 
+10.0.0.0/8 dev eth0 proto kernel scope link src 10.0.2.15 
+ pkts bytes target     prot opt in     out     source               destination         
+    7   420 DNAT       tcp  --  *      *       0.0.0.0/0            192.168.0.1          tcp dpt:80 to:10.0.2.2:18083
+  NetworkAgentInfo{network{107}  handle{462967197709}  ni{WIFI CONNECTED extra: } created=2026-12-17T06:42:21.853Z Score(Policies : TRANSPORT_PRIMARY&EVER_EVALUATED&IS_UNMETERED&EVER_VALIDATED&IS_VALIDATED ; KeepConnecte
+-- yizhi route/nat
+10.0.2.0/24 dev eth0 table eth0_local proto static scope link 
+10.0.2.0/24 dev wlan0 table wlan0_local proto static scope link 
+224.0.0.0/24 dev wlan0 table wlan0_local proto static scope link 
+default via 10.0.2.2 dev eth0 table eth0 proto static mtu 1500 
+10.0.2.0/24 dev eth0 table eth0 proto static scope link 
+default via 10.0.2.2 dev wlan0 table wlan0 proto static 
+10.0.2.0/24 dev wlan0 table wlan0 proto static scope link 
+10.0.0.0/8 dev eth0 proto kernel scope link src 10.0.2.15 
+ pkts bytes target     prot opt in     out     source               destination         
+    4   240 DNAT       tcp  --  *      *       0.0.0.0/0            192.168.169.1        tcp dpt:80 to:10.0.2.2:18084
+  NetworkAgentInfo{network{109}  handle{471557132301}  ni{WIFI CONNECTED extra: } created=2026-12-17T06:42:49.197Z Score(Policies : TRANSPORT_PRIMARY&EVER_EVALUATED&IS_UNMETERED&EVER_VALIDATED&IS_VALIDATED ; KeepConnecte
+-- amba route/nat
+10.0.2.0/24 dev eth0 table eth0_local proto static scope link 
+10.0.2.0/24 dev wlan0 table wlan0_local proto static scope link 
+224.0.0.0/24 dev wlan0 table wlan0_local proto static scope link 
+default via 10.0.2.2 dev eth0 table eth0 proto static mtu 1500 
+10.0.2.0/24 dev eth0 table eth0 proto static scope link 
+default via 10.0.2.2 dev wlan0 table wlan0 proto static 
+10.0.2.0/24 dev wlan0 table wlan0 proto static scope link 
+10.0.0.0/8 dev eth0 proto kernel scope link src 10.0.2.15 
+ pkts bytes target     prot opt in     out     source               destination         
+    2   120 DNAT       tcp  --  *      *       0.0.0.0/0            192.168.42.1         tcp dpt:80 to:10.0.2.2:18085
+  NetworkAgentInfo{network{111}  handle{480147066893}  ni{WIFI CONNECTED extra: } created=2026-12-17T06:43:25.099Z Score(Policies : TRANSPORT_PRIMARY&EVER_EVALUATED&IS_UNMETERED&EVER_VALIDATED&IS_VALIDATED ; KeepConnecte
+-- blackvue route/nat
+10.0.2.0/24 dev eth0 table eth0_local proto static scope link 
+10.0.2.0/24 dev wlan0 table wlan0_local proto static scope link 
+224.0.0.0/24 dev wlan0 table wlan0_local proto static scope link 
+default via 10.0.2.2 dev eth0 table eth0 proto static mtu 1500 
+10.0.2.0/24 dev eth0 table eth0 proto static scope link 
+default via 10.0.2.2 dev wlan0 table wlan0 proto static 
+10.0.2.0/24 dev wlan0 table wlan0 proto static scope link 
+10.0.0.0/8 dev eth0 proto kernel scope link src 10.0.2.15 
+ pkts bytes target     prot opt in     out     source               destination         
+    1    60 DNAT       tcp  --  *      *       0.0.0.0/0            10.99.77.1           tcp dpt:80 to:10.0.2.2:18086
+  NetworkAgentInfo{network{113}  handle{488737001485}  ni{WIFI CONNECTED extra: } created=2026-12-17T06:44:00.762Z Score(Policies : TRANSPORT_PRIMARY&EVER_EVALUATED&IS_UNMETERED&EVER_VALIDATED&IS_VALIDATED ; KeepConnecte
+-- amba7878 route/nat
+10.0.2.0/24 dev eth0 table eth0_local proto static scope link 
+10.0.2.0/24 dev wlan0 table wlan0_local proto static scope link 
+224.0.0.0/24 dev wlan0 table wlan0_local proto static scope link 
+default via 10.0.2.2 dev eth0 table eth0 proto static mtu 1500 
+10.0.2.0/24 dev eth0 table eth0 proto static scope link 
+default via 10.0.2.2 dev wlan0 table wlan0 proto static 
+10.0.2.0/24 dev wlan0 table wlan0 proto static scope link 
+10.0.0.0/8 dev eth0 proto kernel scope link src 10.0.2.15 
+    1    60 DNAT       tcp  --  *      *       0.0.0.0/0            192.168.42.1         tcp dpt:7878 to:10.0.2.2:18087
+    0     0 DNAT       tcp  --  *      *       0.0.0.0/0            192.168.42.1         tcp dpt:8787 to:10.0.2.2:18088
+  NetworkAgentInfo{network{116}  handle{501621903373}  ni{WIFI CONNECTED extra: } created=2026-12-17T06:44:40.703Z Score(Policies : TRANSPORT_PRIMARY&EVER_EVALUATED&IS_UNMETERED&EVER_VALIDATED&IS_VALIDATED ; KeepConnecte
