@@ -330,6 +330,7 @@ async function stopNativeRec() {
   renderToday();
   if (UI2()) await rideReport(S.trip).catch(() => { });
   await maybeOfferBlackbox();
+  await askSpots().catch(() => { });
 }
 
 async function startRec() {
@@ -1972,7 +1973,7 @@ const makeExport = async drive => {
     const z = new JSZip();
     const dRows = wxJ('wxDay', {}), wd = {};
     for (const k of Object.keys(dRows)) if (dayStart(k) >= from - 864e5 && dayStart(k) <= to) wd[k] = dRows[k];
-    const files = GolmokRules.exportFiles({ pts, bumps, gaps, halts: A.halts, decels: A.decels, vmax: A.vmax, visits: V, doors: doorOn() ? doorLoad().doors : null, raw, trips,
+    const files = GolmokRules.exportFiles({ labels: hzLabels(), pts, bumps, gaps, halts: A.halts, decels: A.decels, vmax: A.vmax, visits: V, doors: doorOn() ? doorLoad().doors : null, raw, trips,
       wl: wxJ('wxLog', []).filter(x => x.t >= from && x.t <= to), wd, inc, stops, drive, now: Date.now() }, { iso, hzKind, wxName: WX_NAME });
     for (const [n, c] of files) z.file(n, c);
     for (const s of stops) if (s.photo) z.file('photos/stop_' + s.id + '.jpg', s.photo);
@@ -2026,7 +2027,7 @@ async function autoBackup(why) {
     const z = new JSZip();
     const dRows = wxJ('wxDay', {}), wd = {};
     for (const k of Object.keys(dRows)) if (dayStart(k) >= from - 864e5) wd[k] = dRows[k];
-    const files = GolmokRules.exportFiles({ pts, bumps, gaps, halts: A.halts, decels: A.decels, vmax: A.vmax, visits: V, doors: doorOn() ? doorLoad().doors : null, raw, trips,
+    const files = GolmokRules.exportFiles({ labels: hzLabels(), pts, bumps, gaps, halts: A.halts, decels: A.decels, vmax: A.vmax, visits: V, doors: doorOn() ? doorLoad().doors : null, raw, trips,
       wl: wxJ('wxLog', []).filter(x => x.t >= from && x.t <= to), wd, inc, stops, drive: false, now }, { iso, hzKind, wxName: WX_NAME });
     for (const [n, c] of files) z.file(n, c);
     for (const s of stops) if (s.photo) z.file('photos/stop_' + s.id + '.jpg', s.photo);
@@ -2192,7 +2193,7 @@ function paintDock() {
 $('#liveDock').onclick = () => show('rec');
 setInterval(paintDock, 1000);
 // 운행 마침 리포트: 기록을 끝내면 이번 운행만 모아 보여 준다. 닫거나, 거기서 연 창을 닫으면 다음 단계(블랙박스 묻기)로
-function routeSvg(pts) {
+function routeSvg(pts, mark) {
   const g = pts.filter(p => p.acc == null || p.acc <= 35);
   if (g.length < 2) return '<text x="160" y="90" text-anchor="middle" fill="#6E747C" font-size="13">경로가 짧아서 그림이 없어요</text>';
   // 지도 위에 경로를 그린다. 타일은 SVG 안에 같이 넣어서 지도 탭과 같은 브이월드·밝기 설정을 따른다
@@ -2222,6 +2223,7 @@ function routeSvg(pts) {
     + '<polyline points="' + line + '" fill="none" stroke="' + cas + '" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>'
     + '<polyline points="' + line + '" fill="none" stroke="' + (dark ? '#C6FF3D' : '#5E8F00') + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'
     + '<circle cx="' + sx.toFixed(1) + '" cy="' + sy.toFixed(1) + '" r="5" fill="#0E0F12" stroke="#C6FF3D" stroke-width="2.5"/><circle cx="' + ex.toFixed(1) + '" cy="' + ey.toFixed(1) + '" r="6" fill="#C6FF3D" stroke="#0E0F12" stroke-width="1.5"/>'
+    + (mark ? (() => { const [mx, my] = pj(mark); return '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="9" fill="#FF4D4D" fill-opacity=".25" stroke="#FF4D4D" stroke-width="2"/><circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="3.5" fill="#FF4D4D"/>'; })() : '')
     + '<text x="316" y="166" text-anchor="end" font-size="7" fill="' + (dark ? '#9AA0A6' : '#555') + '">' + src + '</text>';
 }
 function paintRptMap(pts) {
@@ -2269,6 +2271,46 @@ async function rideReport(id) {
   if (pick === 'inc') openAdd(); else openBrag(dayKey(tr.t));
   await new Promise(res => { const t = setInterval(() => { if (!other.classList.contains('show')) { clearInterval(t); res(); } }, 500); });
   renderIncome().catch(() => { });
+}
+
+/* ---------- 운행 뒤 '맞다/아니다' 확인 ----------
+   자주 지나간 덜컹거림 후보(확정 지점: 3번 이상 지나 절반 넘게 찍힘) 중 아직 답하지 않은 곳을 최대 10곳, 운행이 끝난 뒤에만 한 곳씩 묻는다.
+   테슬라도 자동으로 고른 뒤 사람이 검수한다. 운전 중에는 절대 띄우지 않는다. 답(hzLabels)은 폰에만 저장되고 내보내기 labels.csv 에 들어간다. */
+const HZ_ASK_MAX = 10, HZ_LABEL_CAP = 300;
+const hzLabels = () => { try { const o = JSON.parse(localStorage.getItem('hzLabels') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+function hzLabelSave(key, a, s) {
+  const o = hzLabels(); o[key] = { a, t: Date.now(), lat: s.lat, lon: s.lon, passes: s.passes, hits: s.hits };
+  const ks = Object.keys(o); if (ks.length > HZ_LABEL_CAP) ks.sort((x, y) => o[x].t - o[y].t).slice(0, ks.length - HZ_LABEL_CAP).forEach(k => delete o[k]);
+  lsSet('hzLabels', JSON.stringify(o));
+}
+async function spotsToAsk() {
+  const from = Date.now() - 30 * 864e5;
+  const [pts, bumps] = await Promise.all([range('points', from, 9e15), range('bumps', from, 9e15)]);
+  const done = hzLabels();
+  const all = GolmokHazard.spotStats(pts, bumps, { dayOf: t => dayKey(t) });
+  const list = all.filter(s => s.status === 'confirmed' && !done[s.key]).sort((a, b) => b.passes - a.passes).slice(0, HZ_ASK_MAX);
+  return { list, pts };
+}
+async function askSpots() {
+  if (S.rec) return; // 기록 중에는 절대 묻지 않는다
+  const { list, pts } = await spotsToAsk();
+  if (!list.length) return;
+  const sh = $('#chkSheet'); sh.classList.add('show');
+  let i = 0;
+  for (; i < list.length; i++) {
+    const s = list[i];
+    $('#chkN').textContent = (i + 1) + ' / ' + list.length;
+    const near = pts.filter(p => Math.abs(p.lat - s.lat) < 0.003 && Math.abs(p.lon - s.lon) < 0.004 && hav(p, s) < 220);
+    const lastTrip = near.length ? near[near.length - 1].trip : null;
+    $('#chkMap').innerHTML = routeSvg(near.filter(p => p.trip === lastTrip), { lat: s.lat, lon: s.lon });
+    const dong = dongNear(s.lat, s.lon);
+    $('#chkTxt').textContent = (dong ? dong + ' · ' : '') + s.passes + '번 지나갔고 그중 ' + s.hits + '번 덜컹했어요. 빨간 점이 그 자리예요.';
+    const pick = await new Promise(res => { $('#chkYes').onclick = () => res('y'); $('#chkNo').onclick = () => res('n'); $('#chkMaybe').onclick = () => res('?'); $('#chkStop').onclick = () => res('stop'); });
+    if (pick === 'stop') break;
+    hzLabelSave(s.key, pick, s);
+  }
+  sh.classList.remove('show');
+  if (i >= list.length) toast('확인해 줘서 고마워요.');
 }
 
 /* ---------- 탭 ---------- */

@@ -951,6 +951,16 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
  <button class="full" id="rClose" type="button" style="margin-top:8px">닫기</button>
 </div></div>
 
+<div class="sheet" id="chkSheet"><div class="in rpt">
+ <p class="hi">길 확인 <span id="chkN"></span></p>
+ <h2>여기가 덜컹거리는 길이 맞나요?</h2>
+ <svg id="chkMap" class="rMap" viewBox="0 0 320 170" role="img" aria-label="확인할 곳 지도"></svg>
+ <p class="mut" id="chkTxt"></p>
+ <div class="row" style="margin-top:12px"><button class="pri" id="chkYes" type="button">맞다</button><button id="chkNo" type="button">아니다</button><button id="chkMaybe" type="button">모름</button></div>
+ <button class="full" id="chkStop" type="button" style="margin-top:8px">그만하기</button>
+ <p class="mut">운행이 끝난 뒤에만 물어요. 답은 폰에만 저장되고, 자료 내보내기에 labels.csv 로 들어가요.</p>
+</div></div>
+
 <div class="sheet" id="stopSheet"><div class="in">
  <h2>도착 기록</h2>
  <p class="mut" id="stopLoc">위치 확인 중…</p>

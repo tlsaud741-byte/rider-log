@@ -764,6 +764,67 @@
     return { camera: null, source: '응답에 시각 없음', name: '' };
   }
 
+  /* 확정 지점 계산 (tools/avprep.py 의 confirm_points 와 같은 규칙. test/spots.test.js 가 같은 결과가 나오는지 본다).
+     pts: [{t,trip,lat,lon,acc,spd(m/s)}], bumps: [{t,trip,lat,lon,spd,ms2|g,kind}], o.dayOf(t)→'YYYY-MM-DD'
+     반환: [{key,lat,lon,passes,hits,days,gmax,status}] status = confirmed(3번 이상·절반 넘게 찍힘) | weak | unknown(2번 이하) */
+  var SPOT_CELL_M = 15, SPOT_PASS_GAP_MS = 60000, SPOT_HIT_MS = 3000, SPOT_MIN_PASSES = 3, SPOT_HIT_FRAC = 0.5;
+  function spotKey(lat, lon) {
+    var la = SPOT_CELL_M / 111320, lo = SPOT_CELL_M / (111320 * Math.cos(37.55 * Math.PI / 180));
+    return [Math.round(lat / la), Math.round(lon / lo), Math.round(lat / la) * la, Math.round(lon / lo) * lo];
+  }
+  function spotHav(a, b, c, d) {
+    var r = Math.PI / 180, dl = (c - a) * r, dn = (d - b) * r;
+    var x = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dn / 2) * Math.sin(dn / 2);
+    return 12742000 * Math.asin(Math.sqrt(x));
+  }
+  function spotStats(pts, bumps, o) {
+    o = o || {};
+    var dayOf = o.dayOf || function () { return ''; };
+    var grid = {}, i, p;
+    for (i = 0; i < pts.length; i++) {
+      p = pts[i];
+      if (typeof p.acc === 'number' && p.acc > GPS_ACC_MAX) continue;
+      if (typeof p.acc !== 'number' || typeof p.spd !== 'number' || p.spd * 3.6 < PASS_MIN_KMH) continue;
+      var k = spotKey(p.lat, p.lon), id = k[0] + '_' + k[1];
+      (grid[id] || (grid[id] = [])).push(p);
+    }
+    var cand = {};
+    for (i = 0; i < bumps.length; i++) {
+      var b = bumps[i];
+      if (b.kind && b.kind !== 'bump') continue;
+      if (typeof b.lat !== 'number' || typeof b.lon !== 'number' || typeof b.spd !== 'number') continue;
+      var g = b.ms2 || (b.g || 0) * 9.81;
+      if (b.spd * 3.6 < BUMP_MIN_KMH || g < BUMP_MS2) continue;
+      var kk = spotKey(b.lat, b.lon), cid = kk[0] + '_' + kk[1];
+      var e = cand[cid] || (cand[cid] = { i: kk[0], j: kk[1], lat: kk[2], lon: kk[3], hits: [], g: 0 });
+      e.hits.push([b.trip, b.t]); e.g = Math.max(e.g, g);
+    }
+    var out = [];
+    Object.keys(cand).forEach(function (cid) {
+      var e = cand[cid], near = {};
+      for (var di = -1; di <= 1; di++) for (var dj = -1; dj <= 1; dj++) {
+        var arr = grid[(e.i + di) + '_' + (e.j + dj)] || [];
+        for (var n = 0; n < arr.length; n++) if (spotHav(e.lat, e.lon, arr[n].lat, arr[n].lon) <= SPOT_CELL_M) (near[arr[n].trip] || (near[arr[n].trip] = [])).push(arr[n].t);
+      }
+      var passes = [];
+      Object.keys(near).forEach(function (trip) {
+        var ts = near[trip].sort(function (x, y) { return x - y; }), a = ts[0], prev = ts[0];
+        for (var m = 1; m < ts.length; m++) { if (ts[m] - prev > SPOT_PASS_GAP_MS) { passes.push([trip, a, prev]); a = ts[m]; } prev = ts[m]; }
+        passes.push([trip, a, prev]);
+      });
+      var hits = 0, days = {};
+      passes.forEach(function (ps) {
+        var hit = e.hits.some(function (h) { return String(h[0]) === String(ps[0]) && h[1] >= ps[1] - SPOT_HIT_MS && h[1] <= ps[2] + SPOT_HIT_MS; });
+        if (hit) hits++;
+        days[dayOf(ps[1])] = 1;
+      });
+      var n2 = passes.length;
+      out.push({ key: cid, lat: e.lat, lon: e.lon, passes: n2, hits: hits, days: Object.keys(days).length, gmax: e.g,
+        status: n2 < SPOT_MIN_PASSES ? 'unknown' : hits / n2 > SPOT_HIT_FRAC ? 'confirmed' : 'weak' });
+    });
+    return out;
+  }
+
   g.GolmokHazard = {
     BUMP_MS2: BUMP_MS2,
     BUMP_QUIET_MS: BUMP_QUIET_MS,
@@ -786,6 +847,8 @@
     BRAKE_DT_MIN: BRAKE_DT_MIN,
     BRAKE_DT_MAX: BRAKE_DT_MAX,
     GPS_ACC_MAX: GPS_ACC_MAX,
+    spotStats: spotStats,
+    spotKey: spotKey,
     isBump: isBump,
     quietOpen: quietOpen,
     isHardBrake: isHardBrake,
