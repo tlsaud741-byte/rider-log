@@ -30,7 +30,7 @@ function toast(m, ms = 2600) { const e = $('#toast'); e.textContent = m; e.style
 let lsFullAt = 0;
 function lsSet(k, v) {
   try { localStorage.setItem(k, v); return true; }
-  catch (e) { if (Date.now() - lsFullAt > 6e5) { lsFullAt = Date.now(); toast('휴대폰 작은 저장 칸이 꽉 차서 입구 노트·날씨 기록을 더 저장하지 못했어요. 전체 → 자료에서 확인해 주세요.', 7000); } return false; }
+  catch (e) { if (Date.now() - lsFullAt > 6e5) { lsFullAt = Date.now(); toast('휴대폰 작은 저장 칸이 꽉 차서 입구 노트·날씨 기록을 더 저장하지 못했어요. 설정 → 자료에서 확인해 주세요.', 7000); } return false; }
 }
 const lsKB = () => { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) { } return Math.round(n * 2 / 1024); };
 /* 비밀번호 칸이 있는 묻기 창: 확인이면 넣은 글자(빈 글자 포함), 취소면 null */
@@ -2573,7 +2573,7 @@ paintConsent();
 
 /* ===== 디자인 v3: 뒤로가기 · 안쪽 화면 · 도움말 · 진동 · 옆으로 넘기기 · 둘러보기 · 첫 로고 (DESIGN.md) ===== */
 const TAB_ORDER = ['home', 'inc', 'rec', 'map', 'all'];
-const DATA_TITLE = { ex: '내보내기', bb: '블랙박스', set: '설정', me: '내 정보 · 동의', app: '앱 정보 · 지우기', help: '사용법' };
+const DATA_TITLE = { ex: '내보내기', bb: '블랙박스', set: '운행 설정', me: '내 정보 · 동의', app: '앱 정보 · 지우기', help: '사용법' };
 const tabDepth = t => t === 'home' ? 0 : (t === 'data' || t === 'shop') ? 2 : 1;
 function paintHead() {
   const inner = curTab === 'data' || curTab === 'shop';
@@ -2655,7 +2655,7 @@ const TOUR = [
   { t: 'home', sel: 'nav [data-t="home"]', title: '홈', body: '오늘 번 돈, 달린 거리와 시간, 목표를 한눈에 봐요.' },
   { t: 'home', sel: 'nav [data-t="inc"]', title: '정산', body: '수입과 세금을 일·주·월·년으로 자세히 봐요.' },
   { t: 'home', sel: 'nav [data-t="map"]', title: '지도', body: '오늘 다닌 길과 정차, 위험했던 곳을 봐요.' },
-  { t: 'home', sel: 'nav [data-t="all"]', title: '전체', body: '내보내기·블랙박스·설정이 모여 있어요.' },
+  { t: 'home', sel: 'nav [data-t="all"]', title: '설정', body: '운행 설정·블랙박스·내보내기가 모여 있어요.' },
   { t: 'home', sel: '#hAdd', title: '수입 넣기', body: '배민·쿠팡 수입을 적거나, 화면을 캡처해 올리면 읽어 와요.' },
   { t: 'home', sel: '#hBrag', title: '기록 이미지', body: '오늘 기록을 이미지로 만들어 공유해요.' },
 ];

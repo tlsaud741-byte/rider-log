@@ -895,6 +895,7 @@ body.hasAd section.tab.show{padding-bottom:var(--adh)}
 <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></symbol>
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z"/></symbol>
 <symbol id="i-box" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.4"/><path d="M7 9.5h.01"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
 <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
 <symbol id="i-user-lock" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.6-3.4 3.2-5 7-5s6.4 1.6 7 5"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".5"/></symbol>
@@ -1096,14 +1097,14 @@ body.hasAd section.tab.show{padding-bottom:var(--adh)}
 </section>
 
 <section class="tab" id="t-all">
- <h2 class="pt">전체</h2>
+ <h2 class="pt">설정</h2>
  <div class="rows">
-  <button type="button" class="allRow" data-go="data" data-g="ex"><svg class="ic"><use href="#i-download"/></svg><div><b>내보내기</b><small>파일로 저장하고 드라이브에 올려요</small></div></button>
+  <button type="button" class="allRow" data-go="data" data-g="set"><svg class="ic"><use href="#i-sliders"/></svg><div><b>운행 설정</b><small>충격 감지, 거치 위치, 입구 노트</small></div></button>
   <button type="button" class="allRow app-only" data-go="data" data-g="bb"><svg class="ic"><use href="#i-box"/></svg><div><b>블랙박스</b><small>위험 순간 영상을 가져와요</small></div></button>
-  <button type="button" class="allRow" data-go="data" data-g="set"><svg class="ic"><use href="#i-sliders"/></svg><div><b>설정</b><small>충격 감지, 거치 위치, 입구 노트</small></div></button>
+  <button type="button" class="allRow" data-go="data" data-g="ex"><svg class="ic"><use href="#i-download"/></svg><div><b>내보내기</b><small>파일로 저장하고 드라이브에 올려요</small></div></button>
   <button type="button" class="allRow" data-go="data" data-g="me"><svg class="ic"><use href="#i-user-lock"/></svg><div><b>내 정보 · 동의</b><small>위치 동의, 전송, 기기 번호</small></div></button>
-  <button type="button" class="allRow" data-go="data" data-g="app"><svg class="ic"><use href="#i-info"/></svg><div><b>앱 정보 · 지우기</b><small>버전, 업데이트, 자료 지우기</small></div></button>
   <button type="button" class="allRow" data-go="data" data-g="help"><svg class="ic"><use href="#i-book"/></svg><div><b>사용법</b><small>화면을 꺼도 기록되는 방법, 둘러보기</small></div></button>
+  <button type="button" class="allRow" data-go="data" data-g="app"><svg class="ic"><use href="#i-info"/></svg><div><b>앱 정보 · 지우기</b><small>버전, 업데이트, 자료 지우기</small></div></button>
   <button type="button" class="allRow" id="shopRow" data-go="shop" hidden><svg class="ic"><use href="#i-bag"/></svg><div><b>용품</b><small>라이더 용품 모음</small></div></button>
  </div>
 </section>
@@ -1150,7 +1151,7 @@ body.hasAd section.tab.show{padding-bottom:var(--adh)}
  </div>
 
  <div class="dg" data-g="set">
-  <h2 class="pt">설정</h2>
+  <h2 class="pt">운행 설정</h2>
   <label for="sens">충격(턱) 감지 민감도</label>
   <select id="sens"><option value="12">높음 · 작은 턱도</option><option value="18">조금 민감</option><option value="22" selected>보통</option><option value="24">낮음 · 큰 충격만</option></select>
   <label class="ckrow"><input type="checkbox" id="rawOn"><span>흔들림 원시값 저장 (초당 20번) <button type="button" class="qm" data-h="한 시간에 수 MB를 써요. 공간이 부족하면 끄세요.">?</button></span></label>
@@ -1251,7 +1252,7 @@ body.hasAd section.tab.show{padding-bottom:var(--adh)}
    <li>배달지에 도착하면 <b>도착 기록</b>으로 출입구·주차 사진을 찍고 짧게 적어요.</li>
    <li>끝나면 REC를 <b>길게</b> 눌러 멈춰요. 정산 탭에 오늘 번 돈을 적어요.</li>
    <li>위험한 순간이 있으면, 기록을 끝낸 뒤에 블랙박스 영상을 가져올지 한 번만 물어요.</li>
-   <li>전체 → 내보내기에서 파일을 저장해요.</li></ol></details>
+   <li>설정 → 내보내기에서 파일을 저장해요.</li></ol></details>
   <details class="fold app-only"><summary>위치 허용을 거절했을 때</summary>
    <p class="sub">휴대폰 설정 → 애플리케이션 → 라이더월렛 → 권한 → 위치 → 앱 사용 중에만 허용. 알림도 같은 곳에서 허용할 수 있어요.</p></details>
   <details class="fold web-only"><summary>위치 허용을 거절했을 때</summary>
@@ -1259,7 +1260,7 @@ body.hasAd section.tab.show{padding-bottom:var(--adh)}
   <details class="fold"><summary>자료는 어디에 저장되나요</summary>
    <p class="sub">이 휴대폰 안에만 저장돼요. ‘1분 실시간 전송’에 동의하고 연결 정보를 넣은 경우에만 운행 중 기록을 밖으로 보내요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 있어요.</p></details>
   </div>
-  <p class="sub small">지도 © <a href="https://www.vworld.kr">브이월드</a>(국토교통부) · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
+  <p class="sub small">지도 © <a href="https://www.vworld.kr">브이월드</a>(국토교통부) · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 · 글꼴 <a href="https://github.com/orioncactus/pretendard" target="_blank" rel="noopener">Pretendard</a> (SIL OFL 1.1) · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
  </div>
 </section>
 </main>
@@ -1269,7 +1270,7 @@ body.hasAd section.tab.show{padding-bottom:var(--adh)}
  <button data-t="inc" type="button"><svg class="ic"><use href="#i-wallet"/></svg><span>정산</span></button>
  <button data-t="rec" class="recC" type="button" aria-label="운행 화면"><i class="recDot" aria-hidden="true"><svg class="ic"><use href="#i-gauge"/></svg></i><span id="navRecLbl">운행</span></button>
  <button data-t="map" type="button"><svg class="ic"><use href="#i-map"/></svg><span>지도</span></button>
- <button data-t="all" type="button"><svg class="ic"><use href="#i-grid"/></svg><span>전체</span></button>
+ <button data-t="all" type="button"><svg class="ic"><use href="#i-gear"/></svg><span>설정</span></button>
 </nav>
 
 <button type="button" class="liveDock" id="liveDock" hidden><i aria-hidden="true"></i><b>운행 중</b><span id="ldTime">0:00:00</span><span id="ldKm">0.0 km</span><em>보기</em></button>
@@ -1391,7 +1392,7 @@ body.hasAd section.tab.show{padding-bottom:var(--adh)}
    <div><b>이용 목적</b><span>운행 경로·거리·시간 기록, 정차·충격 분석, 시간당·km당 수입 계산</span></div>
    <div><b>수집 시점</b><span>내가 ‘운행’을 시작한 때부터 끝낼 때까지만. 화면이 꺼져도 알림이 떠 있는 동안 이어져요.</span></div>
    <div><b>보관</b><span>내 휴대폰 안. 아래 ‘선택’에 동의한 경우에만 운행 중 1분마다 밖으로 보내요.</span></div>
-   <div><b>멈추기</b><span>운행 화면에서 기록 끝내기, 또는 전체 → 내 정보 · 동의 → 수집 멈추기·동의 철회. 언제든 할 수 있어요.</span></div>
+   <div><b>멈추기</b><span>운행 화면에서 기록 끝내기, 또는 설정 → 내 정보 · 동의 → 수집 멈추기·동의 철회. 언제든 할 수 있어요.</span></div>
   </div>
   <label class="ck"><input type="checkbox" id="onbLoc"><span><b>[필수]</b> 위치정보 수집·이용에 동의해요 · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#loc" target="_blank" rel="noopener">개인정보 처리방침</a></span></label>
   <label class="ck"><input type="checkbox" id="onbLive"><span><b>[선택]</b> 운행 중 1분마다 기록을 전송해요<small>그 사이의 위치·충격 기록을 라이더월렛 운영자가 정한 곳으로 보내요. 수입·사진·메모는 보내지 않아요. 동의하지 않아도 모든 기능을 써요. 지금은 시험 단계라 운영자에게 받은 연결 정보를 넣은 경우에만 실제로 전송돼요.</small></span></label>
@@ -1412,7 +1413,7 @@ body.hasAd section.tab.show{padding-bottom:var(--adh)}
   <h2>준비됐어요</h2>
   <p class="lead" id="onbDoneTxt"></p>
   <div class="rowx"><span class="oi"><svg class="ic"><use href="#i-play-circle"/></svg></span><div><b>운행 시작</b><span class="t">가운데 ‘운행’ 탭에서 시작해요. 시작하기 전에는 위치를 쓰지 않아요.</span></div></div>
-  <div class="rowx"><span class="oi"><svg class="ic"><use href="#i-stop-circle"/></svg></span><div><b>멈추기</b><span class="t">운행 화면에서 끝내면 수집이 멈춰요. 동의 철회는 전체 탭에 있어요.</span></div></div>
+  <div class="rowx"><span class="oi"><svg class="ic"><use href="#i-stop-circle"/></svg></span><div><b>멈추기</b><span class="t">운행 화면에서 끝내면 수집이 멈춰요. 동의 철회는 설정 탭에 있어요.</span></div></div>
  </section>
  <div class="dots" id="onbDots"><i class="on"></i><i></i><i></i><i></i></div>
  <div class="bt"><button class="pri full" id="onbNext" type="button">다음</button><button class="full" id="onbSkip" type="button" hidden>동의하지 않고 둘러보기</button></div>
