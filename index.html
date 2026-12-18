@@ -850,6 +850,15 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:12px;border:soli
 .stlCal .c.sel{background:rgba(255,255,255,.08)}
 body.hasAd section.tab.show{padding-bottom:var(--adh)}
 .hQuick{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* 디자인 v3-3: 설정 안쪽 화면 버튼 = 목록 줄. 흰 글자(평소) · 라임(주요) · 빨강(지우기·철회) */
+#t-data .dg button.full,#t-data .dg a.full{background:none;box-shadow:none;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:56px;margin-top:0;padding:0 4px;justify-content:flex-start;gap:14px;color:var(--ink);font-size:16px;font-weight:600;text-align:left}
+#t-data .dg button.full .ic{width:22px;height:22px;flex:none}
+#t-data .dg button.full::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg);flex:none}
+#t-data .dg button.full.pri,#t-data .dg button.full#cgLiveBtn{color:var(--lime)}
+#t-data .dg button.full.danger{color:var(--stop)}
+#t-data .dg button.full:active{background:rgba(255,255,255,.05)}
+#t-data .dg button#wipe{margin-top:44px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>

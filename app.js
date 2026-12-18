@@ -2685,6 +2685,11 @@ addEventListener('resize', () => { if (!$('#tour').hidden) tourPlace(); });
 /* 첫 로고: 0.7초 */
 setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNode.removeChild(sp); }, 780);
 
+/* 설정 안쪽 화면의 줄 버튼에 왼쪽 그림 붙이기 */
+{
+  const RI = { exMake: 'download', exDrive: 'cloud-up', exShare: 'share', bbTest: 'signal', bbFast: 'minus', bbSlow: 'plus', bbRetry: 'check', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash' };
+  for (const [id, n] of Object.entries(RI)) { const b = document.getElementById(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', IC(n)); }
+}
 /* ---------- 시작 ---------- */
 // 앱 버전: 화면·기능을 바꿔 새로 내놓을 때마다 1씩 올려요 (sw.js 의 '// 앱 버전' 도 같이. 시험이 확인해요)
 // 안드로이드 versionName 은 '앱 버전.빌드 번호'. APP_BUILD 는 앱 파일을 만들 때 빌드 번호로 바뀌어요 (웹앱은 0).
