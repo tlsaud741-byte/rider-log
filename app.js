@@ -2501,7 +2501,7 @@ function paintConsent() {
   $('#cgLoc').textContent = c.loc ? '동의함' : (c.wt ? '철회함' : '동의 안 함');
   $('#cgLive').textContent = c.loc && c.live ? '켜짐' : '꺼짐';
   $('#cgAt').textContent = c.loc ? fmtKST(c.t) : (c.wt ? '철회 ' + fmtKST(c.wt) : '–');
-  $('#cgLiveBtn').textContent = c.live && c.loc ? '실시간 전송 끄기' : '실시간 전송 켜기';
+  $('#cgLiveBtn').innerHTML = IC('signal') + (c.live && c.loc ? '실시간 전송 끄기' : '실시간 전송 켜기');
   $('#cgLiveBtn').disabled = !c.loc; $('#cgStop').disabled = !S.rec && !c.loc; $('#cgRevoke').disabled = !c.loc;
 }
 const ONB = { page: 0, from: 'first', timer: null, start: 0 };
@@ -2687,7 +2687,7 @@ setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNo
 
 /* 설정 안쪽 화면의 줄 버튼에 왼쪽 그림 붙이기 */
 {
-  const RI = { exMake: 'download', exDrive: 'cloud-up', exShare: 'share', bbTest: 'signal', bbFast: 'minus', bbSlow: 'plus', bbRetry: 'check', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash' };
+  const RI = { exMake: 'download', exDrive: 'cloud-up', exShare: 'share', bbTest: 'signal', bbFast: 'minus', bbSlow: 'plus', bbRetry: 'check', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash', brag2: 'image' };
   for (const [id, n] of Object.entries(RI)) { const b = document.getElementById(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', IC(n)); }
 }
 /* ---------- 시작 ---------- */
