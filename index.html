@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>라이더월렛</title>
-<meta name="theme-color" content="#0B0C0E">
+<meta name="theme-color" content="#090B13">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,7 +17,7 @@
 /* Night Ride. 거의 검정 바탕, 카드는 한 단계 밝은 면, 포인트는 라임.
    글꼴은 Pretendard, 실패하면 시스템 한글. 숫자는 크고 굵게, 고정폭. */
 :root{color-scheme:dark;
- --bg:#0B0C0E;--card:#17191E;--card2:#1E2128;--ink:#F4F5F7;--mut:#9AA0A8;--dim:#6E747C;
+ --bg:#090B13;--card:#17191E;--card2:#1E2128;--ink:#F4F5F7;--mut:#9AA0A8;--dim:#6E747C;
  --line:rgba(255,255,255,.08);--lime:#C6FF3D;--ink-on:#14180A;--stop:#FF5D63;--blue:#7EB6FF;
  --warn:#2A2618;--shadow:0 10px 28px rgba(0,0,0,.35);
  --font:Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
@@ -127,7 +127,7 @@ textarea{min-height:88px}
 .list .amt{margin-left:auto;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 .list .x{min-height:48px;min-width:48px;padding:8px 12px;font-size:14px}
 .thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:#12141A}
-#map{height:calc(100dvh - 248px);min-height:320px;border-radius:20px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px;z-index:1;background:#0B0C0E}
+#map{height:calc(100dvh - 248px);min-height:320px;border-radius:20px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px;z-index:1;background:#090B13}
 .legend{display:flex;gap:10px 12px;flex-wrap:wrap;font-size:13px;color:var(--mut);font-weight:600}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .dot.route{width:18px;height:4px;border-radius:4px;background:var(--lime);box-shadow:0 0 8px var(--lime);vertical-align:2px}
@@ -509,11 +509,11 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
    모양은 모두 여기서 덮어쓴다: 박스 없음 · 선과 여백 · 프리텐다드 하나 · 선 아이콘 · 스프링
    ====================================================================== */
 @font-face{font-family:Pretendard;src:url(PretendardVariable.woff2) format("woff2");font-weight:45 920;font-style:normal;font-display:swap}
-:root{--bg:#0B0C0E;--surface:#16181C;--surface2:#1E2126;--card:#16181C;--card2:#16181C;--ink:#F4F5F7;--mut:#8E949C;--dim:#5E646C;
+:root{--bg:#090B13;--surface:#16181C;--surface2:#1E2126;--card:#16181C;--card2:#16181C;--ink:#F4F5F7;--mut:#8E949C;--dim:#5E646C;
  --line:rgba(255,255,255,.08);--lime:#C6FF3D;--ink-on:#14180A;--stop:#FF5D63;--warn:#1B1D12;--shadow:none;
  --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.2,.8,.2,1);
  --font:Pretendard,sans-serif}
-html{background:var(--bg)}
+
 body{background:var(--bg);font:400 16px/1.5 var(--font);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font-family:var(--font)}
 b,strong{font-weight:700}
@@ -915,7 +915,7 @@ label.swLbl{margin:0}
 .swc{position:relative;flex:none;width:48px;height:28px;min-height:0;border-radius:14px;border:0!important;background:#3A3F47!important;padding:0;margin:0}
 .swc i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
 .swc.on{background:var(--lime)!important}
-.swc.on i{transform:translateX(20px);background:#0B0C0E}
+.swc.on i{transform:translateX(20px);background:#090B13}
 .copy{text-align:center;color:var(--dim);margin-top:18px}
 .sub,p,.hint,li{word-break:keep-all;overflow-wrap:break-word}
 #bragSheet .row button{white-space:nowrap;padding-left:6px;padding-right:6px}
@@ -930,7 +930,7 @@ label.swLbl{margin:0}
 .sub:empty{display:none}
 .swRow .swLbl{color:var(--ink);font-size:16px}
 #askB.plainB{font-size:14px!important;font-weight:400!important;color:var(--mut)!important}
-header{background:#0B0C0E!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+header{background:#090B13!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* v5: 실제 폰 점검 */
 .note.doorHint{background:none;border-radius:0;box-shadow:none;border:0;border-bottom:1px solid var(--line);padding:12px 0;margin:8px 0}
 .doorHint b{color:var(--lime)}.doorHint.lost b{color:#FF8A3D}
@@ -941,7 +941,7 @@ header{background:#0B0C0E!important;-webkit-backdrop-filter:none!important;backd
 .mapTools{top:12px!important;right:12px!important;bottom:auto!important}
 .foldRow .ic{transform:rotate(180deg)}
 #t-map.folded .foldRow .ic{transform:none}
-.liveDock{background:#0B0C0E!important;border:0!important;border-top:1px solid rgba(198,255,61,.35)!important;border-radius:0!important;box-shadow:none!important;left:0!important;right:0!important;padding:0 20px}
+.liveDock{background:#090B13!important;border:0!important;border-top:1px solid rgba(198,255,61,.35)!important;border-radius:0!important;box-shadow:none!important;left:0!important;right:0!important;padding:0 20px}
 body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 150px)!important}
 /* v5: 정산·설정 박스 빼기 */
 .eBtns button,#kgTest,#brag2{background:none!important;border:0!important;box-shadow:none!important;color:var(--lime)!important;justify-content:flex-start;gap:10px;min-height:48px;padding:0 2px;font-weight:800}
@@ -960,6 +960,12 @@ label.ckrow.swRow{display:flex;align-items:center;justify-content:space-between;
 /* v5-2: 운행 중 고리가 위 버튼을 가리지 않게 */
 @keyframes recRing{0%,100%{box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 0 5px var(--bg),0 0 0 7px rgba(198,255,61,.9)}50%{box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 0 5px var(--bg),0 0 0 7px rgba(198,255,61,.25)}}
 body.is-rec #t-rec{padding-bottom:calc(var(--adh,0px) + 170px)}
+/* v21: 별빛 배경 */
+:root{--bg:#090B13}
+body{background:linear-gradient(180deg,#0D1021 0%,#0A0D1A 45%,#090B13 100%) fixed,#090B13}
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+nav{background:rgba(12,15,28,.88)!important;-webkit-backdrop-filter:blur(20px) saturate(1.1)!important;backdrop-filter:blur(20px) saturate(1.1)!important;border-top:1px solid rgba(255,255,255,.06)!important}
+header{background:#0D1021!important}
 </style>
 </head>
 <body>

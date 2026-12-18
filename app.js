@@ -1465,12 +1465,10 @@ function drawAttrib(g) {
 }
 async function drawBrag(d, o) {
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-  g.fillStyle = '#0B0C0E'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#C6FF3D'; g.fillRect(0, 0, W, 10);
+  g.fillStyle = '#090B13'; g.fillRect(0, 0, W, H);
   const T = (txt, x, y, size, col, w = 700, al = 'left') => { g.font = w + ' ' + size + 'px ' + FF; g.fillStyle = col; g.textAlign = al; g.fillText(txt, x, y); return g.measureText(txt).width; };
   const dt = new Date(dayStart(d.k)), wd = '일월화수목금토'[dt.getDay()];
-  T('라이더월렛', 72, 118, 44, '#C6FF3D', 800);
-  T((dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + wd + '요일', W - 72, 118, 36, '#9AA0A8', 600, 'right');
+  T((dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + wd + '요일', 72, 118, 40, '#F4F5F7', 700);
   const segs = o.route ? d.segs.filter(s => s && s.length > 1) : [];
   const up = segs.length ? 0 : -360;
   if (segs.length) {
@@ -1488,22 +1486,22 @@ async function drawBrag(d, o) {
   const km = (d.dist / 1000).toFixed(d.dist < 100000 ? 1 : 0), big = segs.length ? 200 : 280;
   const w = T(km, 64, 940 + up + (segs.length ? 0 : 50), big, '#F4F5F7', 800); T('km', 64 + w + 16, 940 + up + (segs.length ? 0 : 50), 72, '#C6FF3D', 800);
   const sti = GolmokRules.stairInfo(d.stairM);
-  if (o.money && d.gross) { if (sti) T('수입 ' + won(d.gross) + '원', W - 72, 750 + up, 40, '#C6FF3D', 800, 'right'); else T('수입 ' + won(d.gross) + '원', 72, segs.length ? 1030 : 780, 52, '#C6FF3D', 800); }
+  if (o.money && d.gross) { if (sti) T('수입 ' + won(d.gross) + '원', W - 72, 750 + up, 40, '#F4F5F7', 800, 'right'); else T('수입 ' + won(d.gross) + '원', 72, segs.length ? 1030 : 780, 52, '#F4F5F7', 800); }
   const stats = [[hms(d.ms), '운행 시간'], [d.cnt ? d.cnt + '건' : '–', '배달'], [d.vmax ? Math.round(d.vmax) + 'km/h' : '–', '최고 속도']];
   const cw = (W - 144) / 3, vs = 48, ls = 26;
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   stats.forEach(([v, l], i) => {
     const x = 72 + cw * i;
-    g.fillStyle = '#17191E';
+    g.fillStyle = '#12151F';
     rr(x, 1088, cw - 16, 150, 24); g.fill();
     T(v, x + 22, 1168, vs, '#F4F5F7', 800);
     T(l, x + 22, 1212, ls, '#9AA0A8', 600);
   });
   if (sti) {
-    g.fillStyle = '#1C2410'; g.strokeStyle = '#C6FF3D'; g.lineWidth = 3;
+    g.fillStyle = '#12151F'; g.strokeStyle = '#2A2F3C'; g.lineWidth = 2;
     rr(72, 972, W - 144, 96, 24); g.fill(); g.stroke();
     const sw = T('계단 ' + sti.steps.toLocaleString('ko-KR') + '칸', 100, 1034, 44, '#F4F5F7', 800);
-    T(sti.cmp + '만큼 올랐어요!', W - 100, 1034, 36, '#C6FF3D', 800, 'right');
+    T(sti.cmp + '만큼 올랐어요!', W - 100, 1034, 36, '#9AA0A8', 700, 'right');
   }
   T(d.mon + '월 누적 ' + (d.month / 1000).toFixed(1) + 'km', 72, H - 48, 26, '#6E747C', 600);
   T('라이더월렛', W - 72, H - 48, 26, '#6E747C', 700, 'right');
@@ -2824,4 +2822,50 @@ setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNo
 $('#vwKeyIn').value = localStorage.getItem('vwKey') ? '저장됨 (바꾸려면 새 키 붙여넣기)' : '';
 $('#vwKeySave').onclick = () => { const v = $('#vwKeyIn').value.trim(); if (!v || v.startsWith('저장됨')) return toast('새 키를 붙여 넣어 주세요.'); lsSet('vwKey', v); sessionStorage.removeItem('vwBad'); $('#vwKeyIn').value = '저장됨 (바꾸려면 새 키 붙여넣기)'; setBase(); tileMemo.clear(); toast('저장했어요. 지도가 브이월드로 바뀌어요.'); };
 $('#vwKeyDel').onclick = () => { localStorage.removeItem('vwKey'); sessionStorage.removeItem('vwBad'); $('#vwKeyIn').value = ''; setBase(); tileMemo.clear(); toast('키를 지웠어요. 기본 지도(OpenStreetMap)로 돌아가요.'); };
+
+/* ===== 별빛 배경: 앱이 직접 그린다. 별 자리는 고정(같은 씨앗), 큰 숫자 뒤에는 별 없음, 몇 개만 아주 느리게 반짝 ===== */
+{
+  const cv = document.createElement('canvas'); cv.id = 'stars'; cv.setAttribute('aria-hidden', 'true'); document.body.prepend(cv);
+  const ctx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, H = 0, dpr = 1, stars = [], bigEls = [], lastRect = [];
+  const rng = (a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(20261218);
+  function build() {
+    const w = innerWidth, h = innerHeight; if (!w || !h) return;
+    dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); W = w; H = h;
+    const want = Math.round(w * h / 9500), minD = Math.sqrt(w * h / want) * 0.78, r = rng; stars = [];
+    for (let tries = 0; stars.length < want && tries < want * 40; tries++) {
+      const x = 18 + r() * (w - 36), y = 18 + r() * (h - 36);
+      if (stars.some(s => (s.x - x) ** 2 + (s.y - y) ** 2 < minD * minD)) continue;
+      stars.push({ x, y, r: 0.8 + r() * r() * 1.7, a: 0.42 + r() * 0.5, tw: 0, ph: 0, per: 0 });
+    }
+    // 몇 개(약 8분의 1)만 아주 느리게 반짝 (주기 8~16초)
+    stars.forEach((s, i) => { if (i % 8 === 3 && !still) { s.tw = 1; s.ph = r() * 6.28; s.per = 8000 + r() * 8000; } });
+  }
+  function scanBig() {
+    bigEls = [];
+    document.querySelectorAll('main *, .hd *').forEach(el => {
+      if (el.children.length > 3) return;
+      let own = ''; el.childNodes.forEach(n => { if (n.nodeType === 3) own += n.textContent; }); if (!own.trim()) return;
+      if (parseFloat(getComputedStyle(el).fontSize) >= 28) bigEls.push(el);
+    });
+  }
+  function draw(now) {
+    if (!W) return; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const rects = [];
+    for (const el of bigEls) { if (!el.isConnected) continue; const b = el.getBoundingClientRect(); if (b.width && b.bottom > 0 && b.top < H) rects.push(b); }
+    for (const s of stars) {
+      if (rects.some(b => s.x > b.left - 14 && s.x < b.right + 14 && s.y > b.top - 12 && s.y < b.bottom + 12)) continue;
+      let a = s.a; if (s.tw) a *= 0.55 + 0.45 * Math.sin(now / s.per * 6.28 + s.ph);
+      ctx.beginPath(); ctx.fillStyle = 'rgba(255,244,222,' + a.toFixed(3) + ')'; ctx.arc(s.x, s.y, s.r, 0, 6.2832); ctx.fill();
+    }
+  }
+  const loop = now => { if (!document.hidden) draw(now); };
+  build(); scanBig(); draw(performance.now());
+  addEventListener('resize', () => { build(); draw(performance.now()); });
+  addEventListener('scroll', () => requestAnimationFrame(loop), { passive: true, capture: true });
+  let mt = 0; new MutationObserver(() => { clearTimeout(mt); mt = setTimeout(() => { scanBig(); draw(performance.now()); }, 350); }).observe(document.querySelector('main'), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  setInterval(() => { if (!document.hidden && stars.some(s => s.tw)) draw(performance.now()); }, 250);
+  window.__stars = { redraw: () => { scanBig(); draw(performance.now()); } };
+}
+
 }
