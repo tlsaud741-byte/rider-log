@@ -47,6 +47,7 @@ function ask(title, body, yes, no, plain) {
     $('#askYes').textContent = yes || '확인';
     $('#askNo').textContent = no || '취소';
     const big = !!yes;
+    $('#askB').classList.toggle('plainB', !!plain);
     $('#askB').style.fontSize = big && !plain ? '22px' : '';
     $('#askB').style.fontWeight = big && !plain ? '800' : '';
     $('#askYes').style.minHeight = $('#askNo').style.minHeight = big ? '64px' : '';
@@ -2061,6 +2062,13 @@ async function renderStorage() {
 $('#sens').value = String(sens);
 $('#rawOn').checked = rawOn;
 $('#rawOn').onchange = e => { rawOn = e.target.checked; localStorage.setItem('rawOn', rawOn ? '1' : '0'); };
+{ const sw = $('#rawSw'), sync = () => { sw.classList.toggle('on', rawOn); sw.setAttribute('aria-checked', rawOn ? 'true' : 'false'); $('#rawOn').checked = rawOn; };
+  sw.sync = sync; sync();
+  sw.onclick = async () => {
+    if (rawOn) { rawOn = false; localStorage.setItem('rawOn', '0'); sync(); return; }
+    if (await ask('흔들림 원시값을 저장할까요?', '한 시간에 수 MB를 써요. 공간이 부족하면 끄세요.', '알겠어요', '취소', true)) { rawOn = true; localStorage.setItem('rawOn', '1'); }
+    sync();
+  }; }
 $('#sens').onchange = e => { sens = Number(e.target.value); localStorage.setItem('sens2', sens); };
 $('#mountSel').value = MOUNTS.includes(localStorage.getItem('mount')) ? localStorage.getItem('mount') : '';
 $('#hzAskSel').value = localStorage.getItem('hzAsk') === '0' ? '0' : '1';
