@@ -36,12 +36,12 @@ adb shell input keyevent KEYCODE_HOME; sleep 2
 # 첫 실행: 로고(1초 안쪽) → 시작 안내 4쪽
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 0.5; shot 00-splash
 sleep 14; shot 01-onb-1-intro
-tapf 0.5 0.953 "다음(1쪽)"; shot 01-onb-2-consent
+tapf 0.5 0.92 "다음(1쪽)"; shot 01-onb-2-consent
 # 필수 동의 체크 (줄 어디를 눌러도 체크됨): 사진을 보고 좌표를 맞춘다
 tapf 0.09 0.655 "필수 동의 체크" 5; shot 01-onb-2c-checked
-tapf 0.5 0.8725 "다음(2쪽)"; shot 01-onb-3-perms
-tapf 0.5 0.953 "다음(3쪽)"; shot 01-onb-4-ready
-tapf 0.5 0.953 "시작하기" 3; shot 02-tour-1
+tapf 0.5 0.92 "다음(2쪽)"; shot 01-onb-3-perms
+tapf 0.5 0.92 "다음(3쪽)"; shot 01-onb-4-ready
+tapf 0.5 0.92 "시작하기" 3; shot 02-tour-1
 # 둘러보기: 뒤로가기 키로 끝낼 수 있어야 한다 (뒤로가기 시험 1)
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 02-tour-closed
 if focus_ok; then ok "둘러보기 중 뒤로가기는 앱을 내리지 않고 둘러보기만 닫음"; else bad "둘러보기 중 뒤로가기에 앱이 내려감"; fi
