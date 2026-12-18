@@ -74,3 +74,38 @@ test('다른 집(문이 60m 떨어짐)은 따로 남는다', () => {
   book = H.doorBook(book, H.findVisits(ride(1e12 + 864e5, [[0, -40]], 30), []));
   assert.equal(book.doors.length, 2);
 });
+
+// 알림 규칙: 멈췄을 때만, 30m 안, 오차 20m 이하, 한 번 울리면 10분, 몰려 들어온 묶음은 가장 새 것만
+test('입구 노트 알림은 멈춰서 3초 넘게 있고 30m 안일 때만 울린다', () => {
+  const book = { doors: [{ id: 1, ...at(0, 30), plat: at(0, 0).lat, plon: at(0, 0).lon, n: 2, last: 0, lost: 0, sec: 60 }] };
+  const st = {}, now = 1e12;
+  const fx = (t, spd, y, acc) => ({ t, spd, acc: acc == null ? 5 : acc, ...at(0, y) });
+  // 달리는 중에는 안 울린다
+  assert.equal(H.doorAlert(st, book, fx(now, 8, 5), { now }), null);
+  // 서자마자는 아직, 3초 넘으면 울린다
+  assert.equal(H.doorAlert(st, book, fx(now + 1000, 0.5, 5), { now: now + 1000 }), null);
+  assert.equal(H.doorAlert(st, book, fx(now + 2000, 0.5, 5), { now: now + 2000 }), null);
+  assert.ok(H.doorAlert(st, book, fx(now + 4500, 0.5, 5), { now: now + 4500 }));
+  // 10분 안에는 다시 안 울린다
+  assert.equal(H.doorAlert(st, book, fx(now + 6000, 0.5, 5), { now: now + 6000 }), null);
+  assert.ok(H.doorAlert(st, book, fx(now + 700000, 0.5, 5), { now: now + 700000 }), "10분 뒤에는 다시 울린다");
+});
+test('입구 노트 알림: 멀거나 GPS 흐리거나 묵은 위치는 건너뛴다', () => {
+  const mk = () => ({ doors: [{ id: 1, ...at(0, 30), plat: at(0, 0).lat, plon: at(0, 0).lon, n: 2, last: 0, lost: 0, sec: 60 }] });
+  const slow = (st, p, ctx) => { for (let i = 0; i < 5; i++) H.doorAlert(st, mk(), { ...p, t: p.t + i * 1000 }, { ...ctx, now: (ctx.now || 0) }); return H.doorAlert(st, mk(), { ...p, t: p.t + 6000 }, { ...ctx }); };
+  const now = 1e12;
+  assert.equal(slow({}, { t: now, spd: 0, acc: 5, ...at(0, 120) }, { now: now + 6000 }), null, '멀다');
+  assert.equal(slow({}, { t: now, spd: 0, acc: 30, ...at(0, 5) }, { now: now + 6000 }), null, '흐리다');
+  assert.equal(slow({}, { t: now, spd: 0, acc: 5, ...at(0, 5) }, { now: now + 6 * 60000 }), null, '묵었다');
+  assert.equal(slow({}, { t: now, spd: 0, acc: 5, ...at(0, 5) }, { now: now + 6000, batchNewest: now + 90000 }), null, '묶음 중 가장 새 것이 아니다');
+  assert.ok(slow({}, { t: now, spd: 0, acc: 5, ...at(0, 5) }, { now: now + 6000, batchNewest: now + 6000 }));
+});
+test('공유용 한 줄에는 세운 곳·걸은 길·정확한 때·비밀번호가 없다', () => {
+  const d = { id: 7, ...at(0, 30), plat: at(0, 0).lat, plon: at(0, 0).lon, n: 3, lost: 1, sec: 300, last: 1e12, path: [[1, 2], [3, 4]] };
+  const s = H.doorShare(d);
+  assert.deepEqual(Object.keys(s).sort(), ['dir', 'lat', 'lon', 'lost', 'lostMin', 'month', 'n', 'v', 'walkM']);
+  assert.equal(s.lostMin, 5);
+  assert.ok(H.hasSecret('공동현관 1234#'));
+  assert.ok(H.hasSecret('비번 9876'));
+  assert.ok(!H.hasSecret('엘리베이터 옆 문, 2층'));
+});

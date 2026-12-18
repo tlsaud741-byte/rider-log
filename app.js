@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 20, APP_BUILD = 0;
+const APP_VER = 21, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -1770,10 +1770,12 @@ $('#stopList').onclick = async e => { const b = e.target.closest('[data-sdel]');
 
 /* ---------- 입구 노트: 한 번 헤맨 집은 두 번 헤매지 않게 (휴대폰 안에만 저장) ---------- */
 const DOOR_KEY = 'doorBook';
-let doorBookMem = null, doorUpd = 0, doorHintAt = {}, doorFocus = null;
+let doorBookMem = null, doorUpd = 0, doorFocus = null;
 const doorOn = () => localStorage.getItem('doorOff') !== '1';
 const doorVoice = () => localStorage.getItem('doorVoice') !== '0';
 function doorLoad() { if (doorBookMem) return doorBookMem; try { doorBookMem = JSON.parse(localStorage.getItem(DOOR_KEY)) || null; } catch (e) { doorBookMem = null; } if (!doorBookMem || !doorBookMem.doors) doorBookMem = { v: 1, seen: {}, doors: [] }; return doorBookMem; }
+/* 입구 노트 저장소 자리: 지금은 이 폰 안에만. 서버가 생기면 doorStore.push/pull 만 채우면 된다 (공유용 한 줄은 GolmokHazard.doorShare) */
+const doorStore = { shared: () => doorLoad().doors.map(GolmokHazard.doorShare).filter(Boolean), push: async () => false, pull: async () => [] };
 function doorSave() { lsSet(DOOR_KEY, JSON.stringify(doorBookMem)); }
 /* 끝난 방문만 넣는다. 기록 중이면 지금 진행 중인 방문(운행 끝으로 잡힌 것)은 빼고 */
 function doorFeed(V) {
@@ -1814,14 +1816,11 @@ function doorText(d, here) {
   const say = (d.lost ? '찾기 어려운 집이에요. ' : '와 본 곳이에요. ') + '문은 ' + dir + ' 약 ' + dist + '미터' + (turns ? ', 돌아서 ' + walk + '미터' : '') + '.';
   return { title, body, say };
 }
+const doorGate = {};
 function doorCheck(pt) {
-  if (!S.rec || !doorOn() || !pt || pt.acc > 40) return;
-  if (drainNewest && drainNewest - pt.t > 120000) return; // 화면이 꺼져 있던 동안 쌓였다가 한꺼번에 넘어온 지난 위치로는 알리지 않는다
-  if (!(typeof pt.spd === 'number' && pt.spd < 2.5)) return;
-  const d = GolmokHazard.nearDoor(doorLoad(), pt);
-  if (!d || Date.now() - (doorHintAt[d.id] || 0) < 15 * 60000) return;
-  if (pt.t - d.last < 5 * 60000) return; // 방금 다녀온 집은 알리지 않는다
-  doorHintAt[d.id] = Date.now();
+  if (!S.rec || !doorOn() || !pt) return;
+  const d = GolmokHazard.doorAlert(doorGate, doorLoad(), pt, { now: Date.now(), batchNewest: drainNewest });
+  if (!d) return;
   const tx = doorText(d);
   const e = $('#doorHint'); if (!e) return;
   e.hidden = false; e.classList.toggle('lost', !!d.lost);

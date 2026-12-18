@@ -601,6 +601,45 @@
     }
     return hit;
   }
+
+  /* 입구 노트 알림 규칙 (처음 값, 며칠 타 보고 맞춘다): 시속 5km 아래로 3초 넘게 서 있고, 노트에서 30m 안이고, GPS 오차 20m 이하일 때만.
+     같은 집은 10분에 한 번. 화면이 꺼져 있다 몰려 들어온 지난 위치로는 울리지 않는다(batchNewest 가 아닌 것, 너무 오래된 것). */
+  var DOOR_ALERT = { speedMps: 5 / 3.6, dwellMs: 3000, nearM: 30, accMax: 20, repeatMs: 10 * 60000, staleMs: 2 * 60000 };
+  function doorAlert(st, book, pt, ctx) {
+    ctx = ctx || {};
+    var C = DOOR_ALERT;
+    if (!pt || typeof pt.t !== 'number') return null;
+    if (typeof pt.spd !== 'number' || !(pt.spd >= 0) || pt.spd >= C.speedMps) { st.stopSince = 0; return null; }
+    if (!st.stopSince) st.stopSince = pt.t;
+    if (pt.t - st.stopSince < C.dwellMs) return null;
+    if (ctx.batchNewest && pt.t < ctx.batchNewest) return null; // 몰려 들어온 묶음에서는 가장 새 위치만 본다
+    if (ctx.now && ctx.now - pt.t > C.staleMs) return null;
+    if (typeof pt.acc === 'number' && pt.acc > C.accMax) return null;
+    var d = nearDoor(book, pt, C.nearM);
+    if (!d) return null;
+    st.at = st.at || {};
+    if (ctx.now && ctx.now - (st.at[d.id] || 0) < C.repeatMs) return null;
+    if (pt.t - d.last < 5 * 60000) return null; // 방금 다녀온 집
+    st.at[d.id] = ctx.now || pt.t;
+    return d;
+  }
+  /* 공유용 한 줄 (서버가 생기면 그대로 보낸다). 문 위치·헤맨 정도만. 내 오토바이 세운 곳, 걸은 길, 정확한 때, 비밀번호는 넣지 않는다 */
+  var SECRET_RE = /(비밀?번호|비번|공동현관|도어락|현관\s*번호|pw|password|[*#]\s*\d{3,}|\d{4,}\s*[*#]|(^|[^\d])\d{4,8}([^\d]|$))/i;
+  function hasSecret(s) { return SECRET_RE.test(String(s || '')); }
+  function doorShare(d) {
+    if (!d || d.lat == null || d.lon == null) return null;
+    var dist = d.plat != null ? Math.round(hav({ lat: d.plat, lon: d.plon }, d)) : null;
+    return {
+      v: 1,
+      lat: +d.lat.toFixed(5), lon: +d.lon.toFixed(5), // 약 1m
+      dir: d.plat != null ? bearingWord({ lat: d.plat, lon: d.plon }, d) : '',
+      walkM: dist,
+      lost: d.lost ? 1 : 0,
+      n: d.n || 1,
+      lostMin: d.lost ? Math.max(1, Math.round((d.sec || 0) / 60)) : 0,
+      month: d.last ? new Date(d.last + 9 * 3600000).toISOString().slice(0, 7) : ''
+    };
+  }
   function bearingWord(a, b) {
     var r = Math.PI / 180;
     var y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r);
@@ -870,6 +909,10 @@
     dwellDoor: dwellDoor,
     doorBook: doorBook,
     nearDoor: nearDoor,
+    doorAlert: doorAlert,
+    DOOR_ALERT: DOOR_ALERT,
+    doorShare: doorShare,
+    hasSecret: hasSecret,
     bearingWord: bearingWord,
     DOOR_SAME_M: DOOR_SAME_M,
     hav: hav,
