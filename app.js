@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 19, APP_BUILD = 0;
+const APP_VER = 20, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -779,10 +779,11 @@ $('#cSave').onclick = async () => {
   $('#cAmt').value = ''; toast('비용을 저장했어요.'); renderIncome();
 };
 $('#per').onclick = e => { const b = e.target.closest('button'); if (!b) return; per = b.dataset.p; $$('#per button').forEach(x => x.classList.toggle('sel', x === b)); renderIncome(); };
+const mdTxt = k => (+k.slice(5, 7)) + '월 ' + (+k.slice(8, 10)) + '일';
 function perRange(p) {
   const s = dayStart(today()), d = new Date(s);
-  if (p === 'day') return [s, s + 864e5 - 1, '오늘 ' + today()];
-  if (p === 'week') { const w = (d.getDay() + 6) % 7, f = s - w * 864e5; return [f, f + 7 * 864e5 - 1, '이번 주 ' + dayKey(f).slice(5) + ' ~ ' + dayKey(f + 6 * 864e5).slice(5) + ' (월~일)']; }
+  if (p === 'day') return [s, s + 864e5 - 1, mdTxt(today())];
+  if (p === 'week') { const w = (d.getDay() + 6) % 7, f = s - w * 864e5; return [f, f + 7 * 864e5 - 1, '이번 주 ' + mdTxt(dayKey(f)) + ' ~ ' + mdTxt(dayKey(f + 6 * 864e5))]; }
   const f = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), t = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() - 1; return [f, t, (d.getMonth() + 1) + '월 전체'];
 }
 async function renderIncome() {
@@ -1822,7 +1823,7 @@ function doorCheck(pt) {
   const tx = doorText(d);
   const e = $('#doorHint'); if (!e) return;
   e.hidden = false; e.classList.toggle('lost', !!d.lost);
-  e.innerHTML = '<b>' + esc(tx.title) + '</b><p>' + esc(tx.body) + '</p><button type="button" class="lane full" data-door="' + d.id + '">지도에서 걸어간 길 보기</button>';
+  e.innerHTML = '<b>' + esc(tx.title) + '</b><p>' + esc(tx.body) + '</p><button type="button" class="doorGo" data-door="' + d.id + '">' + IC('map') + '지도에서 걸어간 길 보기</button>';
   clearTimeout(e._t); e._t = setTimeout(() => { e.hidden = true; }, 120000);
   if (NATIVE) { try { Android.goalTest(tx.title, tx.say, doorVoice()); } catch (err) { } }
   else if (doorVoice() && 'speechSynthesis' in window) { try { const u = new SpeechSynthesisUtterance(tx.say); u.lang = 'ko-KR'; speechSynthesis.speak(u); } catch (err) { } }
@@ -1830,13 +1831,21 @@ function doorCheck(pt) {
 function drawDoors(layer, ll) {
   if (!doorOn() || localStorage.getItem('doorMap') === '0') return 0;
   const b = doorLoad();
+  // 가까운 집(약 90m 안)은 한 점으로 묶고 횟수를 합친다
+  const groups = [];
   for (const d of b.doors) {
-    const col = d.lost ? '#FF8A3D' : '#3DD9FF';
-    if (d.path && d.path.length > 1) L.polyline(d.path, { color: col, weight: 3, opacity: .9, dashArray: '1 6', lineCap: 'round' }).addTo(layer);
-    const tx = doorText(d);
-    const pop = '<b>' + esc(tx.title) + '</b><br>' + esc(tx.body) + '<br><span class="mut">처음 ' + dayKey(d.first) + ' · 마지막 ' + dayKey(d.last) + ' · 평균 ' + Math.max(1, Math.round(d.sec / 60)) + '분</span>';
-    L.marker([d.lat, d.lon], { icon: L.divIcon({ className: 'dIco' + (d.lost ? ' lost' : ''), html: '<span>' + (d.n > 9 ? '9+' : d.n) + '</span>', iconSize: [26, 26] }) }).bindPopup(pop).addTo(layer);
-    if (doorFocus === d.id) ll.push([d.plat, d.plon], [d.lat, d.lon]);
+    const g = groups.find(g => Math.abs(g.lat - d.lat) < 0.0014 && Math.abs(g.lon - d.lon) < 0.0017);
+    if (g) { g.list.push(d); g.lat = g.list.reduce((s, x) => s + x.lat, 0) / g.list.length; g.lon = g.list.reduce((s, x) => s + x.lon, 0) / g.list.length; } else groups.push({ lat: d.lat, lon: d.lon, list: [d] });
+  }
+  for (const g of groups) {
+    const d = g.list[0], one = g.list.length === 1, tot = g.list.reduce((s, x) => s + (x.n || 1), 0), lostAny = g.list.some(x => x.lost);
+    const col = lostAny ? '#FF8A3D' : '#3DD9FF';
+    if (one && d.path && d.path.length > 1) L.polyline(d.path, { color: col, weight: 3, opacity: .9, dashArray: '1 6', lineCap: 'round' }).addTo(layer);
+    let pop;
+    if (one) { const tx = doorText(d); pop = '<b>' + esc(tx.title) + '</b><br>' + esc(tx.body) + '<br><span class="mut">처음 ' + dayKey(d.first) + ' · 마지막 ' + dayKey(d.last) + ' · 평균 ' + Math.max(1, Math.round(d.sec / 60)) + '분</span>'; }
+    else pop = '<b>가까운 집 ' + g.list.length + '곳</b><br>모두 ' + tot + '번 와 본 곳이에요.<br><span class="mut">지도를 키우면 집마다 나뉘어 보여요 (자료는 그대로)</span>';
+    L.marker([g.lat, g.lon], { icon: L.divIcon({ className: 'dIco' + (lostAny ? ' lost' : ''), html: '<span>' + (tot > 99 ? '99+' : tot) + '</span>', iconSize: [26, 26] }) }).bindPopup(pop).addTo(layer);
+    if (g.list.some(x => doorFocus === x.id)) { const f = g.list.find(x => doorFocus === x.id); if (f.plat != null) ll.push([f.plat, f.plon]); ll.push([g.lat, g.lon]); }
   }
   return b.doors.length;
 }
@@ -2655,6 +2664,15 @@ function mkSwitches() {
   }
 }
 mkSwitches();
+for (const id of ['gVoice', 'gInc']) {
+  const inp = document.getElementById(id); if (!inp) continue;
+  const row = inp.closest('label'); if (!row) continue;
+  row.classList.add('swRow'); inp.hidden = true;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'swc'; b.setAttribute('role', 'switch'); b.innerHTML = '<i></i>';
+  const sync = () => { b.classList.toggle('on', inp.checked); b.setAttribute('aria-checked', inp.checked ? 'true' : 'false'); };
+  b.sync = sync; b.onclick = e => { e.preventDefault(); e.stopPropagation(); inp.checked = !inp.checked; inp.dispatchEvent(new Event('change', { bubbles: true })); sync(); };
+  row.append(b); inp.addEventListener('change', sync); sync();
+}
 setInterval(() => document.querySelectorAll('.swc').forEach(b => b.sync && b.sync()), 700);
 $('#helpOk').onclick = () => $('#helpSheet').classList.remove('show');
 $('#helpSheet').onclick = e => { if (e.target === $('#helpSheet')) $('#helpSheet').classList.remove('show'); };
