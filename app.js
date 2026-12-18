@@ -1612,7 +1612,7 @@ function drawHex(cells) {
 }
 let baseLayer = null, tileFail = false, vwSeen = false; // vwSeen: 이번 실행에서 브이월드 타일이 한 번이라도 받아졌는지
 /* 지도 밝기: 자동(낮엔 밝게, 해 진 뒤엔 어둡게) / 밝게 / 어둡게. 낮밤은 서울 기준 일출·일몰 계산 */
-let mapTone = localStorage.getItem('mapTone') || 'auto'; if (!['auto', 'light', 'dark'].includes(mapTone)) mapTone = 'auto';
+let mapTone = localStorage.getItem('mapTone') === 'light' ? 'light' : 'dark'; // 기본은 앱 배경에 맞는 어두운 지도. 밝게는 눌러서 바꿔요
 function isNight(d) {
   d = d || new Date();
   const doy = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
@@ -1626,7 +1626,7 @@ function setBase() {
   if (!map) return;
   if (baseLayer) map.removeLayer(baseLayer);
   const vw = vwOk(), dark = mapDark();
-  $('#map').classList.toggle('inv', !vw && dark); // 기본 지도(OSM)는 어둡게 할 때만 색을 뒤집는다. 브이월드는 어두운 전용 지도(midnight)를 쓴다
+  $('#map').classList.toggle('vwdk', vw && dark); $('#map').classList.toggle('inv', !vw && dark); // 기본 지도(OSM)는 어둡게 할 때만 색을 뒤집는다. 브이월드는 어두운 전용 지도(midnight)를 쓴다
   baseLayer = L.tileLayer(vw ? 'https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(vwKey()) + '/' + (dark ? 'midnight' : 'Base') + '/{z}/{y}/{x}.png' : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: vw && dark ? 18 : 19, minZoom: vw ? 6 : 0,
     crossOrigin: 'anonymous',
@@ -1645,9 +1645,9 @@ function setBase() {
   });
   baseLayer.addTo(map); baseLayer.bringToBack();
 }
-const TONE_LABEL = { auto: '자동', light: '밝게', dark: '어둡게' };
+const TONE_LABEL = { light: '밝게', dark: '어둡게' };
 function toneBtn() { const b = $('#toneBtn'); if (!b) return; b.dataset.tone = mapTone; $('#toneTxt').textContent = TONE_LABEL[mapTone]; b.setAttribute('aria-label', '지도 밝기: ' + TONE_LABEL[mapTone] + ' (누르면 바뀜)'); }
-$('#toneBtn').onclick = () => { mapTone = { auto: 'light', light: 'dark', dark: 'auto' }[mapTone]; lsSet('mapTone', mapTone); toneBtn(); setBase(); };
+$('#toneBtn').onclick = () => { mapTone = mapTone === 'dark' ? 'light' : 'dark'; lsSet('mapTone', mapTone); toneBtn(); setBase(); };
 toneBtn();
 setInterval(() => { if (baseLayer && mapTone === 'auto' && baseLayer._dark !== mapDark()) setBase(); }, 300000);
 function ensureMap() {
@@ -1662,10 +1662,10 @@ function ensureMap() {
 }
 /* 지도 접기·펴기 (고른 상태는 기억) */
 function paintFold() {
-  const f = false, b = $('#mapFold');
-  $('#map').classList.remove('folded'); b.textContent = f ? '지도 펴기' : '지도 접기'; b.setAttribute('aria-expanded', f ? 'false' : 'true');
+  const f = localStorage.getItem('mapFold') === '1';
+  $('#t-map').classList.toggle('folded', f); $('#mapFoldTxt').textContent = f ? '지도 펴기' : '지도 접기'; $('#mapFoldBtn').setAttribute('aria-expanded', f ? 'false' : 'true');
 }
-$('#mapFold').onclick = () => { localStorage.setItem('mapFold', localStorage.getItem('mapFold') === '1' ? '0' : '1'); paintFold(); if (localStorage.getItem('mapFold') !== '1') renderMap(); };
+$('#mapFoldBtn').onclick = () => { localStorage.setItem('mapFold', localStorage.getItem('mapFold') === '1' ? '0' : '1'); paintFold(); if (localStorage.getItem('mapFold') !== '1') { ensureMap(); setTimeout(() => map.invalidateSize(), 60); } };
 paintFold();
 async function renderMap() {
   ensureMap(); setTimeout(() => map.invalidateSize(), 50);
@@ -1692,7 +1692,7 @@ async function renderMap() {
   for (const b of bumps) if (b.lat != null) { ll.push([b.lat, b.lon]); L.circleMarker([b.lat, b.lon], { radius: hzKind(b) === 'crash' ? 13 : 7, color: '#fff', weight: 2, fillColor: hzColor(hzKind(b)), fillOpacity: 1 }).bindPopup(esc(hzText(b))).addTo(layer); }
   for (const s of stops) if (s.lat != null) {
     ll.push([s.lat, s.lon]);
-    const m = L.circleMarker([s.lat, s.lon], { radius: 10, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(layer);
+    const m = L.circleMarker([s.lat, s.lon], { radius: 10, color: '#fff', weight: 3, fillColor: '#C6FF3D', fillOpacity: 1 }).addTo(layer);
     m.bindPopup(() => { const d = document.createElement('div'); d.innerHTML = '<b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br>' + esc(s.memo) : ''); if (s.photo) { const i = document.createElement('img'); i.className = 'popimg'; i.src = URL.createObjectURL(s.photo); d.appendChild(i); } return d; });
   }
   const A = analyze(pts);
@@ -1710,7 +1710,7 @@ async function renderMap() {
   { const lg = [], dt = (c, x = '') => '<i class="dot" style="background:' + c + ';' + x + '"></i>'; if (pts.length) lg.push('<span><i class="dot route"></i>경로</span>');
     const nb = { bump: 0, brake: 0, swerve: 0, crash: 0 }; for (const b of bumps) if (b.lat != null && nb[hzKind(b)] != null) nb[hzKind(b)]++;
     if (nb.bump) lg.push('<span>' + dt(hzColor('bump')) + '충격(턱)</span>'); if (nb.brake) lg.push('<span>' + dt(hzColor('brake')) + '급제동</span>'); if (nb.swerve) lg.push('<span>' + dt(hzColor('swerve')) + '급핸들</span>'); if (nb.crash) lg.push('<span>' + dt(hzColor('crash')) + '사고 의심</span>');
-    if (stops.some(x => x.lat != null)) lg.push('<span>' + dt('#1f6feb') + '도착 기록</span>'); if (A.halts.length) lg.push('<span>' + dt('#7b2cbf') + '정차</span>'); if (A.decels.length) lg.push('<span>' + dt('#fff') + '급감속</span>');
+    if (stops.some(x => x.lat != null)) lg.push('<span>' + dt('#C6FF3D') + '도착 기록</span>'); if (A.halts.length) lg.push('<span>' + dt('#7b2cbf') + '정차</span>'); if (A.decels.length) lg.push('<span>' + dt('#fff') + '급감속</span>');
     if (V.some(v => v.kind !== 'creep')) lg.push('<span><b class="pMark">P</b>세운 곳(자동)</span>'); if (V.some(v => v.kind !== 'creep' && v.walk)) lg.push('<span>' + dt('#C6FF3D') + '입구 추정(자동)</span>');
     $('#mapLegend').innerHTML = lg.join(''); }
   const fl = []; const nDoor = drawDoors(layer, fl);
@@ -1733,7 +1733,7 @@ function meSet(f) {
   if (!map || !meLayer || !f) return;
   const ll = [f.lat, f.lon];
   if (!meDot) {
-    meRing = L.circle(ll, { radius: f.acc || 20, color: '#2f7bff', weight: 1, opacity: .6, fillColor: '#2f7bff', fillOpacity: .12, interactive: false }).addTo(meLayer);
+    meRing = L.circle(ll, { radius: f.acc || 20, color: '#C6FF3D', weight: 1, opacity: .6, fillColor: '#C6FF3D', fillOpacity: .12, interactive: false }).addTo(meLayer);
     meDot = L.marker(ll, { icon: L.divIcon({ className: 'meIco', html: '<i></i>', iconSize: [22, 22] }), zIndexOffset: 2000, interactive: false, keyboard: false }).addTo(meLayer);
   } else { meDot.setLatLng(ll); meRing.setLatLng(ll); meRing.setRadius(f.acc || 20); }
   if (meWant) { meWant = false; map.setView(ll, Math.max(map.getZoom(), 17)); }
@@ -2342,7 +2342,7 @@ addEventListener('resize', adPlace);
 function paintAd() {
   if (!NATIVE || typeof Android.adShow !== 'function') return;
   adPlace();
-  try { Android.adShow(!S.rec && !['rec', 'map'].includes(curTab) && !document.getElementById('onb').classList.contains('show')); } catch (e) { }
+  try { Android.adShow(!S.rec && !['rec', 'map'].includes(curTab) && !document.getElementById('onb').classList.contains('show') && document.getElementById('tour').hidden); } catch (e) { }
 }
 /* 아래에서 올라오는 창(시트)이 떠 있는 동안은 배너를 안 보이고 안 눌리게: 창을 닫으려고 위쪽을 누르다 광고가 눌리지 않게 */
 if (NATIVE && typeof Android.adHold === 'function') {
@@ -2513,6 +2513,11 @@ function onbPaint() {
   const set = (id, ok) => { const e = $(id); e.textContent = ok ? '허용됨' : '필요'; e.classList.toggle('ok', !!ok); };
   const p = onbPerm();
   set('#cLoc', p.loc); set('#cNot', p.notif); set('#cAct', p.act); set('#cBat', p.batt);
+  const basic = !!(p.loc && (!NATIVE || (p.notif && p.act)));
+  if (NATIVE && ONB.chain && basic && !p.batt && !ONB.batAuto) { ONB.batAuto = true; try { Android.batteryOpt(); } catch (e) { } } // 권한이 다 허용되면 배터리 예외 창을 이어서 띄운다
+  const all = NATIVE ? basic && !!p.batt : basic;
+  const b = $('#onbAsk'); b.hidden = all;
+  b.lastChild.textContent = NATIVE && basic && !p.batt ? '배터리 예외 켜기' : '허용하기';
 }
 function onbGo(n) {
   ONB.page = n;
@@ -2520,12 +2525,11 @@ function onbGo(n) {
   document.querySelectorAll('#onbDots i').forEach((e, i) => e.classList.toggle('on', i === n));
   $('#onbNext').textContent = n === 3 ? '시작하기' : '다음';
   $('#onbNext').disabled = n === 1 && !$('#onbLoc').checked;
-  $('#onbSkip').hidden = n !== 1;
   $('#onbPrev').hidden = n === 0 || (n <= ONB.start && ONB.from !== 'first');
   setTimeout(navSync, 0);
   clearInterval(ONB.timer);
   if (n === 2) { onbPaint(); ONB.timer = setInterval(onbPaint, 800); }
-  if (n === 3) $('#onbDoneTxt').textContent = consentOk() ? '위치 동의가 저장됐어요. 이제 운행을 켜면 기록이 시작돼요.' : '위치 동의 없이 시작해요. 정산은 바로 쓸 수 있고, 운행 기록은 동의한 뒤에 켤 수 있어요.';
+  if (n === 3) $('#onbDoneTxt').textContent = '위치 동의가 저장됐어요. 이제 운행을 켜면 기록이 시작돼요.';
   $('#onb .pg.on').scrollTop = 0;
 }
 function onbOpen(page, from) {
@@ -2550,13 +2554,15 @@ $('#onbNext').onclick = () => {
   if (ONB.page === 3) { const ok = consentOk(); const first = ONB.from === 'first'; onbClose(); if (first && !localStorage.getItem('tourDone')) setTimeout(tourStart, 500); if (ONB.from === 'gate' && ok) toast('동의했어요. 운행 버튼을 다시 눌러 주세요.', 4000); return; }
   onbGo(ONB.page + 1);
 };
-$('#onbSkip').onclick = () => { consentSet(false, false); onbGo(3); };
 $('#onbAsk').onclick = () => {
-  if (NATIVE) { try { Android.askPerms(); } catch (e) { } return; }
+  if (NATIVE) { const p = onbPerm(); ONB.chain = true; try { if (p.loc && p.notif && p.act) { ONB.batAuto = true; Android.batteryOpt(); } else Android.askPerms(); } catch (e) { } return; }
   if (!navigator.geolocation) return toast('이 기기는 위치를 지원하지 않아요.');
   navigator.geolocation.getCurrentPosition(() => { ONB.webLoc = true; onbPaint(); }, () => { ONB.webLoc = false; toast('위치를 허용하지 않았어요. 설정에서 바꿀 수 있어요.'); onbPaint(); }, { timeout: 15000 });
 };
-$('#onbBat').onclick = () => { try { Android.batteryOpt(); } catch (e) { } };
+$('#onb').addEventListener('click', e => { // 설명만 있는 안내 화면(첫 쪽·마지막 쪽)은 아무 곳이나 눌러도 넘어간다. 동의·권한 화면은 버튼으로만
+  if (![0, 3].includes(ONB.page) || e.target.closest('button,a,input,label')) return;
+  $('#onbNext').click();
+});
 $('#cgLiveBtn').onclick = () => { const c = consentGet(); if (!c.loc) return; consentSet(true, !c.live); toast(c.live ? '실시간 전송을 껐어요.' : '실시간 전송을 켰어요. (연결 정보가 있을 때만 보내요)'); };
 $('#cgStop').onclick = async () => {
   if (S.rec) { if (await ask('수집을 멈출까요?', '지금 하는 운행 기록을 끝내고 저장해요. 위치 수집이 멈춰요.', '멈추기', '취소')) { await stopRec(); toast('수집을 멈췄어요.'); } }
@@ -2675,8 +2681,8 @@ function tourShow() {
   $('#tourNext').textContent = TourS.i === TOUR.length - 1 ? '끝내기' : '다음';
   setTimeout(tourPlace, 60);
 }
-function tourStart() { if (!$('#tour').hidden) return; TourS.i = 0; $('#tour').hidden = false; show('home'); tourShow(); }
-function tourEnd() { $('#tour').hidden = true; lsSet('tourDone', '1'); }
+function tourStart() { if (!$('#tour').hidden) return; TourS.i = 0; $('#tour').hidden = false; paintAd(); show('home'); tourShow(); }
+function tourEnd() { $('#tour').hidden = true; lsSet('tourDone', '1'); paintAd(); }
 $('#tourNext').onclick = () => { if (TourS.i >= TOUR.length - 1) return tourEnd(); TourS.i++; tourShow(); };
 $('#tourSkip').onclick = tourEnd;
 $('#tourAgain').onclick = () => { show('home'); setTimeout(tourStart, 200); };
@@ -2697,6 +2703,7 @@ setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNo
   const standalone = NATIVE || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (!standalone && !localStorage.getItem('tipDone')) $('#installTip').hidden = false;
   if (!localStorage.getItem('onbDone')) onbOpen(0, 'first'); // 처음 한 번만
+  else if (consentGet().loc !== true && !consentGet().wt) onbOpen(1, 'first'); // 동의를 한 번도 안 정했으면(예전 ‘둘러보기’로 넘긴 경우) 동의부터
   else if (NATIVE) { try { Android.onbDone(true); } catch (e) { } }
   if (NATIVE) {
     $('#battBtn').onclick = () => Android.batteryOpt();

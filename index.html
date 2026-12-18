@@ -861,6 +861,35 @@ body.hasAd section.tab.show{padding-bottom:var(--adh)}
 #t-data .dg button#wipe{margin-top:44px}
 body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 84px)}
 #toast{bottom:calc(96px + var(--adh,0px) + env(safe-area-inset-bottom))}
+
+/* 디자인 v4 */
+#onb .mark.sm{background:none;width:auto;height:auto;border-radius:0;margin:8px 0 14px;justify-content:start}
+#onb .mark.sm .ic{width:40px;height:40px}
+.seg3 button,.seg4 button,.stlM button,.stlMode button{min-height:40px}
+#onb .oi{background:none;border:0;width:30px;height:30px;border-radius:0}
+#onb .oi .ic,#onb .oi svg{width:24px;height:24px}
+#onb .pchip,#onb .pchip.ok{background:none;padding:0;font-size:14px;font-weight:700;color:#E6D48A}
+#onb .pchip.ok{color:var(--lime)}
+#onb .pr{padding-right:0}
+#onb .ckBar{position:sticky;bottom:0;margin-top:auto;padding-top:6px;background:var(--bg);border-top:1px solid var(--line)}
+#onb .pg[data-p="1"]{padding-bottom:0}
+#onb .pg[data-p="1"] .info div{padding:9px 0}
+#onb .pg[data-p="1"] .info span{font-size:13.5px;line-height:1.4}
+.foldRow{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 2px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink);font-size:15px;font-weight:600;margin:0 0 4px}
+.foldRow .ic{width:20px;height:20px;color:var(--dim);transition:transform .25s var(--spring)}
+#t-map.folded .foldRow .ic{transform:rotate(180deg)}
+#t-map.folded .mapWrap{display:none}
+#map.vwdk .leaflet-tile-pane{filter:saturate(.4) brightness(.9)}
+#map.inv .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.45) brightness(.88) contrast(1.08)}
+.meIco i{background:var(--lime)!important;border-color:#fff!important;box-shadow:0 0 0 0 rgba(198,255,61,.6)!important}
+main{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}
+.stlSeg button{min-height:40px}
+span.thumb{display:none}
+.note.warn{background:none;border-radius:0;border-bottom:1px solid var(--line);padding:10px 0}
+#t-data .dg a.full::after,#t-rec button.arrival::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg);flex:none}
+#t-rec button.arrival{background:none;box-shadow:none;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;justify-content:flex-start;gap:14px;padding:0 4px;color:var(--ink);text-align:left;margin-top:14px}
+#t-rec button.arrival .ic{color:var(--lime);width:24px;height:24px}
+#t-rec button.arrival small{color:var(--mut);opacity:1}
 </style>
 </head>
 <body>
@@ -993,12 +1022,13 @@ body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 84px)}
 </section>
 
 <section class="tab" id="t-map">
+ <button type="button" class="foldRow" id="mapFoldBtn" aria-expanded="true"><span id="mapFoldTxt">지도 접기</span><svg class="ic"><use href="#i-chev-d"/></svg></button>
  <div class="mapWrap">
   <div id="map"></div>
   <div class="mapTools">
    <button id="mapFit" type="button" aria-label="전체 보기"><svg class="ic"><use href="#i-fit"/></svg></button>
    <button id="meBtn" type="button" aria-label="내 위치로 이동"><svg class="ic"><use href="#i-locate"/></svg></button>
-   <button id="toneBtn" type="button" data-tone="auto"><svg class="ic ic-auto"><use href="#i-contrast"/></svg><svg class="ic ic-light"><use href="#i-sun"/></svg><svg class="ic ic-dark"><use href="#i-moon"/></svg><span id="toneTxt">자동</span></button>
+   <button id="toneBtn" type="button" data-tone="dark"><svg class="ic ic-auto"><use href="#i-contrast"/></svg><svg class="ic ic-light"><use href="#i-sun"/></svg><svg class="ic ic-dark"><use href="#i-moon"/></svg><span id="toneTxt">자동</span></button>
   </div>
  </div>
  <div class="legend" id="mapLegend"></div>
@@ -1405,19 +1435,21 @@ body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 84px)}
    <div><b>보관</b><span>내 휴대폰 안. 아래 ‘선택’에 동의한 경우에만 운행 중 1분마다 밖으로 보내요.</span></div>
    <div><b>멈추기</b><span>운행 화면에서 기록 끝내기, 또는 설정 → 내 정보 · 동의 → 수집 멈추기·동의 철회. 언제든 할 수 있어요.</span></div>
   </div>
+  <div class="ckBar">
   <label class="ck"><input type="checkbox" id="onbLoc"><span><b>[필수]</b> 위치정보 수집·이용에 동의해요 · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#loc" target="_blank" rel="noopener">개인정보 처리방침</a></span></label>
   <label class="ck"><input type="checkbox" id="onbLive"><span><b>[선택]</b> 운행 중 1분마다 기록을 전송해요<small>그 사이의 위치·충격 기록을 라이더월렛 운영자가 정한 곳으로 보내요. 수입·사진·메모는 보내지 않아요. 동의하지 않아도 모든 기능을 써요. 지금은 시험 단계라 운영자에게 받은 연결 정보를 넣은 경우에만 실제로 전송돼요.</small></span></label>
+  </div>
  </section>
  <section class="pg" data-p="2">
   <span class="mark sm"><svg class="ic"><use href="#i-pin"/></svg></span>
   <h2>이것만 <em>허용</em>해 주세요</h2>
-  <p class="lead">화면을 꺼도 기록이 끊기지 않게 하는 설정이에요. 다음 창에서 ‘허용’을 눌러 주세요.</p>
+  <p class="lead">화면을 꺼도 기록이 끊기지 않게 하는 설정이에요. 버튼을 누르면 창이 차례로 떠요.</p>
   <div class="pr"><span class="oi"><svg class="ic"><use href="#i-pin"/></svg></span><div><b>위치</b><span>‘앱 사용 중에만 허용’이면 돼요. 경로 기록에 써요.</span></div><em class="pchip" id="cLoc">필요</em></div>
   <div class="pr app-only"><span class="oi"><svg class="ic"><use href="#i-bell"/></svg></span><div><b>알림</b><span>기록 중임을 알림으로 보여 줘요. 이게 있어야 화면을 꺼도 안 멈춰요.</span></div><em class="pchip" id="cNot">필요</em></div>
   <div class="pr app-only"><span class="oi"><svg class="ic"><use href="#i-scooter"/></svg></span><div><b>신체 활동</b><span>움직이기 시작하면 ‘기록 켤까요?’ 알림만 띄워요. 몸 정보는 안 써요.</span></div><em class="pchip" id="cAct">필요</em></div>
-  <button class="pri full" id="onbAsk" type="button">권한 허용하기</button>
+  
   <div class="pr app-only"><span class="oi"><svg class="ic"><use href="#i-sliders"/></svg></span><div><b>배터리 절약 예외</b><span>갤럭시가 오래 켠 앱을 멈추지 않게 해요.</span></div><em class="pchip" id="cBat">필요</em></div>
-  <button class="lane full app-only" id="onbBat" type="button">배터리 예외 켜기</button>
+  <button class="pri full" id="onbAsk" type="button">허용하기</button>
  </section>
  <section class="pg" data-p="3">
   <span class="mark sm"><svg class="ic"><use href="#i-check-circle"/></svg></span>
@@ -1427,7 +1459,7 @@ body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 84px)}
   <div class="rowx"><span class="oi"><svg class="ic"><use href="#i-stop-circle"/></svg></span><div><b>멈추기</b><span class="t">운행 화면에서 끝내면 수집이 멈춰요. 동의 철회는 설정 탭에 있어요.</span></div></div>
  </section>
  <div class="dots" id="onbDots"><i class="on"></i><i></i><i></i><i></i></div>
- <div class="bt"><button class="pri full" id="onbNext" type="button">다음</button><button class="full" id="onbSkip" type="button" hidden>동의하지 않고 둘러보기</button></div>
+ <div class="bt"><button class="pri full" id="onbNext" type="button">다음</button></div>
 </div>
 
 <div id="toast"></div>
