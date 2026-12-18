@@ -1662,6 +1662,7 @@ function ensureMap() {
   setBase();
   hexLayer = L.layerGroup().addTo(map);
   layer = L.layerGroup().addTo(map);
+  map.on('zoomend', () => { if (layer && doorLayer) drawDoors(layer, []); });
   meLayer = L.layerGroup().addTo(map);
 }
 /* 지도 접기·펴기 (고른 상태는 기억) */
@@ -1765,6 +1766,7 @@ function shiftDate(n) { const d = new Date(($('#mapDate').value || today()) + 'T
 $('#mapDate').onchange = renderMap;
 $('#dPrev').onclick = () => shiftDate(-1); $('#dNext').onclick = () => shiftDate(1);
 $('#mapToday').onclick = () => { $('#mapDate').value = today(); renderMap(); };
+$('#doorBtn').onclick = () => { localStorage.setItem('doorMap', doorMapOn() ? '0' : '1'); if (layer) drawDoors(layer, []); toast(doorMapOn() ? '문 입구 표시를 켰어요.' : '문 입구 표시를 껐어요.'); };
 $('#mapFit').onclick = () => { if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30] }); };
 $('#stopList').onclick = async e => { const b = e.target.closest('[data-sdel]'); if (!b) return; if (await ask('이 도착 기록을 지울까요?', '사진과 메모가 지워져요.')) { await del('stops', Number(b.dataset.sdel)); renderMap(); renderToday(); } };
 
@@ -1829,23 +1831,31 @@ function doorCheck(pt) {
   if (NATIVE) { try { Android.goalTest(tx.title, tx.say, doorVoice()); } catch (err) { } }
   else if (doorVoice() && 'speechSynthesis' in window) { try { const u = new SpeechSynthesisUtterance(tx.say); u.lang = 'ko-KR'; speechSynthesis.speak(u); } catch (err) { } }
 }
+/* 지도 위 문 입구 표시. 크게 볼 때(줌 17 이상)는 집마다 문 모양, 멀리 볼 때는 가까운 집끼리 묶어 횟수를 보여 준다. 오른쪽 버튼으로 켜고 끈다 */
+let doorLayer = null, doorLL = [];
+const doorMapOn = () => doorOn() && localStorage.getItem('doorMap') !== '0';
+const DOOR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#i-door"/></svg>';
+function paintDoorBtn() { const b = $('#doorBtn'); if (!b) return; const on = doorMapOn(); b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', '문 입구 표시 ' + (on ? '끄기' : '켜기')); }
 function drawDoors(layer, ll) {
-  if (!doorOn() || localStorage.getItem('doorMap') === '0') return 0;
+  if (doorLayer) { try { doorLayer.clearLayers(); } catch (e) { } }
+  doorLayer = L.layerGroup().addTo(layer);
+  paintDoorBtn();
+  if (!doorMapOn()) return 0;
   const b = doorLoad();
-  // 가까운 집(약 90m 안)은 한 점으로 묶고 횟수를 합친다
+  const near = map && map.getZoom() >= 17;
   const groups = [];
   for (const d of b.doors) {
-    const g = groups.find(g => Math.abs(g.lat - d.lat) < 0.0014 && Math.abs(g.lon - d.lon) < 0.0017);
+    const g = near ? null : groups.find(g => Math.abs(g.lat - d.lat) < 0.0014 && Math.abs(g.lon - d.lon) < 0.0017);
     if (g) { g.list.push(d); g.lat = g.list.reduce((s, x) => s + x.lat, 0) / g.list.length; g.lon = g.list.reduce((s, x) => s + x.lon, 0) / g.list.length; } else groups.push({ lat: d.lat, lon: d.lon, list: [d] });
   }
   for (const g of groups) {
     const d = g.list[0], one = g.list.length === 1, tot = g.list.reduce((s, x) => s + (x.n || 1), 0), lostAny = g.list.some(x => x.lost);
-    const col = lostAny ? '#FF8A3D' : '#3DD9FF';
-    if (one && d.path && d.path.length > 1) L.polyline(d.path, { color: col, weight: 3, opacity: .9, dashArray: '1 6', lineCap: 'round' }).addTo(layer);
+    if (one && d.path && d.path.length > 1 && near) L.polyline(d.path, { color: lostAny ? '#FF8A3D' : '#3DD9FF', weight: 3, opacity: .9, dashArray: '1 6', lineCap: 'round' }).addTo(doorLayer);
     let pop;
-    if (one) { const tx = doorText(d); pop = '<b>' + esc(tx.title) + '</b><br>' + esc(tx.body) + '<br><span class="mut">처음 ' + dayKey(d.first) + ' · 마지막 ' + dayKey(d.last) + ' · 평균 ' + Math.max(1, Math.round(d.sec / 60)) + '분</span>'; }
-    else pop = '<b>가까운 집 ' + g.list.length + '곳</b><br>모두 ' + tot + '번 와 본 곳이에요.<br><span class="mut">지도를 키우면 집마다 나뉘어 보여요 (자료는 그대로)</span>';
-    L.marker([g.lat, g.lon], { icon: L.divIcon({ className: 'dIco' + (lostAny ? ' lost' : ''), html: '<span>' + (tot > 99 ? '99+' : tot) + '</span>', iconSize: [26, 26] }) }).bindPopup(pop).addTo(layer);
+    if (one) { const tx = doorText(d); pop = '<b>문 입구</b><br>' + (d.lost ? '헤맨 시간 약 ' + Math.max(1, Math.round(d.sec / 60)) + '분 (헤맨 ' + d.lost + '번)' : '헤매지 않고 찾았어요') + '<br>와 본 횟수 ' + d.n + '번<br>' + esc(tx.body) + '<br><span class="mut">처음 ' + dayKey(d.first) + ' · 마지막 ' + dayKey(d.last) + '</span>'; }
+    else pop = '<b>가까운 집 ' + g.list.length + '곳</b><br>모두 ' + tot + '번 와 본 곳이에요.<br><span class="mut">지도를 키우면 집마다 문 모양으로 나뉘어 보여요 (자료는 그대로)</span>';
+    const html = one ? DOOR_SVG : DOOR_SVG + '<em>' + (tot > 99 ? '99+' : tot) + '</em>';
+    L.marker([g.lat, g.lon], { icon: L.divIcon({ className: 'dIco' + (lostAny ? ' lost' : '') + (one ? '' : ' grp'), html, iconSize: [30, 30] }) }).bindPopup(pop).addTo(doorLayer);
     if (g.list.some(x => doorFocus === x.id)) { const f = g.list.find(x => doorFocus === x.id); if (f.plat != null) ll.push([f.plat, f.plon]); ll.push([g.lat, g.lon]); }
   }
   return b.doors.length;
