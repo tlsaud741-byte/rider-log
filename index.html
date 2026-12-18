@@ -966,6 +966,7 @@ body{background:linear-gradient(180deg,#0D1021 0%,#0A0D1A 45%,#090B13 100%) fixe
 #stars{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 nav{background:rgba(12,15,28,.88)!important;-webkit-backdrop-filter:blur(20px) saturate(1.1)!important;backdrop-filter:blur(20px) saturate(1.1)!important;border-top:1px solid rgba(255,255,255,.06)!important}
 header{background:#0D1021!important}
+.readTag{margin:6px 0 4px;font-size:13px;color:var(--lime)}
 </style>
 </head>
 <body>
@@ -1175,6 +1176,7 @@ header{background:#0D1021!important}
    <button class="pri full" id="shotBtn" type="button"><svg class="ic"><use href="#i-camera"/></svg>스크린샷 고르기</button>
    <p class="sub" id="shotMsg"></p>
    <div id="shotOut" hidden>
+    <p class="readTag">화면에서 읽은 값 · 참고용이에요. 틀린 곳은 저장 뒤 고칠 수 있어요.</p>
     <ul class="list" id="shotRows"></ul>
     <div class="row" style="margin-top:12px"><button id="shotNo" type="button">취소</button><button class="pri" id="shotSave" type="button">이대로 저장</button></div>
    </div>
