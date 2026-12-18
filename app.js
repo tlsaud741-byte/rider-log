@@ -1852,7 +1852,7 @@ function drawDoors(layer, ll) {
     const d = g.list[0], one = g.list.length === 1, tot = g.list.reduce((s, x) => s + (x.n || 1), 0), lostAny = g.list.some(x => x.lost);
     if (one && d.path && d.path.length > 1 && near) L.polyline(d.path, { color: lostAny ? '#FF8A3D' : '#3DD9FF', weight: 3, opacity: .9, dashArray: '1 6', lineCap: 'round' }).addTo(doorLayer);
     let pop;
-    if (one) { const tx = doorText(d); pop = '<b>문 입구</b><br>' + (d.lost ? '헤맨 시간 약 ' + Math.max(1, Math.round(d.sec / 60)) + '분 (헤맨 ' + d.lost + '번)' : '헤매지 않고 찾았어요') + '<br>와 본 횟수 ' + d.n + '번<br>' + esc(tx.body) + '<br><span class="mut">처음 ' + dayKey(d.first) + ' · 마지막 ' + dayKey(d.last) + '</span>'; }
+    if (one) { const dist = Math.round(GolmokHazard.hav({ lat: d.plat, lon: d.plon }, d)), dir = GolmokHazard.bearingWord({ lat: d.plat, lon: d.plon }, d); pop = '<b>문 입구</b><br>' + (d.lost ? '헤맨 시간 약 ' + Math.max(1, Math.round(d.sec / 60)) + '분' : '헤매지 않았어요') + ' · ' + d.n + '번 와 봄<br><span class="mut">세운 곳에서 ' + dir + ' 약 ' + dist + 'm</span>'; }
     else pop = '<b>가까운 집 ' + g.list.length + '곳</b><br>모두 ' + tot + '번 와 본 곳이에요.<br><span class="mut">지도를 키우면 집마다 문 모양으로 나뉘어 보여요 (자료는 그대로)</span>';
     const html = one ? DOOR_SVG : DOOR_SVG + '<em>' + (tot > 99 ? '99+' : tot) + '</em>';
     L.marker([g.lat, g.lon], { icon: L.divIcon({ className: 'dIco' + (lostAny ? ' lost' : '') + (one ? '' : ' grp'), html, iconSize: [30, 30] }) }).bindPopup(pop).addTo(doorLayer);
