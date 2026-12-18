@@ -1637,8 +1637,12 @@ function setBase() {
   baseLayer._dark = dark;
   let bad = 0;
   baseLayer.on('tileload', () => { if (vw) { vwSeen = true; bad = 0; } });
-  baseLayer.on('tileerror', () => {
+  baseLayer.on('tileerror', e => {
     if (vw) { // 브이월드 키가 틀렸거나 막혔을 때만(한 번도 못 받았을 때) 이번 실행 동안 OpenStreetMap 으로 바꾼다. 잠깐 끊긴 건 그냥 둔다
+      if (e && e.tile && e.coords && !e.tile._fb) { // 이 타일만 기본 지도로 채운다 (바탕이 비는 것 방지)
+        e.tile._fb = 1; if (dark) e.tile.style.filter = TILE_FILTER;
+        e.tile.removeAttribute('crossorigin'); e.tile.src = 'https://tile.openstreetmap.org/' + e.coords.z + '/' + e.coords.x + '/' + e.coords.y + '.png';
+      }
       if (vwSeen) return;
       if (++bad >= 6) { sessionStorage.setItem('vwBad', vwKey()); toast('브이월드 지도를 못 불러와 기본 지도로 바꿨어요.', 5000); setBase(); }
       return;
@@ -2219,6 +2223,16 @@ function paintDock() {
 $('#liveDock').onclick = () => show('rec');
 setInterval(paintDock, 1000);
 // 운행 마침 리포트: 기록을 끝내면 이번 운행만 모아 보여 준다. 닫거나, 거기서 연 창을 닫으면 다음 단계(블랙박스 묻기)로
+/* 그림 속 타일이 안 받아지면 한 번 더 받고, 브이월드면 기본 지도 타일로 그 칸만 바꾼다 (절반만 뜨는 것 방지) */
+function svgTileFix(el) {
+  el.querySelectorAll('image[data-z]').forEach(im => {
+    im.addEventListener('error', () => {
+      const z = im.dataset.z, i = im.dataset.i, j = im.dataset.j;
+      if (!im.dataset.r1) { im.dataset.r1 = '1'; setTimeout(() => im.setAttribute('href', im.getAttribute('href') + (im.getAttribute('href').includes('?') ? '&' : '?') + 'r=1'), 1200); return; }
+      if (!im.dataset.fb) { im.dataset.fb = '1'; if (mapDark()) im.style.filter = TILE_FILTER; im.setAttribute('href', 'https://tile.openstreetmap.org/' + z + '/' + i + '/' + j + '.png'); }
+    });
+  });
+}
 function routeSvg(pts, mark, zoom) {
   const g = pts.filter(p => p.acc == null || p.acc <= 35);
   if (g.length < 2) return '<text x="160" y="90" text-anchor="middle" fill="#6E747C" font-size="13">경로가 짧아서 그림이 없어요</text>';
@@ -2239,7 +2253,7 @@ function routeSvg(pts, mark, zoom) {
   let tiles = '';
   if (tx1 - tx0 < 6 && ty1 - ty0 < 6) for (let i = tx0; i <= tx1; i++) for (let j = ty0; j <= ty1; j++) {
     const u = vw ? 'https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(vwKey()) + '/' + (dark ? 'midnight' : 'Base') + '/' + z + '/' + j + '/' + i + '.png' : 'https://tile.openstreetmap.org/' + z + '/' + i + '/' + j + '.png';
-    tiles += '<image href="' + u + '" x="' + (ox + i * ts - 0.3).toFixed(2) + '" y="' + (oy + j * ts - 0.3).toFixed(2) + '" width="' + (ts + 0.6).toFixed(2) + '" height="' + (ts + 0.6).toFixed(2) + '" preserveAspectRatio="none"/>';
+    tiles += '<image data-z="' + z + '" data-i="' + i + '" data-j="' + j + '" href="' + u + '" x="' + (ox + i * ts - 0.3).toFixed(2) + '" y="' + (oy + j * ts - 0.3).toFixed(2) + '" width="' + (ts + 0.6).toFixed(2) + '" height="' + (ts + 0.6).toFixed(2) + '" preserveAspectRatio="none"/>';
   }
   const step = Math.max(1, Math.floor(g.length / 600)), pp = g.filter((p, i) => i % step === 0 || i === g.length - 1).map(p => pj(p).map(v => v.toFixed(1)).join(','));
   const [sx, sy] = pj(g[0]), [ex, ey] = pj(g[g.length - 1]);
@@ -2254,7 +2268,7 @@ function routeSvg(pts, mark, zoom) {
     + '<text x="316" y="166" text-anchor="end" font-size="7" fill="' + (dark ? '#9AA0A6' : '#555') + '">' + src + '</text>';
 }
 function paintRptMap(pts) {
-  const el = $('#rMap'); el.innerHTML = pts && pts.length > 1 ? routeSvg(pts) : ''; if (!el.innerHTML) return;
+  const el = $('#rMap'); el.innerHTML = pts && pts.length > 1 ? routeSvg(pts) : ''; if (!el.innerHTML) return; svgTileFix(el);
   if (!vwOk()) return;
   let bad = 0;
   el.querySelectorAll('image').forEach(im => im.addEventListener('error', () => { // 브이월드가 막히면 기본 지도로 한 번 다시 그린다
@@ -2315,7 +2329,14 @@ async function spotsToAsk() {
   const [pts, bumps] = await Promise.all([range('points', from, 9e15), range('bumps', from, 9e15)]);
   const done = hzLabels();
   const all = GolmokHazard.spotStats(pts, bumps, { dayOf: t => dayKey(t) });
-  const list = all.filter(s => s.status === 'confirmed' && !done[s.key]).sort((a, b) => b.passes - a.passes).slice(0, HZ_ASK_MAX);
+  // 15m 칸으로 나눈 자리라 한 곳이 이웃 칸 여러 개로 잡힌다. 가까운(80m) 자리는 하나만, 이미 답한 자리 근처도 뺀다
+  const doneAt = Object.values(done).filter(d => d && typeof d.lat === 'number');
+  const near80 = (a, b) => Math.abs(a.lat - b.lat) < 0.0008 && Math.abs(a.lon - b.lon) < 0.001 && hav(a, b) < 80;
+  const list = [];
+  for (const s of all.filter(s => s.status === 'confirmed' && !done[s.key]).sort((a, b) => b.passes - a.passes || b.hits - a.hits)) {
+    if (doneAt.some(d => near80(d, s)) || list.some(x => near80(x, s))) continue;
+    list.push(s); if (list.length >= HZ_ASK_MAX) break;
+  }
   return { list, pts };
 }
 async function askSpots() {
@@ -2331,7 +2352,7 @@ async function askSpots() {
     const lastTrip = near.length ? near[near.length - 1].trip : null;
     // 넓게(약 600m 폭) 보여 주고, +/- 로 크기를 바꾼다. 이 자리를 가운데 두고 지나온 길도 같이 그린다
     let zoom = 16; const trail = near.filter(p => p.trip === lastTrip), mark = { lat: s.lat, lon: s.lon };
-    const draw = () => { $('#chkMap').innerHTML = trail && trail.length > 1 ? routeSvg(trail, mark, zoom) : ''; $('#chkZi').disabled = zoom >= 18; $('#chkZo').disabled = zoom <= 14; };
+    const draw = () => { $('#chkMap').innerHTML = trail && trail.length > 1 ? routeSvg(trail, mark, zoom) : ''; svgTileFix($('#chkMap')); $('#chkZi').disabled = zoom >= 18; $('#chkZo').disabled = zoom <= 14; };
     $('#chkZi').onclick = () => { zoom = Math.min(18, zoom + 1); draw(); }; $('#chkZo').onclick = () => { zoom = Math.max(14, zoom - 1); draw(); };
     draw();
     const base = s.passes + '번 지나갔고 그중 ' + s.hits + '번 덜컹했어요. 빨간 점이 그 자리예요.';
