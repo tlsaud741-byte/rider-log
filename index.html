@@ -495,9 +495,9 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
 .split span{display:block;color:var(--mut);font-size:12px;font-weight:700}
 .split b{display:block;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .split small{color:var(--mut);font-size:12px}
-.split .ms b{color:#5FE0B5}
+.split .ms b{color:var(--ink)}
 
-.mc{color:#5FE0B5;font-weight:700}
+.mc{color:var(--lime);font-weight:700}
 .mixLg>span{flex-wrap:wrap}.mixLg .bk span{display:inline}
 .mixLg .bk{flex-basis:100%;padding-left:15px;text-align:left;min-width:0;font-size:12.5px;color:var(--mut)}
 .dayRow em,.stlPl em{font-style:normal;color:var(--mut)}
@@ -890,6 +890,44 @@ span.thumb{display:none}
 #t-rec button.arrival{background:none;box-shadow:none;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;justify-content:flex-start;gap:14px;padding:0 4px;color:var(--ink);text-align:left;margin-top:14px}
 #t-rec button.arrival .ic{color:var(--lime);width:24px;height:24px}
 #t-rec button.arrival small{color:var(--mut);opacity:1}
+/* 디자인 v4-2: 사진 점검 뒤 고침 */
+.brand.noLogo .bl{display:none}
+.pageHead .pt,h2.pt{display:none}
+.pageHead:not(:has(button)){display:none}
+.pageHead{justify-content:flex-end;margin:6px 0 8px}
+.stlCal .c{background:transparent!important}
+.stlCal .c i{display:none!important}
+.stlCal .c .bolt{position:absolute;top:5px;right:6px;width:12px;height:12px;color:var(--lime);line-height:0}
+.stlCal .c .bolt svg{width:12px;height:12px;fill:currentColor;stroke:none}
+.stlCal .c.sel{background:rgba(255,255,255,.08)!important}
+.rMap:empty{display:none}
+#bragImg:not([src]){display:none!important}
+.ckBar a{white-space:nowrap}
+.leaflet-control-attribution{white-space:nowrap!important}
+.hQuick button,.hQuick button.pri{background:transparent!important;border:0!important;box-shadow:none!important;min-height:64px}
+.hQuick button.pri{color:var(--lime)!important}
+input[type=text],input[type=number],input[type=search],input[type=date],input[type=password],input:not([type]),textarea,select{background:transparent!important;border:0!important;border-bottom:1px solid #3A3F47!important;border-radius:0!important;box-shadow:none!important;padding-left:2px!important;padding-right:2px!important}
+input[type=text]:focus,input[type=number]:focus,input[type=search]:focus,input[type=date]:focus,input[type=password]:focus,input:not([type]):focus,textarea:focus,select:focus{border-bottom-color:var(--lime)!important;outline:0}
+select.swHid{display:none!important}
+label.swLbl{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:0;min-height:48px}
+label.swLbl{margin:0}
+.swRow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin:2px 0}
+.swc{position:relative;flex:none;width:48px;height:28px;min-height:0;border-radius:14px;border:0!important;background:#3A3F47!important;padding:0;margin:0}
+.swc i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.swc.on{background:var(--lime)!important}
+.swc.on i{transform:translateX(20px);background:#0B0C0E}
+.copy{text-align:center;color:var(--dim);margin-top:18px}
+.sub,p,.hint,li{word-break:keep-all;overflow-wrap:break-word}
+#bragSheet .row button{white-space:nowrap;padding-left:6px;padding-right:6px}
+/* 날짜 칸: 점 없이 글자만 */
+.stlPop>div{grid-template-columns:5.4em auto 1fr!important}
+.stlPop>div>span:last-child{grid-column:1/4!important}
+.stlPop .tot{grid-template-columns:5.4em auto 1fr!important}
+.eRow{grid-template-columns:auto 1fr auto!important}
+.eRow>span:not(.n){grid-column:1/3!important}
+.eRow b{grid-column:2/4}
+#chkMap:empty~*{display:none!important}
+.sub:empty{display:none}
 </style>
 </head>
 <body>
@@ -946,6 +984,7 @@ span.thumb{display:none}
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol>
 <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
 </defs></svg>
 <div id="splash" aria-hidden="true"><img src="icon-192.png" alt=""><b>라이더월렛</b></div>
@@ -1040,11 +1079,6 @@ span.thumb{display:none}
 </section>
 
 <section class="tab show" id="t-inc">
- <div class="note warn" id="installTip" hidden>
-  <b>홈 화면에 두면 편해요.</b>
-  <p class="sub">공유 버튼 → 홈 화면에 추가. 자료가 더 오래 남아요.</p>
-  <button id="hideTip" class="full" type="button">알겠어요</button>
- </div>
  <div class="pageHead">
   <h2 class="pt">정산</h2>
   <button type="button" class="addBtn" id="fab"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span></button>
@@ -1170,7 +1204,7 @@ span.thumb{display:none}
   <p class="sub">기록을 끝낸 뒤에만 연결해요. <button type="button" class="qm" data-h="위험 순간 앞뒤 약 15초만 받아 이 폰에서 잘라 남기고, 읽는 동안 멈춘 블랙박스 녹화는 끝나면 다시 켜요. 연결 테스트는 목록만 보고, 파일을 받거나 지우지 않아요.">?</button> <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#blackbox" target="_blank" rel="noopener">처리방침</a></p>
   <label for="bbPass">블랙박스 와이파이 비밀번호 (없으면 비움)</label>
   <input id="bbPass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 12345678">
-  <button class="pri full bigBtn" id="bbTest" type="button">블랙박스 연결 테스트</button>
+  <button class="pri full bigBtn" id="bbTest" type="button">블랙박스 연결하기</button>
   <div id="bbSteps"></div>
   <p id="bbSkewTxt">두 시계를 같은 시각으로 봐요.</p>
   <button class="full bigBtn" id="bbFast" type="button">블랙박스가 1분 빨라요</button>
@@ -1232,7 +1266,7 @@ span.thumb{display:none}
   <h2 class="pt">앱 정보 · 지우기</h2>
   <p class="verLine">지금 앱 버전 <b class="appVerTxt" id="verTap">-</b></p>
   <p class="sub">최신 앱은 늘 같은 주소에서 받아요. <button type="button" class="qm" data-h="누르면 최신 앱을 내려받아요. 받은 파일을 눌러 설치하면 기록은 그대로 남아요. 새 버전이 나와도 주소는 늘 같아요. 앱 안 업데이트가 안 될 때도 여기서 받으세요.">?</button></p>
-  <a class="btn lane full" href="https://github.com/tlsaud741-byte/rider-log/releases/download/app/golmok.apk"><svg class="ic"><use href="#i-download"/></svg>golmok.apk 내려받기</a>
+  <a class="btn lane full" href="https://github.com/tlsaud741-byte/rider-log/releases/download/app/golmok.apk"><svg class="ic"><use href="#i-download"/></svg>최신 앱 내려받기</a>
   <div class="blk">
    <h3>지우기</h3>
    <button class="danger full" id="doorClear" type="button">입구 노트 모두 지우기</button>
@@ -1266,6 +1300,7 @@ span.thumb{display:none}
     <p class="sub" id="liveSt">꺼짐</p>
    </div>
   </details>
+  <p class="sub small copy">© 2026 로드픽셀</p>
  </div>
 
  <div class="dg" data-g="help">
@@ -1281,9 +1316,9 @@ span.thumb{display:none}
     <li>주머니에 넣어도 기록돼요. 흔들림은 거치대에 고정했을 때 가장 정확해요.</li>
    </ol></details>
   <details class="fold web-only" open><summary>화면이 꺼지면 기록이 멈춰요</summary>
-   <p class="sub">사파리로 여는 웹앱이라, 화면이 꺼지거나 다른 앱으로 가면 아이폰이 GPS를 멈춰요.</p>
+   <p class="sub">인터넷 주소로 여는 방식이라, 화면이 꺼지거나 다른 앱으로 가면 폰이 위치 기록을 멈춰요. 설치한 앱은 화면을 꺼도 기록돼요.</p>
    <ol class="steps">
-    <li><b>설정 → 디스플레이 및 밝기 → 자동 잠금 → 안 함</b>으로 두세요. 배달이 끝나면 되돌리세요.</li>
+    <li><b>설정 → 디스플레이 → 화면 자동 꺼짐</b>을 길게 두세요. 배달이 끝나면 되돌리세요.</li>
     <li>휴대폰은 <b>거치대에 꽂고 충전기</b>를 연결하세요.</li>
     <li>다른 앱으로 가면 그 사이 기록이 빠져요. 돌아오면 빠진 시간을 알려 줘요.</li>
     <li>밝기는 낮춰도 돼요. 화면만 켜져 있으면 돼요.</li>
@@ -1376,12 +1411,12 @@ span.thumb{display:none}
 
 <div class="sheet" id="bragSheet"><div class="in">
  <h2>기록 이미지</h2>
- <img id="bragImg" alt="오늘 기록 이미지" style="width:100%;border-radius:16px;display:block;background:#0B0C0E;aspect-ratio:4/5">
+ <img id="bragImg" alt="오늘 기록 이미지" style="display:block;margin:0 auto;border-radius:16px;max-width:100%;max-height:46vh;width:auto;height:auto">
  <label class="ckrow"><input type="checkbox" id="bgRoute" checked><span>경로 그림 넣기</span></label>
  <label class="ckrow"><input type="checkbox" id="bgHide" checked><span>출발·도착 근처 200m 가리기</span></label>
  <label class="ckrow"><input type="checkbox" id="bgMoney"><span>수입 금액 넣기</span></label>
  <p class="sub web-only">공유가 안 되면 사진을 길게 눌러 사진 앱에 저장하세요.</p>
- <div class="row" style="margin-top:12px"><button id="bgClose" type="button">닫기</button><button class="app-only" id="bgSave" type="button">사진첩에 저장</button><button class="pri" id="bgShare" type="button">공유하기</button></div>
+ <div class="row" style="margin-top:12px"><button id="bgClose" type="button">닫기</button><button class="app-only" id="bgSave" type="button">사진첩 저장</button><button class="pri" id="bgShare" type="button">공유하기</button></div>
 </div></div>
 
 <div class="sheet" id="editSheet"><div class="in">
