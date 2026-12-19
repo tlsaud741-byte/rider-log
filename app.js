@@ -747,12 +747,14 @@ function paintVoice() {
   }).join('');
   const unk = vItems.filter(r => !r.cat).length;
   $('#vSave').disabled = !vItems.some(r => r.amt || r.promo);
-  $('#vMsg').textContent = !vItems.length ? '알아듣지 못했어요. 위 글을 고치거나 다시 말해 주세요.' : unk ? '어디에 넣을지 못 알아들은 줄이 ' + unk + '개 있어요. 골라 주세요.' : '맞는지 보고 저장하세요.';
+  vMode('done');
+  $('#vMsg').textContent = !vItems.length ? '알아듣지 못했어요. 글을 고친 뒤 ‘다시 나누기’를 누르거나, 다시 말해 주세요.' : unk ? '어디에 넣을지 못 알아들은 줄이 ' + unk + '개 있어요. 골라 주세요.' : '맞는지 보고 저장하세요.';
 }
 function parseVoiceText() { vItems = (GolmokRules.parseVoice($('#vText').value, today()) || []).map(r => ({ ...r })); paintVoice(); }
 window.onVoice = txt => { // Android가 인식 결과를 넘겨 준다 (null=취소, ''=못 들음, '!…'=오류)
-  if (txt == null) { if (!$('#vText').value) { $('#vMsg').textContent = '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'; } else parseVoiceText(); return; }
-  if (txt.startsWith('!')) { $('#vMsg').textContent = txt.slice(1) + ' 아래 칸에 직접 적고 ‘다시 나누기’를 눌러도 돼요.'; return; }
+  if (txt == null) { if (!$('#vText').value) { $('#vMsg').textContent = '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'; vMode('idle'); $('#vMsg').textContent = '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'; } else parseVoiceText(); return; }
+  if (txt.startsWith('!')) { vMode('done'); $('#vTextBlk').hidden = false; $('#vMsg').textContent = txt.slice(1) + ' 아래 칸에 직접 적고 ‘다시 나누기’를 눌러도 돼요.'; return; }
+  if (!txt.trim()) { vMode('idle', '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'); return; }
   $('#vText').value = txt; parseVoiceText();
 };
 // 처음 정산 화면을 열면 '수입 넣기' 옆에 말풍선을 한 번만 보여 준다 (꾹 누르기는 눈에 안 보이는 기능)
@@ -764,32 +766,42 @@ function voiceTipMaybe() {
   const off = () => { el.hidden = true; clearTimeout(vTipT); };
   el.onclick = off; vTipT = setTimeout(off, 9000);
 }
+// 말하기 창 글씨를 단계에 맞춘다: idle(말하기 전) · listen(듣는 중) · wait(정리 중) · done(말한 뒤 확인)
+function vMode(m, msg) {
+  const T = { idle: '말로 입력', listen: '듣고 있어요', wait: '정리하고 있어요', done: '말한 내용 확인' }[m];
+  $('#vTitle').textContent = T;
+  $('#vTextBlk').hidden = (m === 'idle' && NATIVE) || (m === 'wait' && !$('#vText').value);
+  $('#vTextLbl').textContent = m === 'done' ? '알아들은 말 (틀리면 고칠 수 있어요)' : '듣고 있는 말';
+  $('#vParseRow').hidden = !(m === 'done' || !NATIVE);
+  $('#vHold span').textContent = vHolding ? '듣는 중이에요 · 다 했으면 손 떼기' : (m === 'done' ? '다시 말하려면 누른 채로' : '누른 채로 말하기');
+  if (msg) $('#vMsg').textContent = msg;
+}
 let vHolding = false, vLevel = 0, vLevelS = 0;
 window.onVoiceLevel = v => { vLevel = Math.max(0, Math.min(1, (Number(v) + 2) / 12)); };
 setInterval(() => { vLevelS += ((vHolding ? vLevel : 0) - vLevelS) * .35; }, 40);
-window.onVoicePartial = txt => { if (vHolding) $('#vText').value = txt; };
+window.onVoicePartial = txt => { if (vHolding) { $('#vTextBlk').hidden = false; $('#vText').value = txt; } };
 window.onVoiceState = st => { // 'perm' = 마이크 권한을 방금 물었음
-  if (st === 'perm') $('#vMsg').textContent = '마이크를 쓰게 허용해 주세요. 허용한 뒤 단추를 다시 누르고 말하세요.';
+  if (st === 'perm') vMode('idle', '마이크를 쓰게 허용해 주세요. 허용한 뒤 단추를 다시 누르고 말하세요.');
 };
 function holdStart(e, el) {
   $('#voiceTip').hidden = true;
   e.preventDefault(); if (vHolding) return;
-  if (!(NATIVE && typeof Android.voiceHold === 'function')) { $('#vMsg').textContent = '이 기기는 음성 인식을 못 불러와요. 아래 칸에 적고 ‘다시 나누기’를 눌러 주세요.'; return; }
+  if (!(NATIVE && typeof Android.voiceHold === 'function')) { vMode('done', '이 기기는 음성 인식을 못 불러와요. 아래 칸에 적고 ‘다시 나누기’를 눌러 주세요.'); return; }
   vHolding = true; $('#vHold').classList.add('on'); $('#vHold span').textContent = '듣는 중… 손을 떼면 끝';
-  $('#vMsg').textContent = '말하세요. 예) 배민 13건 15,000원 미션 15,000원'; $('#vText').value = '';
+  $('#vText').value = ''; vMode('listen', '말을 다 하면 손을 떼세요.'); $('#vTextBlk').hidden = true;
   try { (el || $('#vHold')).setPointerCapture(e.pointerId); } catch (x) { }
   try { Android.voiceHold(true); } catch (x) { }
 }
 function holdEnd(e) {
   if (e) e.preventDefault(); if (!vHolding) return;
   vHolding = false; $('#vHold').classList.remove('on'); $('#vHold span').textContent = '누르고 말하기';
-  $('#vMsg').textContent = '정리하는 중…';
+  vMode('wait', '잠깐만요…');
   try { Android.voiceHold(false); } catch (x) { }
 }
 { const b = $('#vHold'); b.addEventListener('pointerdown', e => holdStart(e, b)); b.addEventListener('pointerup', holdEnd); b.addEventListener('pointercancel', holdEnd); b.addEventListener('contextmenu', e => e.preventDefault()); }
 function openVoice(listen) {
   vItems = []; $('#vSave').disabled = true; $('#vText').value = ''; $('#vRows').innerHTML = ''; $('#addSheet').classList.remove('show'); $('#voiceSheet').classList.add('show');
-  $('#vMsg').textContent = NATIVE ? '아래 단추를 누른 채로 말하고, 다 말하면 손을 떼세요.' : '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.';
+  vMode(NATIVE ? 'idle' : 'done', NATIVE ? '아래 단추를 누른 채로 말하세요. 예) 배민 13건 15,000원, 미션 15,000원' : '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.');
 }
 // '수입 넣기' 단추: 한 번 누르면 직접 입력, 꾹(0.45초) 누르고 있으면 말로 입력(손 떼면 끝)
 for (const f of [$('#fab'), $('#hAdd')]) { let tm = 0, long = false;
