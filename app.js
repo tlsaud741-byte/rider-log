@@ -746,6 +746,7 @@ function paintVoice() {
       + (inc ? '<div><label>미션(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="promo" value="' + r.promo + '"></div>' : '') + '</div></li>';
   }).join('');
   const unk = vItems.filter(r => !r.cat).length;
+  $('#vSave').disabled = !vItems.some(r => r.amt || r.promo);
   $('#vMsg').textContent = !vItems.length ? '알아듣지 못했어요. 위 글을 고치거나 다시 말해 주세요.' : unk ? '어디에 넣을지 못 알아들은 줄이 ' + unk + '개 있어요. 골라 주세요.' : '맞는지 보고 저장하세요.';
 }
 function parseVoiceText() { vItems = (GolmokRules.parseVoice($('#vText').value, today()) || []).map(r => ({ ...r })); paintVoice(); }
@@ -787,7 +788,7 @@ function holdEnd(e) {
 }
 { const b = $('#vHold'); b.addEventListener('pointerdown', e => holdStart(e, b)); b.addEventListener('pointerup', holdEnd); b.addEventListener('pointercancel', holdEnd); b.addEventListener('contextmenu', e => e.preventDefault()); }
 function openVoice(listen) {
-  vItems = []; $('#vText').value = ''; $('#vRows').innerHTML = ''; $('#addSheet').classList.remove('show'); $('#voiceSheet').classList.add('show');
+  vItems = []; $('#vSave').disabled = true; $('#vText').value = ''; $('#vRows').innerHTML = ''; $('#addSheet').classList.remove('show'); $('#voiceSheet').classList.add('show');
   $('#vMsg').textContent = NATIVE ? '아래 단추를 누른 채로 말하고, 다 말하면 손을 떼세요.' : '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.';
 }
 // '수입 넣기' 단추: 한 번 누르면 직접 입력, 꾹(0.45초) 누르고 있으면 말로 입력(손 떼면 끝)
@@ -3268,7 +3269,7 @@ $('#vwKeyDel').onclick = () => { localStorage.removeItem('vwKey'); sessionStorag
 const ORB_LIME = [200, 254, 60], ORB_GRAY = [140, 150, 135];
 const ORB_ST = {
   rec: { idle: { sp: .18, al: .72, dot: .85, gray: 0, glow: .35 }, on: { sp: 1, al: 1, dot: 1.12, gray: 0, glow: 1 }, paused: { sp: 0, al: .72, dot: .9, gray: 1, glow: 0 } },
-  mic: { idle: { sp: 0, al: .8, dot: .95, gray: 0, glow: .15 }, on: { sp: 1, al: 1, dot: 1.1, gray: 0, glow: 1 }, paused: { sp: 0, al: .8, dot: .95, gray: 0, glow: .15 } },
+  mic: { idle: { sp: 0, al: .5, dot: .95, gray: 1, glow: 0 }, on: { sp: 1, al: 1, dot: 1.1, gray: 0, glow: 1 }, paused: { sp: 0, al: .5, dot: .95, gray: 1, glow: 0 } },
   tab: { idle: { sp: 0, al: .72, dot: 1, gray: 1, glow: 0 }, on: { sp: 1, al: 1, dot: 1, gray: 0, glow: .8 }, paused: { sp: 0, al: .72, dot: 1, gray: 1, glow: 0 } }
 };
 const ORBS = [];
