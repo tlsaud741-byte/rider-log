@@ -30,7 +30,7 @@ seed
 # 2) 홈에서 빈 곳을 길게 눌러 위젯 목록을 열고, 라이더월렛 미리보기를 끌어 홈에 놓는다.
 #    add_widget <번째 미리보기(0부터)> <놓을 높이 비율%> <사진 이름>
 add_widget(){
-  local idx=$1 ypct=$2 tag=$3
+  local idx=$1 ypct=$2 tag=$3 edge=${4:-0}
   adb shell input keyevent KEYCODE_HOME; sleep 3
   adb shell input swipe $((SW/2)) $((SH*40/100)) $((SW/2)) $((SH*40/100)) 1200; sleep 2
   tap_ui "Widgets" 3 || tap_ui "위젯" 3
@@ -61,7 +61,19 @@ print('%d %d'%c[i] if len(c)>i else (('%d %d'%c[-1]) if c else ''))
 PY
 )
   echo "(미리보기 좌표 $tag: $P)" >> "$LOG"
-  if [ -n "$P" ]; then set -- $P; adb shell input draganddrop $1 $2 $((SW/2)) $((SH*ypct/100)) 2500; sleep 3; fi
+  if [ -n "$P" ]; then set -- $P
+    if [ "$edge" = 1 ]; then
+      # 오른쪽 가장자리로 끌어 새 홈 화면 쪽을 만든 뒤 놓는다
+      adb shell input motionevent DOWN $1 $2; sleep 2.5
+      adb shell input motionevent MOVE $((SW/2)) $2; sleep 0.5
+      adb shell input motionevent MOVE $((SW-4)) $((SH*ypct/100)); sleep 3
+      adb shell input motionevent MOVE $((SW-6)) $((SH*ypct/100)); sleep 2
+      adb shell input motionevent MOVE $((SW/2)) $((SH*ypct/100)); sleep 1
+      adb shell input motionevent UP $((SW/2)) $((SH*ypct/100)); sleep 3
+    else
+      adb shell input draganddrop $1 $2 $((SW/2)) $((SH*ypct/100)) 2500; sleep 3
+    fi
+  fi
   shot w05-after-add-$tag
 }
 add_widget 0 28 small
@@ -83,14 +95,11 @@ else
   bad "위젯 칸을 못 찾아 누르기 시험을 못 함"
 fi
 
-# 4) 작은 위젯을 치우고, 값을 다시 넣은 뒤 큰 위젯을 올려 7일 막대·오늘 목록 화면을 본다
+# 4) 값을 다시 넣고, 큰 위젯을 옆 홈 화면에 올려 7일 막대·오늘 목록 화면을 본다
 adb shell am force-stop $PKG; sleep 1; seed
-adb shell input keyevent KEYCODE_HOME; sleep 3
-C=$(find_ui "라이더월렛 위젯")
-if [ -n "$C" ]; then set -- $C; adb shell input draganddrop $1 $2 $((SW/2)) 90 2500; sleep 3; fi
-shot w10-small-removed
-add_widget 1 40 big
-adb shell input keyevent KEYCODE_HOME; sleep 3; shot w11-home-big
+add_widget 1 40 big 1
+adb shell input keyevent KEYCODE_HOME; sleep 2
+adb shell input swipe $((SW*85/100)) $((SH*50/100)) $((SW*15/100)) $((SH*50/100)) 300; sleep 2; shot w11-home-big
 C=$(find_ui "라이더월렛 위젯")
 echo "(큰 위젯 칸: $C)" >> "$LOG"
 [ -n "$C" ] && ok "큰 위젯이 홈에 올라감" || bad "큰 위젯이 홈에 안 올라감"
