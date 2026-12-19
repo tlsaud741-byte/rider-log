@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 37, APP_BUILD = 0;
+const APP_VER = 38, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2215,6 +2215,7 @@ $('#wipe').onclick = async () => {
 // 비밀번호는 처음 연결에 성공하면 앱 안쪽(Android)에 기억한다. 예전에 화면 저장소에 남긴 값은 지운다.
 try { localStorage.removeItem('bbPass'); } catch (e) { }
 // 가상 폰 시험용 (앱이 시험 신호를 받으면 부름): '블랙박스 연결 테스트'를 누른 것과 같다
+window.zipPickTestFromIntent = () => { show('data', 'ex'); const b = $('#imOld'); if (!b) return ''; b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(); return (r.left + r.width / 2) + ',' + (r.top + r.height / 2); };
 window.bbTestFromIntent = () => { show('data', 'bb'); const b = $('#bbTest'); if (b && !b.disabled) b.click(); };
 // 가상 폰 시험용: 목록을 읽고 첫 영상의 한 순간 앞뒤 15초를 실제로 받아 자르기까지 (기록은 건드리지 않음)
 window.bbPullTestFromIntent = async () => { if ($('#bbTest')) $('#bbTest').disabled = true; try { await withBlackbox(true, [], null, true); } finally { if ($('#bbTest')) $('#bbTest').disabled = false; } };

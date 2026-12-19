@@ -57,6 +57,18 @@ adb shell input keyevent KEYCODE_BACK; sleep 2; shot 06c-back-to-all
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 06d-back-to-home
 if focus_ok; then ok "안쪽 화면에서 뒤로가기 두 번 = 앱이 내려가지 않고 홈으로"; else bad "뒤로가기로 앱이 내려감"; fi
 
+# 옛 앱 기록 불러오기: 버튼을 누르면 사진 창이 아니라 휴대폰 '파일' 창(다운로드)이 열려야 한다 (v37 실폰 버그)
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity --ez zipPickTest true >/dev/null; sleep 5
+XY=$(adb logcat -d -s RWTEST:I 2>/dev/null | grep -o "ZIPBTN [0-9]* [0-9]*" | tail -1 | cut -d' ' -f2,3)
+shot 06e-data-import
+if [ -n "$XY" ]; then
+  adb shell input tap $XY; echo "(불러오기 누름: $XY)" >> "$LOG"; sleep 5; shot 06f-zip-picker
+  if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -qi "documentsui"; then ok "옛 기록 불러오기 = 파일 창이 열림"; else bad "옛 기록 불러오기를 눌러도 파일 창이 안 열림"; fi
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+else bad "불러오기 버튼 위치를 못 찾음"; fi
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tapf 0.10 0.925 "홈" 2
+
 # 기록 시작 (모든 출시 전 필수): 운행 탭에서 REC 를 눌러 기록이 시작돼야 한다
 tapf 0.5 0.925 "운행 탭" 3; shot 07-rec
 REC=$(python3 test/emulator/find_rec.py "$OUT/07-rec.png")
