@@ -79,6 +79,11 @@ PY
     fi
   fi
   shot w05-after-add-$tag
+  if [ "$edge" = 1 ]; then
+    # 막 놓은 위젯의 아래 손잡이를 끌어 4x4 로 키운다 (크기를 바꿔도 그림이 맞게 다시 그려지는지도 본다)
+    local B; B=$(find_ui "라이더월렛 위젯"); echo "(놓은 위젯 칸: $B)" >> "$LOG"
+    if [ -n "$B" ]; then set -- $B; adb shell input swipe $1 $(( $6 + 2 )) $1 $(( $6 + 780 )) 900; sleep 3; shot w05b-resized-$tag; fi
+  fi
 }
 add_widget 0 28 small
 adb shell input keyevent KEYCODE_HOME; sleep 3; shot w06-home-widget
