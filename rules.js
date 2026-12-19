@@ -179,14 +179,15 @@
   function importRows(files) {
     const rd = n => (files[n] ? parseCsv(files[n]) : []);
     const N = (o, ks) => { const r = {}; for (const k of ks) { const v = num(o[k]); if (v != null) r[k] = v; } return r; };
-    const trips = rd('trips.csv').map(o => ({ old: num(o.id), t: ms(o.start), end: o.end ? ms(o.end) : null, dist: num(o.dist) || 0, src: o.src || 'app', ...(o.appVer ? { appVer: o.appVer } : {}), ...(o.model ? { model: o.model } : {}), ...(o.mount ? { mount: o.mount } : {}) })).filter(x => x.t != null);
+    const tm = v => (/^\d{12,}$/.test(String(v)) ? +v : ms(v)); // 옛 내보내기는 끝 시각을 밀리초 숫자로 적었다
+    const trips = rd('trips.csv').map(o => ({ old: num(o.id), t: ms(o.start), end: o.end ? tm(o.end) : null, dist: num(o.dist) || 0, src: o.src || 'app', ...(o.appVer ? { appVer: o.appVer } : {}), ...(o.model ? { model: o.model } : {}), ...(o.mount ? { mount: o.mount } : {}) })).filter(x => x.t != null);
     const pts = rd('points.csv').map(o => ({ t: ms(o.time), trip: num(o.trip), ...N(o, ['lat', 'lon', 'acc', 'alt', 'spd', 'hdg', 'vib', 'vmax', 'gx', 'gy', 'gz', 'ns']) })).filter(x => x.t != null && x.lat != null && x.lon != null);
     const bumps = rd('bumps.csv').map(o => ({ t: ms(o.time), trip: num(o.trip), kind: o.kind || 'bump', ...N(o, ['lat', 'lon', 'acc', 'spd', 'g', 'ms2', 'decel', 'dps']) })).filter(x => x.t != null);
-    const tm = v => (/^\d{12,}$/.test(String(v)) ? +v : ms(v)); // gaps.csv 의 to 는 밀리초 숫자로 나간다
     const gaps = rd('gaps.csv').map(o => ({ t: tm(o.from), to: tm(o.to), trip: num(o.trip), min: num(o.min) || 0 })).filter(x => x.t != null && x.to != null);
     const stops = rd('stops.csv').map(o => ({ old: num(o.id), t: ms(o.time), trip: num(o.trip), lat: num(o.lat), lon: num(o.lon), acc: num(o.acc), tags: o.tags ? o.tags.split('|') : [], memo: o.memo || '', photo_file: o.photo_file || '' })).filter(x => x.t != null);
     const inc = rd('income.csv').map(o => ({ day: o.day, kind: o.kind === '비용' ? 'cost' : 'inc', plat: o.plat || '', cnt: num(o.cnt) || 0, amt: num(o.amt) || 0, promo: num(o.promo) || 0, memo: o.memo || '' })).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.day || ''));
-    return { trips, pts, bumps, gaps, stops, inc };
+    const doors = rd('doors.csv').map(o => ({ id: num(o.id), lat: num(o.lat), lon: num(o.lon), plat: num(o.plat), plon: num(o.plon), n: num(o.n) || 1, lost: num(o.lost) || 0, first: tm(o.first), last: tm(o.last), sec: num(o.sec) || 0, ratio: num(o.ratio) || 1, path: String(o.path || '').split(';').map(q => q.trim().split(/\s+/).map(Number)).filter(q => q.length === 2 && isFinite(q[0]) && isFinite(q[1])) })).filter(x => x.id != null && x.lat != null && x.lon != null && x.plat != null && x.plon != null);
+    return { trips, pts, bumps, gaps, stops, inc, doors };
   }
 
   const api = { stairInfo: stairInfo, LAND: LAND, csv: csv, parseCsv: parseCsv, importRows: importRows, exportFiles: exportFiles, payDate: payDate, isBiz: isBiz, HOLI: HOLI };

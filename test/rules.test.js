@@ -103,3 +103,16 @@ test('옛 앱 내보내기를 다시 읽으면 기록·수입·비용이 그대�
   assert.deepEqual(r.gaps, [{ t: 1797000100000, to: 1797000160000, trip: 7, min: 1 }]);
   assert.deepEqual(r.stops[0].tags, ['출입구', '쪽문']); assert.equal(r.stops[0].memo, '줄\n바꿈'); assert.equal(r.stops[0].old, 3);
 });
+
+test('옛 앱 zip: 끝 시각이 숫자인 trips.csv 와 입구 노트(doors.csv)도 읽는다', () => {
+  const r = R.importRows({
+    'trips.csv': '\ufeffid,start,end,dist,src,file\n1,2026-12-06T03:01:37.954+09:00,1796493781110,11,app,\n',
+    'doors.csv': '\ufeffid,lat,lon,plat,plon,n,lost,first,last,sec,ratio,path\n1796806191000,37.55,126.91,37.5508,126.9168,2,1,2026-12-09T17:49:51.000+09:00,2026-12-10T17:49:51.000+09:00,108,2.28,37.550827 126.916842;37.550801 126.916809\n',
+    'income.csv': '\ufeffday,kind,plat,cnt,amt,promo,memo\n2026-12-06,수입,쿠팡이츠,1,3500,15000,\n'
+  });
+  assert.equal(r.trips[0].end, 1796493781110);
+  assert.equal(r.doors.length, 1);
+  assert.equal(r.doors[0].n, 2); assert.equal(r.doors[0].lost, 1); assert.equal(r.doors[0].path.length, 2); assert.deepEqual(r.doors[0].path[0], [37.550827, 126.916842]);
+  assert.equal(r.doors[0].last - r.doors[0].first, 864e5);
+  assert.deepEqual(r.inc, [{ day: '2026-12-06', kind: 'inc', plat: '쿠팡이츠', cnt: 1, amt: 3500, promo: 15000, memo: '' }]);
+});

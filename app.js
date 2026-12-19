@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 40, APP_BUILD = 0;
+const APP_VER = 41, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2102,12 +2102,31 @@ const makeExport = async drive => {
 };
 /* 옛 앱 기록 불러오기: 옛 라이더월렛(옛 서명 키)에서 '전체'로 내보낸 zip 을 새 앱에 넣는다.
    운행·위치·위험 순간·끊김·도착 기록(사진 포함)·수입·비용을 옮긴다. 이미 있는 것(같은 시각·같은 줄)은 건너뛰어서 두 번 불러와도 겹치지 않는다.
-   진동 원본(sensor_raw)·입구 노트·설정은 옮기지 않는다 (zip 파일 안에는 그대로 남아 있음). */
+   입구 노트(doors.csv)도 옮긴다. 진동 원본(sensor_raw)·설정은 옮기지 않는다 (zip 파일 안에는 그대로 남아 있음). */
 async function putMany(store, arr) {
   const d = await db(), CH = 4000;
   for (let i = 0; i < arr.length; i += CH) {
     await new Promise((res, rej) => { const tx = d.transaction(store, 'readwrite'), s = tx.objectStore(store); for (const o of arr.slice(i, i + CH)) s.put(o); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
   }
+}
+/* 옛 입구 노트(doors.csv)를 새 입구 노트에 합친다. 같은 번호는 건너뛰고(두 번 불러와도 안 겹침), 25m 안 가까운 집은 합쳐요 */
+function doorImport(list) {
+  const bk = doorLoad(); bk.imp = bk.imp || {}; const SAME = GolmokHazard.DOOR_SAME_M, hav = GolmokHazard.hav; let add = 0, mg = 0;
+  for (const d of list) {
+    if (bk.imp[d.id] || bk.doors.some(x => x.id === d.id)) continue;
+    bk.imp[d.id] = 1;
+    let best = null, bd = 1e9;
+    for (const x of bk.doors) { const m = hav({ lat: d.lat, lon: d.lon }, x); if (m < bd) { bd = m; best = x; } }
+    if (!best || bd > SAME) { bk.doors.push({ id: d.id, lat: d.lat, lon: d.lon, plat: d.plat, plon: d.plon, n: d.n, lost: d.lost, first: d.first, last: d.last, sec: d.sec, path: d.path, ratio: d.ratio }); add++; continue; }
+    const n = best.n, w = n + d.n, av = (a, b) => +((a * n + b * d.n) / w).toFixed(7);
+    best.lat = av(best.lat, d.lat); best.lon = av(best.lon, d.lon); best.plat = av(best.plat, d.plat); best.plon = av(best.plon, d.plon);
+    best.sec = Math.round((best.sec * n + d.sec * d.n) / w); best.n = w; best.lost = (best.lost || 0) + d.lost;
+    best.first = Math.min(best.first, d.first); best.last = Math.max(best.last, d.last);
+    if (d.path.length > 1 && (!best.path || !best.path.length || d.ratio < best.ratio)) { best.path = d.path; best.ratio = d.ratio; }
+    mg++;
+  }
+  if (add || mg) doorSave();
+  return add + mg;
 }
 async function importOld(file) {
   const msg = m => { $('#imMsg').textContent = m; };
@@ -2116,44 +2135,62 @@ async function importOld(file) {
   try {
     const z = await JSZip.loadAsync(file);
     const files = {};
-    for (const n of ['trips.csv', 'points.csv', 'bumps.csv', 'gaps.csv', 'stops.csv', 'income.csv']) {
+    for (const n of ['trips.csv', 'points.csv', 'bumps.csv', 'gaps.csv', 'stops.csv', 'income.csv', 'doors.csv']) {
       const f = z.file(new RegExp('(^|/)' + n.replace('.', '\\.') + '$'))[0];
       if (f) files[n] = await f.async('string');
     }
     if (!files['points.csv'] && !files['income.csv']) { msg('라이더월렛에서 내보낸 zip 이 아닌 것 같아요.'); return; }
     const r = GolmokRules.importRows(files);
-    const ok = await ask('옛 앱 기록을 불러올까요?', '운행 ' + r.trips.length + '번, 위치 ' + r.pts.length.toLocaleString() + '개, 도착 기록 ' + r.stops.length + '개, 수입·비용 ' + r.inc.length + '줄. 이미 있는 것은 건너뛰어요.', '불러오기', '취소');
+    const noInc = !files['income.csv'];
+    const ok = await ask('옛 앱 기록을 불러올까요?', '운행 ' + r.trips.length + '번, 위치 ' + r.pts.length.toLocaleString() + '개, 도착 기록 ' + r.stops.length + '개, 입구 노트 ' + r.doors.length + '곳, 수입·비용 ' + r.inc.length + '줄. 이미 있는 것은 건너뛰어요.' + (noInc ? '\n\n※ 이 zip 에는 수입·비용 파일이 없어요. (드라이브용으로 내보낸 파일은 수입이 빠져 있어요.) 수입도 옮기려면 옛 앱에서 범위 "전체"로 "파일에 저장"을 눌러 다시 내보내세요.' : ''), '불러오기', '취소', true);
     if (!ok) { msg(''); return; }
     msg('넣는 중…');
     await flush();
+    const res = {}, errs = [];
+    const step = async (name, fn) => { try { res[name] = await fn(); } catch (e) { res[name] = 0; errs.push(name + ': ' + (e && e.message || e)); } };
+    // 수입·비용을 가장 먼저 (작고 가장 중요해서, 위치 기록이 크더라도 먼저 안전하게 넣는다)
+    await step('수입·비용', async () => {
+      const key = i => [i.day, i.kind, i.plat, i.cnt, i.amt, i.promo, i.memo].join('|');
+      const haveI = new Set((await range('income')).map(key)); let ni = 0;
+      for (const i of r.inc) { if (haveI.has(key(i))) continue; haveI.add(key(i)); await put('income', { t: dayStart(i.day) + 12 * 36e5, ...i }); ni++; }
+      return ni;
+    });
+    if (r.doors.length) await step('입구 노트', async () => doorImport(r.doors));
     const tSet = async s => new Set((await range(s)).map(o => o.t));
     // 운행: 같은 시각에 시작한 운행이 있으면 그것을 쓰고, 없으면 새 번호를 받는다 (새 앱 운행 번호와 겹치지 않게)
-    const have = await range('trips'), byT = new Map(have.map(o => [o.t, o.id])), map = new Map();
-    let nt = 0;
-    for (const tr of r.trips) {
-      if (byT.has(tr.t)) { map.set(tr.old, byT.get(tr.t)); continue; }
-      const { old, ...o } = tr; map.set(old, await put('trips', o)); nt++;
-    }
+    const map = new Map();
+    await step('운행', async () => {
+      const have = await range('trips'), byT = new Map(have.map(o => [o.t, o.id])); let nt = 0;
+      for (const tr of r.trips) {
+        if (byT.has(tr.t)) { map.set(tr.old, byT.get(tr.t)); continue; }
+        const { old, ...o } = tr; map.set(old, await put('trips', o)); nt++;
+      }
+      return nt;
+    });
     const mt = v => (v == null ? null : map.has(v) ? map.get(v) : v);
-    let n = {};
-    for (const [s, arr] of [['points', r.pts], ['bumps', r.bumps], ['gaps', r.gaps]]) {
-      const seen = await tSet(s);
-      const add = arr.filter(o => !seen.has(o.t)).map(o => ({ ...o, trip: mt(o.trip) }));
-      await putMany(s, add); n[s] = add.length;
+    for (const [name, st, arr] of [['위치', 'points', r.pts], ['위험 순간', 'bumps', r.bumps], ['끊김', 'gaps', r.gaps]]) {
+      await step(name, async () => { const seen = await tSet(st); const add = arr.filter(o => !seen.has(o.t)).map(o => ({ ...o, trip: mt(o.trip) })); await putMany(st, add); return add.length; });
     }
-    const seenS = await tSet('stops'); let ns = 0;
-    for (const st of r.stops) {
-      if (seenS.has(st.t)) continue;
-      const { old, photo_file, ...o } = st; o.trip = mt(o.trip);
-      if (photo_file) { const f = z.file(photo_file); if (f) o.photo = new Blob([await f.async('uint8array')], { type: 'image/jpeg' }); }
-      await put('stops', o); ns++;
-    }
-    const key = i => [i.day, i.kind, i.plat, i.cnt, i.amt, i.promo, i.memo].join('|');
-    const haveI = new Set((await range('income')).map(key)); let ni = 0;
-    for (const i of r.inc) { if (haveI.has(key(i))) continue; haveI.add(key(i)); await put('income', { t: dayStart(i.day) + 12 * 36e5, ...i }); ni++; }
-    msg('불러왔어요: 운행 ' + nt + ', 위치 ' + n.points.toLocaleString() + ', 위험 순간 ' + n.bumps + ', 도착 기록 ' + ns + ', 수입·비용 ' + ni + '줄. 화면을 새로 그려요…');
-    toast('옛 앱 기록을 불러왔어요.', 4000);
-    setTimeout(() => location.reload(), 1800);
+    await step('도착 기록', async () => {
+      const seenS = await tSet('stops'); let ns = 0;
+      for (const st of r.stops) {
+        if (seenS.has(st.t)) continue;
+        const { old, photo_file, ...o } = st; o.trip = mt(o.trip);
+        if (photo_file) { const f = z.file(photo_file); if (f) o.photo = new Blob([await f.async('uint8array')], { type: 'image/jpeg' }); }
+        await put('stops', o); ns++;
+      }
+      return ns;
+    });
+    // 입구 노트 파일이 없던 zip(옛 앱에서 입구 노트를 껐거나 아주 옛 버전): 불러온 위치 기록에서 다시 만든다
+    if (!r.doors.length && doorOn() && r.pts.length) await step('입구 노트', async () => {
+      let before = doorLoad().doors.length; const days = [...new Set(r.pts.map(p => dayKey(p.t)))].sort();
+      for (const k of days) { const [pts, gaps] = await Promise.all([dayRange('points', k), dayRange('gaps', k)]); if (pts.length) { const V = findVisits(pts, gaps); placeLearn(V); doorFeed(V); } }
+      return doorLoad().doors.length - before;
+    });
+    if (r.doors.length || res['입구 노트']) localStorage.setItem('doorFill1', '1');
+    msg((errs.length ? '일부만 불러왔어요 (' + errs.join(' / ') + '). ' : '불러왔어요: ') + '수입·비용 ' + (res['수입·비용'] || 0) + '줄, 입구 노트 ' + (res['입구 노트'] || 0) + '곳, 운행 ' + (res['운행'] || 0) + ', 위치 ' + (res['위치'] || 0).toLocaleString() + ', 위험 순간 ' + (res['위험 순간'] || 0) + ', 도착 기록 ' + (res['도착 기록'] || 0) + '.' + (errs.length ? ' 다시 불러오면 빠진 것만 채워요.' : ' 화면을 새로 그려요…'));
+    toast(errs.length ? '일부만 불러왔어요. 다시 불러오면 빠진 것만 채워요.' : '옛 앱 기록을 불러왔어요.', 4000);
+    if (!errs.length) setTimeout(() => location.reload(), 1800);
   } catch (e) { msg('불러오지 못했어요: ' + (e.message || e) + (/memory|allocation|Array buffer/i.test(String(e)) ? ' (파일이 너무 커요. 옛 앱에서 범위 "전체"로 다시 내보내 보세요)' : '')); }
 }
 $('#imOld').onclick = () => { if (S.rec) return toast('기록을 끝낸 뒤에 불러와 주세요.'); $('#imFile').value = ''; $('#imFile').click(); };
@@ -2230,7 +2267,7 @@ $('#bikeIn').onchange = e => localStorage.setItem('bike', e.target.value.trim().
 const WIPE_KEYS = ['doorBook', 'placeBook', 'wxLog', 'wxLoc', 'wxDay', 'golmokDong', 'lastDrive', 'autoBk'];
 $('#wipe').onclick = async () => {
   if (S.rec) { toast('운행 기록을 끝낸 뒤에 지울 수 있어요.'); return; }
-  if (!(await ask('모든 자료를 지울까요?', '경로, 사진, 수입, 입구 노트(배달한 집 위치), 식당 장부, 날씨 기록이 전부 지워지고 되돌릴 수 없어요. 목표·세율 같은 설정은 남아요. 먼저 내보내기를 해 두세요.'))) return;
+  if (!(await ask('모든 자료를 지울까요?', '경로, 사진, 수입, 입구 노트(배달한 집 위치), 식당 장부, 날씨 기록이 전부 지워지고 되돌릴 수 없어요. 목표·세율 같은 설정은 남아요. 서버에 올린 기록은 안 지워져요(‘내 데이터 삭제’로 따로 지워요). 먼저 내보내기를 해 두세요.'))) return;
   buf = []; await clearAll();
   for (const k of WIPE_KEYS) localStorage.removeItem(k);
   localStorage.setItem('doorFill1', '1');
@@ -2703,18 +2740,26 @@ async function serverEraseMine(prog) {
   await walk('live/' + dev); await walk('clips/' + dev);
   return { n };
 }
-if ($('#devErase')) $('#devErase').onclick = async () => {
+/* 내 데이터 삭제 (서버): 서버에 올린 위치·영상을 모두 지우고, 다시 올라가지 않게 전송을 끈다. 이 폰 안의 기록은 그대로 (폰 기록은 '모든 자료 지우기').
+   앱을 지워도 서버 기록은 안 지워지므로 앱을 지우기 전에 누른다. 서버는 기기 번호 + 기기 비밀키가 맞을 때만 지운다 (DELETE /v1/me/<기기 번호>) */
+let eraseBusy = false;
+async function eraseMyServerData() {
   if (S.rec) return toast('운행 기록을 끝낸 뒤에 지울 수 있어요.');
-  if (!(localStorage.getItem('liveRepo') && localStorage.getItem('liveTok')) && !localStorage.getItem('srvKey')) return toast('이 폰은 서버로 올린 기록이 없어요. (올리기를 켠 적이 없어요)', 5000);
-  if (!await ask('서버에 올린 내 기록을 지울까요?', '기기 번호 ' + devIdShow() + ' 로 올라간 위치 기록과 영상을 서버에서 모두 지워요. 이 폰 안의 기록은 그대로예요. 되돌릴 수 없어요.', '지우기', '취소')) return;
-  const b = $('#devErase'), st = $('#devEraseSt'); b.disabled = true; st.textContent = '지우는 중…';
+  if (eraseBusy) return;
+  const sts = [...document.querySelectorAll('.devEraseSt')], setSt = t => sts.forEach(e => { e.textContent = t; });
+  if (!(localStorage.getItem('liveRepo') && localStorage.getItem('liveTok')) && !localStorage.getItem('srvKey')) { setSt('이 폰은 서버로 올린 기록이 없어요.'); return toast('이 폰은 서버로 올린 기록이 없어요. (올리기를 켠 적이 없어요)', 5000); }
+  if (!await ask('내 데이터를 서버에서 지울까요?', '기기 번호 ' + devIdShow() + ' 로 서버에 올라간 위치 기록과 영상을 모두 지우고, 실시간 전송도 꺼요. 이 폰 안의 기록은 그대로예요. 되돌릴 수 없어요.\n\n※ 앱을 지워도 서버 기록은 지워지지 않아요. 앱을 지우기 전에 눌러 주세요.', '지우기', '취소', true)) return;
+  eraseBusy = true; document.querySelectorAll('.devEraseBtn').forEach(b => { b.disabled = true; }); setSt('지우는 중…');
   try {
-    const r = await serverEraseMine(n => { st.textContent = '지우는 중… ' + n + '개'; });
-    st.textContent = r.n ? '서버에서 ' + r.n + '개를 지웠어요 · ' + new Date().toLocaleTimeString('ko-KR') : '서버에 지울 기록이 없어요 · ' + new Date().toLocaleTimeString('ko-KR');
-    toast(r.n ? '서버 기록을 지웠어요.' : '서버에 지울 기록이 없어요.');
-  } catch (e) { st.textContent = '지우다 멈췄어요: ' + (e.message || e) + ' — 다시 누르면 이어서 지워요'; toast('지우다 멈췄어요. 다시 눌러 주세요.'); }
-  finally { b.disabled = false; }
-};
+    const r = await serverEraseMine(n => setSt('지우는 중… ' + n + '개'));
+    const c = consentGet(); if (c.loc && c.live) consentSet(true, false); // 지운 뒤 다시 올라가지 않게 전송 동의를 끈다
+    localStorage.removeItem('srvKey'); localStorage.removeItem('oldUp'); try { liveSend(false); } catch (e) { }
+    setSt((r.n ? '서버에서 ' + r.n + '개를 지웠어요' : '서버에 지울 기록이 없어요') + ' · 실시간 전송은 꺼졌어요 · ' + new Date().toLocaleTimeString('ko-KR'));
+    toast(r.n ? '서버 기록을 지우고 전송을 껐어요.' : '서버에 지울 기록이 없어요. 전송은 껐어요.', 4000);
+  } catch (e) { setSt('지우다 멈췄어요: ' + (e.message || e) + ' — 다시 누르면 이어서 지워요'); toast('지우다 멈췄어요. 다시 눌러 주세요.'); }
+  finally { eraseBusy = false; document.querySelectorAll('.devEraseBtn').forEach(b => { b.disabled = false; }); }
+}
+document.querySelectorAll('.devEraseBtn').forEach(b => { b.onclick = eraseMyServerData; });
 $('#wxKeyIn').value = localStorage.getItem('wxKey') ? '저장됨 (바꾸려면 새 키 붙여넣기)' : '';
 $('#wxKeySave').onclick = () => { const v = $('#wxKeyIn').value.trim(); if (!v || v.startsWith('저장됨')) return toast('새 키를 붙여 넣어 주세요.'); lsSet('wxKey', v); $('#wxKeyIn').value = '저장됨 (바꾸려면 새 키 붙여넣기)'; WX.sweepAt = 0; wxSweep().catch(() => { }); toast('저장했어요. 날씨가 자동으로 기록돼요.'); };
 $('#wxKeyDel').onclick = () => { localStorage.removeItem('wxKey'); $('#wxKeyIn').value = ''; toast('키를 지웠어요. 날씨 기록이 멈춰요.'); };
@@ -2973,7 +3018,7 @@ setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNo
 
 /* 설정 안쪽 화면의 줄 버튼에 왼쪽 그림 붙이기 */
 {
-  const RI = { exMake: 'download', exDrive: 'cloud-up', exShare: 'share', bbTest: 'signal', bbFast: 'minus', bbSlow: 'plus', bbRetry: 'check', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash', brag2: 'image' };
+  const RI = { exMake: 'download', exDrive: 'cloud-up', exShare: 'share', bbTest: 'signal', bbFast: 'minus', bbSlow: 'plus', bbRetry: 'check', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', cgErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash', brag2: 'image' };
   for (const [id, n] of Object.entries(RI)) { const b = document.getElementById(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', IC(n)); }
 }
 /* ---------- 시작 ---------- */
