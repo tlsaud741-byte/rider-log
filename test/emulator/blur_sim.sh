@@ -4,7 +4,7 @@
 # 사용: blur_sim.sh <결과 폴더> <단계: put|check>
 set -u
 OUT="$1"; STEP="$2"; mkdir -p "$OUT/blur"
-PKG=kr.golmok.rider
+PKG=kr.roadpixel.riderwallet
 DAY=2026-12-14; NAME=REC_261214-120000F
 DIR=/sdcard/Android/data/$PKG/files
 LOG="$OUT/checks.txt"

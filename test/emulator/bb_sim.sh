@@ -7,7 +7,7 @@
 # 가상 폰의 와이파이 이름은 AndroidWifi (진짜 블랙박스 와이파이 대신 이것을 고른다).
 set -u
 OUT="$1"; mkdir -p "$OUT"
-PKG=kr.golmok.rider
+PKG=kr.roadpixel.riderwallet
 LOG="$OUT/checks.txt"; touch "$LOG"
 R="$OUT/bb-result.txt"; : > "$R"
 ok(){ echo "PASS $1" | tee -a "$LOG"; }
@@ -48,7 +48,7 @@ sys.exit(1)
 PY
 }
 
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 12
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 12
 # '배터리 절약 예외' 안내가 떠 있으면 '나중에' (웹 화면이라 좌표로)
 adb shell input tap 288 2208; sleep 2
 declare -A IP=([ait]=192.72.1.1 [novatek]=192.168.1.254 [hisi]=192.168.0.1 [yizhi]=192.168.169.1 [amba]=192.168.42.1 [blackvue]=10.99.77.1 [amba7878]=192.168.42.1)
@@ -67,7 +67,7 @@ for fam in ait novatek hisi yizhi amba blackvue amba7878; do
   n=$((n+1))
   nat $fam
   adb logcat -c
-  adb shell am start -n $PKG/.MainActivity --ez bbTest true >/dev/null
+  adb shell am start -n $PKG/kr.golmok.rider.MainActivity --ez bbTest true >/dev/null
   got=""
   for i in $(seq 1 45); do
     sleep 2
@@ -97,7 +97,7 @@ done
 for fam in novatek hisi ait blackvue amba7878; do
   nat $fam
   adb logcat -c
-  adb shell am start -n $PKG/.MainActivity --ez bbPullTest true >/dev/null
+  adb shell am start -n $PKG/kr.golmok.rider.MainActivity --ez bbPullTest true >/dev/null
   res=""
   for i in $(seq 1 75); do
     sleep 2

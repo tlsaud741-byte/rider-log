@@ -4,7 +4,7 @@
 # 옛 시험(블랙박스·모자이크·입구 노트 등 옛 화면 좌표)은 run-legacy.sh 에 그대로 있다.
 set -u
 APK="$1"; OUT="$2"; mkdir -p "$OUT"
-PKG=kr.golmok.rider
+PKG=kr.roadpixel.riderwallet
 LOG="$OUT/checks.txt"; : > "$LOG"
 ok(){ echo "PASS $1" | tee -a "$LOG"; }
 bad(){ echo "FAIL $1" | tee -a "$LOG"; }
@@ -34,7 +34,7 @@ adb shell input swipe 540 2000 540 600 300; sleep 3; shot 00b-drawer
 adb shell input keyevent KEYCODE_HOME; sleep 2
 
 # 첫 실행: 로고(1초 안쪽) → 시작 안내 4쪽
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 0.5; shot 00-splash
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 0.5; shot 00-splash
 sleep 14; shot 01-onb-1-intro
 tapf 0.5 0.92 "다음(1쪽)"; shot 01-onb-2-consent
 # 필수 동의 체크 (줄 어디를 눌러도 체크됨): 사진을 보고 좌표를 맞춘다
