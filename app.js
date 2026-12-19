@@ -1786,7 +1786,8 @@ function ensureMap() {
   setBase();
   hexLayer = L.layerGroup().addTo(map);
   layer = L.layerGroup().addTo(map);
-  map.on('zoomend', () => { if (layer && doorLayer) drawDoors(layer, []); });
+  map.on('zoomend', () => { if (layer && doorLayer) drawDoors(layer, []); doorPullView(); });
+  map.on('moveend', () => doorPullView());
   meLayer = L.layerGroup().addTo(map);
 }
 /* 지도 접기·펴기 (고른 상태는 기억) */
@@ -1901,7 +1902,39 @@ const doorOn = () => localStorage.getItem('doorOff') !== '1';
 const doorVoice = () => localStorage.getItem('doorVoice') !== '0';
 function doorLoad() { if (doorBookMem) return doorBookMem; try { doorBookMem = JSON.parse(localStorage.getItem(DOOR_KEY)) || null; } catch (e) { doorBookMem = null; } if (!doorBookMem || !doorBookMem.doors) doorBookMem = { v: 1, seen: {}, doors: [] }; return doorBookMem; }
 /* 입구 노트 저장소 자리: 지금은 이 폰 안에만. 서버가 생기면 doorStore.push/pull 만 채우면 된다 (공유용 한 줄은 GolmokHazard.doorShare) */
-const doorStore = { shared: () => doorLoad().doors.map(GolmokHazard.doorShare).filter(Boolean), push: async () => false, pull: async () => [] };
+let doorOthers = [], doorPullKey = '', doorPushOff = 0, doorPullOff = 0;
+const doorStore = {
+  shared: () => doorLoad().doors.map(GolmokHazard.doorShare).filter(Boolean),
+  // 내 입구 노트(위치·방향·걸은 m·헤맴·횟수·달 — 비밀번호 칸 없음)를 서버에 통째로 바꿔 넣는다. 내용이 그대로면 보내지 않는다
+  push: async () => {
+    if (!srvOn() || Date.now() < doorPushOff) return false;
+    const doors = doorStore.shared(), sig = JSON.stringify(doors);
+    if (sig === localStorage.getItem('doorSig')) return true;
+    try {
+      const r = await fetch(SRV + '/v1/doors/' + devId(), { method: 'PUT', headers: { Authorization: 'Bearer ' + srvKey(), 'Content-Type': 'application/json' }, body: JSON.stringify({ doors }) });
+      if (!r.ok) { doorPushOff = Date.now() + 3600000; return false; } // 아직 등록 전(첫 기록 조각이 가기 전)이면 한 시간 뒤 다시
+      lsSet('doorSig', sig); return true;
+    } catch (e) { doorPushOff = Date.now() + 600000; return false; }
+  },
+  // 지도 화면 안의 '다른 라이더' 입구 노트 (서버가 가까운 것끼리 합쳐 줌)
+  pull: async (s, w, n, e) => {
+    if (!srvOn() || Date.now() < doorPullOff) return [];
+    try {
+      const r = await fetch(SRV + '/v1/doors/' + devId() + '?bbox=' + [s, w, n, e].map(x => x.toFixed(4)).join(','), { headers: { Authorization: 'Bearer ' + srvKey() } });
+      if (!r.ok) { doorPullOff = Date.now() + 1800000; return []; }
+      return ((await r.json()).doors || []).filter(d => typeof d.lat === 'number' && typeof d.lon === 'number');
+    } catch (e) { doorPullOff = Date.now() + 300000; return []; }
+  }
+};
+async function doorPullView() {
+  if (!map || !doorMapOn() || !srvOn() || map.getZoom() < 16) { if (doorOthers.length && map && map.getZoom() < 16) { doorOthers = []; doorPullKey = ''; if (layer) drawDoors(layer, []); } return; }
+  const c = map.getCenter(), key = c.lat.toFixed(2) + ',' + c.lng.toFixed(2);
+  if (key === doorPullKey) return;
+  doorPullKey = key;
+  const la = Math.round(c.lat * 100) / 100, lo = Math.round(c.lng * 100) / 100; // 0.02도 칸(약 2km)
+  doorOthers = await doorStore.pull(la - 0.02, lo - 0.02, la + 0.02, lo + 0.02);
+  if (layer) drawDoors(layer, []);
+}
 function doorSave() { lsSet(DOOR_KEY, JSON.stringify(doorBookMem)); }
 /* 끝난 방문만 넣는다. 기록 중이면 지금 진행 중인 방문(운행 끝으로 잡힌 것)은 빼고 */
 function doorFeed(V) {
@@ -1981,6 +2014,12 @@ function drawDoors(layer, ll) {
     const html = one ? DOOR_SVG : DOOR_SVG + '<em>' + (tot > 99 ? '99+' : tot) + '</em>';
     L.marker([g.lat, g.lon], { icon: L.divIcon({ className: 'dIco' + (lostAny ? ' lost' : '') + (one ? '' : ' grp'), html, iconSize: [30, 30] }) }).bindPopup(pop).addTo(doorLayer);
     if (g.list.some(x => doorFocus === x.id)) { const f = g.list.find(x => doorFocus === x.id); if (f.plat != null) ll.push([f.plat, f.plon]); ll.push([g.lat, g.lon]); }
+  }
+  if (near || (map && map.getZoom() >= 16)) {
+    for (const d of doorOthers) {
+      const pop = '<b>다른 라이더가 알려 준 입구</b><br>' + (d.riders > 1 ? d.riders + '명이 ' : '') + d.n + '번 다녀간 곳' + (d.lost ? ' · 헤매기 쉬워요' + (d.lostMin ? ' (약 ' + d.lostMin + '분)' : '') : '') + (d.walkM != null && d.dir ? '<br><span class="mut">세운 곳에서 ' + esc(d.dir) + ' 약 ' + Math.round(d.walkM) + 'm</span>' : '') + (d.month ? '<br><span class="mut">' + esc(d.month) + '</span>' : '');
+      L.marker([d.lat, d.lon], { icon: L.divIcon({ className: 'dIco oth', html: DOOR_SVG, iconSize: [30, 30] }) }).bindPopup(pop).addTo(doorLayer);
+    }
   }
   return b.doors.length;
 }
@@ -2722,6 +2761,8 @@ $('#liveRepo').value = localStorage.getItem('liveRepo') || '';
 $('#liveTok').value = localStorage.getItem('liveTok') ? '저장됨 (바꾸려면 새 토큰 붙여넣기)' : '';
 liveSet(liveOn() ? '켜짐 — 운행 중 1분마다 전송' : '꺼짐');
 $('#liveSave').onclick = () => { const r = $('#liveRepo').value.trim(), t = $('#liveTok').value.trim(); if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return toast('저장소를 "아이디/이름"으로 적어 주세요.'); if (t && !t.startsWith('저장됨')) lsSet('liveTok', t); if (!localStorage.getItem('liveTok')) return toast('토큰을 붙여 넣어 주세요.'); lsSet('liveRepo', r); $('#liveTok').value = '저장됨 (바꾸려면 새 토큰 붙여넣기)'; liveSet('켜짐 — 운행 중 1분마다 전송'); liveSend(false); toast('켰어요.'); };
+// 입구 노트 올리기: 내용이 바뀌었을 때만, 5분마다 확인 (전송 동의가 있고 서버 켜짐일 때만)
+setInterval(() => { doorStore.push(); }, 300000); setTimeout(() => doorStore.push(), 25000);
 const srvPaint = () => { const b = $('#srvToggle'); if (b) b.textContent = localStorage.getItem('srvOn') !== '0' ? '새 서버로 보내기 끄기' : '새 서버로 보내기 켜기'; };
 srvPaint();
 if ($('#srvToggle')) $('#srvToggle').onclick = () => {
