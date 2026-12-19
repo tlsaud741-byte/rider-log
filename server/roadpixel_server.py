@@ -56,8 +56,22 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(b)))
+        self.cors()
         self.end_headers()
         self.wfile.write(b)
+
+    def cors(self):
+        # 앱 화면(웹뷰·브라우저)이 직접 부를 수 있게. 쿠키가 아니라 Bearer 키로 인증하므로 * 로 열어도 안전
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+        self.send_header('Access-Control-Allow-Methods', 'GET, PUT, DELETE, OPTIONS')
+        self.send_header('Access-Control-Max-Age', '86400')
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.cors()
+        self.send_header('Content-Length', '0')
+        self.end_headers()
 
     def drain(self, n):
         try:
