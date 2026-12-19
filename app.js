@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 22, APP_BUILD = 0;
+const APP_VER = 23, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2401,6 +2401,7 @@ function show(t, g) {
   const nt = UI2() && (t === 'shop' || t === 'data') ? 'all' : t;
   $$('nav button').forEach(b => { const on = b.dataset.t === nt; b.classList.toggle('sel', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $$('section.tab').forEach(s => s.classList.toggle('show', s.id === 't-' + t));
+  navDotMove();
   window.scrollTo(0, 0);
   if (t === 'map') { $('#mapDate').value = today(); renderMap(); meStart(); if (S.fix && Date.now() - S.fix.t < 120000) meSet(S.fix); } else meStop();
   if (t === 'inc' || t === 'home') renderIncome(); if (t === 'data') { renderStorage(); paintBbExtra(); paintDoorCard(); } if (t === 'shop') renderShop().catch(() => { $('#shopList').innerHTML = '<p class="mut">목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });
@@ -2876,5 +2877,81 @@ $('#vwKeyDel').onclick = () => { localStorage.removeItem('vwKey'); sessionStorag
   setInterval(() => { if (!document.hidden && stars.some(s => s.tw)) draw(performance.now()); }, 250);
   window.__stars = { redraw: () => { scanBig(); draw(performance.now()); } };
 }
+
+/* ---------- 점 공 (thinking-orbs 엔진 · MIT) + 아래 탭 점 ---------- */
+const ORB_LIME = [200, 254, 60], ORB_GRAY = [140, 150, 135];
+const ORB_ST = {
+  rec: { idle: { sp: .18, al: .72, dot: .85, gray: 0, glow: .35 }, on: { sp: 1, al: 1, dot: 1.12, gray: 0, glow: 1 }, paused: { sp: 0, al: .72, dot: .9, gray: 1, glow: 0 } },
+  tab: { idle: { sp: 0, al: .72, dot: 1, gray: 1, glow: 0 }, on: { sp: 1, al: 1, dot: 1, gray: 0, glow: .8 }, paused: { sp: 0, al: .72, dot: 1, gray: 1, glow: 0 } }
+};
+const ORBS = [];
+function orbReady() { return window.ThinkingOrbs && ThinkingOrbs.MODE_FRAMES; }
+function addOrb(sel, cfg) {
+  const cv = $(sel); if (!cv || !orbReady()) return;
+  const base = ThinkingOrbs.resolvePreset('solving', 64);
+  ORBS.push({ cv, ctx: cv.getContext('2d'), cfg, fn: ThinkingOrbs.MODE_FRAMES[base.mode], opts: { ...base.opts, latRings: cfg.lat, lonDensity: cfg.lon, moveCount: cfg.move }, speed: base.speed * .7, t: .6, key: '', from: null, to: null, t0: 0, dur: 600, cur: { ...ORB_ST[cfg.kind].idle } });
+}
+const ssm = x => x * x * (3 - 2 * x);
+function orbParams(o, now) {
+  const k = !S.rec ? 'idle' : S.paused ? 'paused' : 'on';
+  if (k !== o.key) { o.from = { ...o.cur }; o.to = ORB_ST[o.cfg.kind][k]; o.t0 = now; o.dur = k === 'paused' ? 1600 : 600; o.key = k; }
+  const e = ssm(Math.min(1, (now - o.t0) / o.dur));
+  for (const p in o.to) o.cur[p] = o.from[p] + (o.to[p] - o.from[p]) * e;
+  return o.cur;
+}
+function orbRR(ctx, x, y, w, r) { if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, w, r); ctx.fill(); } else ctx.fillRect(x, y, w, w); }
+function drawOrb(o, now, dt, reduce) {
+  const cv = o.cv, w = cv.clientWidth; if (!w) return;
+  const dpr = Math.min(3, window.devicePixelRatio || 1), px = Math.round(w * dpr);
+  if (cv.width !== px) { cv.width = px; cv.height = px; }
+  const c = orbParams(o, now), ctx = o.ctx, S0 = 300, k = px / S0;
+  if (!reduce) o.t += dt * o.speed * c.sp;
+  const fr = o.fn(S0, o.t, o.opts);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, px, px);
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  const m = o.cfg.dotMul * c.dot, cx = S0 / 2;
+  if (c.glow > .01) {
+    const g = ctx.createRadialGradient(cx, cx, 0, cx, cx, 140);
+    g.addColorStop(0, 'rgba(200,254,60,' + (.26 * c.glow).toFixed(3) + ')'); g.addColorStop(.6, 'rgba(200,254,60,' + (.1 * c.glow).toFixed(3) + ')'); g.addColorStop(1, 'rgba(200,254,60,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S0, S0);
+  }
+  const rgb = ORB_LIME.map((v, i) => Math.round(v + (ORB_GRAY[i] - v) * c.gray)).join(',');
+  for (const d of fr.dots) {
+    const a = Math.min(1, (d.a == null ? 1 : d.a) * (.32 + .68 * (1 - d.white)) * 1.35) * c.al;
+    if (a < .02) continue;
+    const half = d.r * 1.25 * m;
+    ctx.fillStyle = 'rgba(' + rgb + ',' + a.toFixed(3) + ')';
+    orbRR(ctx, d.x - half, d.y - half, half * 2, half * .9);
+  }
+  if (o.cfg.label) {
+    const g = ctx.createRadialGradient(cx, cx, 0, cx, cx, 66);
+    g.addColorStop(0, 'rgba(5,8,20,.82)'); g.addColorStop(1, 'rgba(5,8,20,0)');
+    ctx.fillStyle = g; ctx.fillRect(cx - 66, cx - 66, 132, 132);
+    ctx.fillStyle = '#F2FFD6'; ctx.font = '800 30px Pretendard,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('REC', cx, cx + 1);
+  }
+}
+let orbLast = 0, orbRaf = 0;
+function orbLoop(now) {
+  orbRaf = requestAnimationFrame(orbLoop);
+  if (now - orbLast < 30) return;
+  const dt = Math.min(.1, (now - orbLast) / 1000); orbLast = now;
+  const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+  for (const o of ORBS) drawOrb(o, now, dt, reduce);
+}
+function orbStart() { if (!orbRaf && ORBS.length) { orbLast = performance.now(); orbRaf = requestAnimationFrame(orbLoop); } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(orbRaf); orbRaf = 0; } else orbStart(); });
+function navDotMove() {
+  const d = $('#navDot'), b = $('nav button.sel'), n = $('#nav'); if (!d || !b) return;
+  const r = b.getBoundingClientRect(), nr = n.getBoundingClientRect();
+  if (!r.width) return;
+  d.style.transform = 'translateX(' + (r.left - nr.left + r.width / 2 - d.offsetWidth / 2).toFixed(1) + 'px)';
+}
+addOrb('.orbR', { kind: 'rec', lat: 12, lon: 31, move: 6, dotMul: 1, label: true });
+addOrb('.orbT', { kind: 'tab', lat: 8, lon: 22, move: 6, dotMul: 1.15, label: false });
+orbStart();
+navDotMove(); setTimeout(() => { navDotMove(); const d = $('#navDot'); if (d) d.classList.add('go'); }, 60);
+window.addEventListener('resize', navDotMove);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(navDotMove);
 
 }

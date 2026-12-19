@@ -968,6 +968,24 @@ body{background:linear-gradient(180deg,#0D1021 0%,#0A0D1A 45%,#090B13 100%) fixe
 nav{background:rgba(12,15,28,.88)!important;-webkit-backdrop-filter:blur(20px) saturate(1.1)!important;backdrop-filter:blur(20px) saturate(1.1)!important;border-top:1px solid rgba(255,255,255,.06)!important}
 header{background:#0D1021!important}
 .readTag{margin:6px 0 4px;font-size:13px;color:var(--lime)}
+
+/* 최종 디자인: 점 공 REC 버튼 · 운행 탭 · 아래 탭 (기준 720px 폭, 1단위 = --u) */
+:root{--u:calc(min(100vw,480px)/720)}
+#recBtn{width:calc(300*var(--u));background:none;box-shadow:none;margin:0 0 4px;border-radius:50%;animation:none!important;opacity:1!important}
+#recBtn.on{animation:none}
+#recBtn:active{transform:scale(.97)}
+#recBtn::after{inset:calc(300*var(--u)*.14)}
+.orbR{display:block;width:100%;height:100%;pointer-events:none}
+nav button{justify-content:flex-end;color:#9E998F;font-weight:500;font-size:max(11px,calc(20*var(--u)));padding:6px 2px 16px;gap:4px}
+nav button.sel{color:#FFFBF2;font-weight:700}
+body.is-rec nav .recC span{color:inherit}
+nav .recC,nav .recC.sel{overflow:visible}
+nav .recC{color:#9E998F}
+nav .recC.sel{color:#FFFBF2}
+.orbT{display:block;width:calc(112*var(--u));height:calc(112*var(--u));margin-top:calc(-22*var(--u));pointer-events:none}
+#navDot{position:absolute;left:0;bottom:calc(env(safe-area-inset-bottom) + 7px);width:max(5px,calc(9*var(--u)));height:max(5px,calc(9*var(--u)));border-radius:45%;background:#C8FE3C;pointer-events:none;transition:none}
+#navDot.go{transition:transform .55s var(--spring)}
+@media(prefers-reduced-motion:reduce){#navDot.go{transition:none}}
 </style>
 </head>
 <body>
@@ -1079,7 +1097,7 @@ header{background:#0D1021!important}
   <div class="cell time"><span>시간</span><b id="nTime">0:00:00</b></div>
  </div>
  <div class="recStage">
-  <button id="recBtn" type="button" aria-label="기록 시작" aria-pressed="false"><span class="recCore">REC</span></button>
+  <button id="recBtn" type="button" aria-label="기록 시작" aria-pressed="false"><canvas class="orbR" aria-hidden="true"></canvas></button>
   <p class="recHint" id="recHint">눌러서 기록을 시작해요</p>
   <button id="pauseBtn" class="pauseBtn" type="button" hidden aria-pressed="false"><svg class="ic"><use href="#i-pause"/></svg><span>일시정지</span></button>
  </div>
@@ -1378,7 +1396,7 @@ header{background:#0D1021!important}
   <details class="fold"><summary>자료는 어디에 저장되나요</summary>
    <p class="sub">이 휴대폰 안에만 저장돼요. ‘1분 실시간 전송’에 동의하고 연결 정보를 넣은 경우에만 운행 중 기록을 밖으로 보내요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 있어요.</p></details>
   </div>
-  <p class="sub small">지도 © <a href="https://www.vworld.kr">브이월드</a>(국토교통부) · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 · 글꼴 <a href="https://github.com/orioncactus/pretendard" target="_blank" rel="noopener">Pretendard</a> (SIL OFL 1.1) · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
+  <p class="sub small">지도 © <a href="https://www.vworld.kr">브이월드</a>(국토교통부) · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 · 점 공 <a href="https://www.npmjs.com/package/thinking-orbs" target="_blank" rel="noopener">thinking-orbs</a> (MIT) · 글꼴 <a href="https://github.com/orioncactus/pretendard" target="_blank" rel="noopener">Pretendard</a> (SIL OFL 1.1) · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
  </div>
 </section>
 </main>
@@ -1386,9 +1404,10 @@ header{background:#0D1021!important}
 <nav id="nav">
  <button data-t="home" type="button" class="sel" aria-current="page"><svg class="ic"><use href="#i-home"/></svg><span>홈</span></button>
  <button data-t="inc" type="button"><svg class="ic"><use href="#i-wallet"/></svg><span>정산</span></button>
- <button data-t="rec" class="recC" type="button" aria-label="운행 화면"><i class="recDot" aria-hidden="true"><svg class="ic"><use href="#i-gauge"/></svg></i><span id="navRecLbl">운행</span></button>
+ <button data-t="rec" class="recC" type="button" aria-label="운행 화면"><canvas class="orbT" aria-hidden="true"></canvas><span id="navRecLbl">운행</span></button>
  <button data-t="map" type="button"><svg class="ic"><use href="#i-map"/></svg><span>지도</span></button>
  <button data-t="all" type="button"><svg class="ic"><use href="#i-gear"/></svg><span>설정</span></button>
+ <i id="navDot" aria-hidden="true"></i>
 </nav>
 
 <button type="button" class="liveDock" id="liveDock" hidden><i aria-hidden="true"></i><b>운행 중</b><span id="ldTime">0:00:00</span><span id="ldKm">0.0 km</span><em>보기</em></button>
@@ -1543,6 +1562,7 @@ header{background:#0D1021!important}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="h3.js"></script>
+<script src="orb.js"></script>
 <script src="hazard.js"></script>
 <script src="shot.js"></script>
 <script src="rules.js"></script>
