@@ -130,7 +130,7 @@ jobs:
           gh release delete app --yes --cleanup-tag || true
           gh release create app golmok.apk --title "라이더월렛 안드로이드 앱" --notes "휴대폰에서 golmok.apk 를 눌러 내려받고 설치하세요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
       - name: 시험판 다운로드 주소에 올리기 (main이 아닌 가지)
-        if: github.ref != 'refs/heads/main' && github.event_name != 'pull_request' && env.SIGNED == '1'
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/newkey' && github.event_name != 'pull_request' && env.SIGNED == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
