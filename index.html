@@ -1521,6 +1521,16 @@ body.is-paused .recHint{color:var(--mut)}
  <button class="full danger" id="eDel" type="button">이 내역 지우기</button>
 </div></div>
 
+<div class="sheet" id="costSheet"><div class="in">
+ <div class="sheetHd"><h2 id="kTitle">비용 고치기</h2><button type="button" id="kClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+ <div class="row"><div><label for="kCat">항목</label><select id="kCat"></select></div>
+ <div><label for="kAmt">금액(원)</label><input type="number" inputmode="numeric" id="kAmt" min="0"></div></div>
+ <div class="row"><div><label for="kDate">날짜</label><input type="date" id="kDate"></div>
+ <div><label for="kMemo">메모</label><input id="kMemo" placeholder="예: 주유소 이름"></div></div>
+ <button class="pri full" id="kSave" type="button" style="margin-top:12px">저장</button>
+ <button class="full danger" id="kDel" type="button">이 비용 지우기</button>
+</div></div>
+
 <div class="sheet" id="askSheet"><div class="in">
  <h2 id="askT"></h2><p id="askB" style="white-space:pre-line"></p>
  <input id="askIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>

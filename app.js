@@ -977,6 +977,12 @@ async function renderStl() {
     h += lst.length ? lst.map(([x, m]) => '<button type="button" class="monRow" data-act="gom" data-m="' + m + '"><span class="dn">' + String(y).slice(2) + '년 ' + pad(m + 1) + '월</span><b>' + won(x.a + x.p) + '원</b><span>' + x.c + '건 (' + won(x.c ? (x.a + x.p) / x.c : 0) + ')</span></button>').join('') : '<p class="mut">이 해에는 적은 수입이 없어요.</p>';
   }
   h += det + '</div>';
+  { // 비용 내역: 이 기간에 적은 비용을 한 줄씩. 눌러서 고치기·지우기 (돈 정보라 서버로 안 나간다)
+    const ka = kOf(a), kb = kOf(b), cl = rows.filter(r => r.kind === 'cost' && (r.day || dayKey(r.t)) >= ka && (r.day || dayKey(r.t)) <= kb).sort((x, y) => (y.t || 0) - (x.t || 0) || y.id - x.id), ct = cl.reduce((s, r) => s + (r.amt || 0), 0);
+    h += '<div class="stlSub stlCost"><h3>비용' + (ct ? ' <b class="neg">−' + won(ct) + '원</b>' : '') + '</h3>' +
+      (cl.length ? '<p class="mut eHint">적은 비용 (눌러서 고치기)</p>' + cl.slice(0, 60).map(r => { stlRows[r.id] = r; const dk = r.day || dayKey(r.t); return '<button type="button" class="eRow cRow" data-act="cedit" data-id="' + r.id + '"><span class="n">' + esc(r.plat) + '</span><b class="neg">−' + won(r.amt || 0) + '원</b><span>' + (+dk.slice(5, 7)) + '월 ' + (+dk.slice(8, 10)) + '일' + (r.memo ? ' · ' + esc(r.memo) : '') + '</span><em>고치기 ›</em></button>'; }).join('') : '<p class="mut">이 기간에 적은 비용이 없어요.</p>') +
+      '<div class="row eBtns"><button type="button" data-act="cadd">비용 적기</button></div></div>';
+  }
   if (stlP !== 'day') h += '<details class="stlMore"' + (stlP === 'week' ? ' open' : '') + '><summary>' + (stlP === 'week' ? '앱별 이번 주 정산' : '공제·지급 자세히') + '</summary>' + (stlP === 'week' && Object.keys(o.byP).length ? Object.entries(o.byP).map(([p, v]) => '<h3 class="stlH"><i class="dot" style="background:' + pcol(p) + '"></i>' + esc(p) + '</h3>' + stlDetail({ a: v.a, p: v.p, c: v.c, days: Object.keys(map).filter(k => k >= kOf(a) && k <= kOf(b) && map[k].byP[p] && map[k].byP[p].a + map[k].byP[p].p > 0).length })).join('') : stlDetail(o)) + '</details>';
   else h += '<details class="stlMore"><summary>공제·지급 자세히</summary>' + stlDetail(o) + '</details>';
   box.innerHTML = h;
@@ -993,6 +999,8 @@ $('#stl').addEventListener('click', e => {
     else if (a === 'sel') stlSel = stlSel === t.dataset.k ? '' : t.dataset.k;
     else if (a === 'day') { const s = stlSpan(); stlP = 'day'; stlOff = Math.round((dayStart(t.dataset.k) - s.base.getTime()) / 864e5); stlSel = ''; localStorage.setItem('stlP', stlP); }
     else if (a === 'edit') { openEdit(stlRows[t.dataset.id]); return; }
+    else if (a === 'cedit') { openCost(stlRows[t.dataset.id]); return; }
+    else if (a === 'cadd') { openCost(null); return; }
     else if (a === 'add') { $('#iDate').value = t.dataset.k; openAdd(); return; }
     else if (a === 'map') { $('#mapDate').value = t.dataset.k; show('map'); return; }
     else if (a === 'gom') { const s = stlSpan(); stlOff = (s.a.getFullYear() - s.base.getFullYear()) * 12 + Number(t.dataset.m) - s.base.getMonth(); stlP = 'month'; stlSel = ''; localStorage.setItem('stlP', stlP); }
@@ -1022,6 +1030,32 @@ function openEdit(r) {
   $('#eDel').onclick = async () => {
     const r = editRow; if (!r) return;
     if (!(await ask('이 내역을 지울까요?', '되돌릴 수 없어요.'))) return;
+    await del('income', r.id); cl(); toast('지웠어요.'); renderIncome(); renderToday().catch(() => { });
+  };
+}
+/* 비용 한 줄 고치기·지우기·새로 적기 (income 저장소에 kind:'cost' 로 같은 id 덮어쓰기) */
+let costRow = null;
+const COST_CATS = ['기름값', '오토바이 렌트·리스', '보험(유상운송 등)', '수리·정비', '통신비', '식비', '기타'];
+function openCost(r) {
+  costRow = r || null;
+  const cats = !r || COST_CATS.includes(r.plat) ? COST_CATS : [r.plat, ...COST_CATS];
+  $('#kCat').innerHTML = cats.map(c => '<option' + (r && c === r.plat ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
+  $('#kAmt').value = r ? r.amt || '' : ''; $('#kDate').value = r ? (r.day || dayKey(r.t)) : today(); $('#kMemo').value = r ? r.memo || '' : '';
+  $('#kTitle').textContent = r ? '비용 고치기' : '비용 적기'; $('#kDel').hidden = !r;
+  $('#costSheet').classList.add('show');
+}
+{ const sh = $('#costSheet'), cl = () => { sh.classList.remove('show'); costRow = null; };
+  $('#kClose').onclick = cl; sh.onclick = e => { if (e.target === sh) cl(); };
+  $('#kSave').onclick = async () => {
+    const amt = Number($('#kAmt').value); if (!amt || amt < 0) { toast('금액을 적어 주세요. 없앨 거면 "이 비용 지우기"를 누르세요.'); return; }
+    const k = $('#kDate').value || today(); if (k > today()) { toast('앞으로 올 날짜에는 넣을 수 없어요.'); return; }
+    const base = costRow || { kind: 'cost', cnt: 0, promo: 0 };
+    await put('income', { ...base, kind: 'cost', plat: $('#kCat').value, amt, memo: $('#kMemo').value.trim(), day: k, t: costRow && k === costRow.day ? costRow.t : tOf(k) });
+    const was = !!costRow; cl(); toast(was ? '고쳤어요.' : '비용을 저장했어요.'); renderIncome(); renderToday().catch(() => { });
+  };
+  $('#kDel').onclick = async () => {
+    const r = costRow; if (!r) return;
+    if (!(await ask('이 비용을 지울까요?', '되돌릴 수 없어요.'))) return;
     await del('income', r.id); cl(); toast('지웠어요.'); renderIncome(); renderToday().catch(() => { });
   };
 }
@@ -2713,7 +2747,7 @@ function navDir(a, b) {
 /* 뒤로가기: 폰의 뒤로가기를 눌러 한 단계씩 올라온다(창 → 안쪽 화면 → 홈). 홈에서만 앱이 내려간다.
    원리: 화면이 한 단계 깊어질 때마다 기록 한 칸을 쌓고(pushState), 뒤로가기가 오면 한 칸 줄이며 그 단계를 닫는다. */
 const NAV = { D: 0, skip: false };
-const SHEET_CLOSE = { rptSheet: '#rClose', chkSheet: '#chkStop', stopSheet: '#sCancel', bragSheet: '#bgClose', editSheet: '#eClose', addSheet: '#addClose', askSheet: '#askNo', helpSheet: '#helpOk' };
+const SHEET_CLOSE = { rptSheet: '#rClose', chkSheet: '#chkStop', stopSheet: '#sCancel', bragSheet: '#bgClose', editSheet: '#eClose', costSheet: '#kClose', addSheet: '#addClose', askSheet: '#askNo', helpSheet: '#helpOk' };
 const sheetsOpen = () => $$('.sheet.show');
 function navWant() {
   let d = tabDepth(curTab) + sheetsOpen().length;
