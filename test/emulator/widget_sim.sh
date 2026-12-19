@@ -81,8 +81,8 @@ PY
   shot w05-after-add-$tag
   if [ "$edge" = 1 ]; then
     # 막 놓은 위젯의 아래 손잡이를 끌어 4x4 로 키운다 (크기를 바꿔도 그림이 맞게 다시 그려지는지도 본다)
-    local B; B=$(find_ui "라이더월렛 위젯"); echo "(놓은 위젯 칸: $B)" >> "$LOG"
-    if [ -n "$B" ]; then set -- $B; adb shell input swipe $1 $(( $6 + 2 )) $1 $(( $6 + 780 )) 900; sleep 3; shot w05b-resized-$tag; fi
+    # 막 놓은 위젯은 선택 상태라 화면 목록에 안 잡힌다: 지난 시험에서 본 위치(화면 높이의 46.9%)의 아래 손잡이를 끈다
+    adb shell input swipe $((SW/2)) $((SH*469/1000)) $((SW/2)) $((SH*469/1000 + 780)) 900; sleep 3; shot w05b-resized-$tag
   fi
 }
 add_widget 0 28 small
