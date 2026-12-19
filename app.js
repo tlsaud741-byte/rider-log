@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 34, APP_BUILD = 0;
+const APP_VER = 35, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -892,9 +892,9 @@ function stlDetail(o) {
   const g = o.a + o.p, de = stlDed(g), u = o.c ? Math.round(g / o.c) : 0;
   const r = (l, v, c = '') => '<div class="' + c + '"><span>' + l + '</span><b>' + v + '</b></div>';
   return '<div class="stlDet"><div>' + r('총 수입', won(g) + '원') + r('일반 배달료', won(o.a) + '원') + r('미션·프로모', won(o.p) + '원') + r('배달건수', o.c + '건') + r('배달단가', won(u) + '원') + r('하루 평균', o.days ? won(g / o.days) + '원' : '–') + '</div><div>' +
-    r('원천세', won(de.tax) + '원') + (de.ins ? r('고용·산재보험', won(de.ins) + '원') : '') + (de.fee ? r('기타 수수료', won(de.fee) + '원') : '') + r('공제합계', won(de.sum) + '원', 'neg') + r('지급예정', won(de.pay) + '원', 'pay') + '</div></div>';
+    r('원천세', won(de.tax) + '원') + (de.ins ? r('고용·산재보험', won(de.ins) + '원') : '') + (de.fee ? r('기타 수수료', won(de.fee) + '원') : '') + r('공제합계', won(de.sum) + '원', 'neg') + r('지급예정', won(de.pay) + '원', 'pay') + (stlCostTot && !o.perApp ? r('내 비용', '−' + won(stlCostTot) + '원', 'neg') + r('실수령 예상', won(de.pay - stlCostTot) + '원', 'pay') : '') + '</div></div>';
 }
-let stlRows = {}, stlSweepAt = 0;
+let stlRows = {}, stlSweepAt = 0, stlCostTot = 0;
 function stlDayBox(k, x, td) {
   const pd = new Date(dayStart(k));
   let h = '<div class="stlPop"><h3>' + (pd.getMonth() + 1) + '월 ' + pd.getDate() + '일 (' + DOW[pd.getDay()] + ')</h3>';
@@ -921,6 +921,8 @@ async function renderStl() {
     x.a += r.amt || 0; x.p += r.promo || 0; x.c += r.cnt || 0; q.a += r.amt || 0; q.p += r.promo || 0; q.c += r.cnt || 0; x.list.push(r);
   }
   const o = stlAgg(map, a, b), g = o.a + o.p, de = stlDed(g), d = D();
+  const cList = rows.filter(r => r.kind === 'cost' && (r.day || dayKey(r.t)) >= kOf(a) && (r.day || dayKey(r.t)) <= kOf(b)).sort((x, y) => (y.t || 0) - (x.t || 0) || y.id - x.id), cTot = cList.reduce((s, r) => s + (r.amt || 0), 0);
+  stlCostTot = cTot;
   let ms = 0, dist = 0; const tdays = {}; for (const t of trips) { const tm = (t.end || Date.now()) - t.t; ms += tm; dist += t.dist || 0; const q = tdays[dayKey(t.t)] ||= { n: 0, ms: 0, dist: 0 }; q.n++; q.ms += tm; q.dist += t.dist || 0; }
   stlRows = {};
   const gWeek = num(localStorage.getItem('gWeek'), 0);
@@ -932,7 +934,7 @@ async function renderStl() {
   const stlFChips = () => '<div class="stlF" id="stlF">' + [['all', '전체'], ['배민', '배민'], ['쿠팡이츠', '쿠팡']].map(([f, l]) => '<button type="button" data-f="' + f + '"' + (stlF === f ? ' class="sel"' : '') + '>' + l + '</button>').join('') + '</div>';
   // 첫 화면은 큰 숫자 하나. 나머지(건당·일반/미션·앱별)는 아래 '요약'으로 내린다
   let h = '<div class="stlHero"><span class="hl">' + ({ day: '오늘', week: '이번 주', month: '이번 달', year: '올해' }[stlP]) + (stlOff ? ' 기간' : '') + ' 수입</span><b>' + won(g) + '<small>원</small></b>' +
-    '<div class="hs"><span>' + o.c + '건' + (o.c ? ' · 건당 ' + won(u) + '원' : '') + '</span>' + (de.sum > 0 ? '<span>공제 −' + won(de.sum) + '</span>' : '') + '<span class="pay">실수령 ' + won(de.pay) + '</span></div></div>' + stlFChips();
+    '<div class="hs"><span>' + o.c + '건' + (o.c ? ' · 건당 ' + won(u) + '원' : '') + '</span>' + (de.sum > 0 ? '<span>공제 −' + won(de.sum) + '</span>' : '') + (cTot ? '<span>비용 −' + won(cTot) + '</span>' : '') + '<span class="pay">실수령 ' + won(de.pay - cTot) + '</span></div></div>' + stlFChips();
   let det = '<div class="stlSub"><h3>요약</h3>' +
     '<div class="fin"><span>최종 평균 건당</span><b>' + (o.c ? won(g / o.c) : '–') + '<small>원</small></b>' + (o.c ? '<em>실수령 기준 ' + won(de.pay / o.c) + '원</em>' : '') + '</div>' +
     '<div class="split"><div><span>일반 배달료</span><b>' + won(o.a) + '원</b><small>' + (o.c ? '건당 ' + won(o.a / o.c) : '–') + '</small></div><div class="ms"><span>미션·프로모션</span><b>' + won(o.p) + '원</b><small>' + (o.c ? '건당 ' + won(o.p / o.c) : '–') + '</small></div></div>' +
@@ -978,12 +980,12 @@ async function renderStl() {
   }
   h += det + '</div>';
   { // 비용 내역: 이 기간에 적은 비용을 한 줄씩. 눌러서 고치기·지우기 (돈 정보라 서버로 안 나간다)
-    const ka = kOf(a), kb = kOf(b), cl = rows.filter(r => r.kind === 'cost' && (r.day || dayKey(r.t)) >= ka && (r.day || dayKey(r.t)) <= kb).sort((x, y) => (y.t || 0) - (x.t || 0) || y.id - x.id), ct = cl.reduce((s, r) => s + (r.amt || 0), 0);
+    const cl = cList, ct = cTot;
     h += '<div class="stlSub stlCost"><h3>비용' + (ct ? ' <b class="neg">−' + won(ct) + '원</b>' : '') + '</h3>' +
       (cl.length ? '<p class="mut eHint">적은 비용 (눌러서 고치기)</p>' + cl.slice(0, 60).map(r => { stlRows[r.id] = r; const dk = r.day || dayKey(r.t); return '<button type="button" class="eRow cRow" data-act="cedit" data-id="' + r.id + '"><span class="n">' + esc(r.plat) + '</span><b class="neg">−' + won(r.amt || 0) + '원</b><span>' + (+dk.slice(5, 7)) + '월 ' + (+dk.slice(8, 10)) + '일' + (r.memo ? ' · ' + esc(r.memo) : '') + '</span><em>고치기 ›</em></button>'; }).join('') : '<p class="mut">이 기간에 적은 비용이 없어요.</p>') +
       '<div class="row eBtns"><button type="button" data-act="cadd">비용 적기</button></div></div>';
   }
-  if (stlP !== 'day') h += '<details class="stlMore"' + (stlP === 'week' ? ' open' : '') + '><summary>' + (stlP === 'week' ? '앱별 이번 주 정산' : '공제·지급 자세히') + '</summary>' + (stlP === 'week' && Object.keys(o.byP).length ? Object.entries(o.byP).map(([p, v]) => '<h3 class="stlH"><i class="dot" style="background:' + pcol(p) + '"></i>' + esc(p) + '</h3>' + stlDetail({ a: v.a, p: v.p, c: v.c, days: Object.keys(map).filter(k => k >= kOf(a) && k <= kOf(b) && map[k].byP[p] && map[k].byP[p].a + map[k].byP[p].p > 0).length })).join('') : stlDetail(o)) + '</details>';
+  if (stlP !== 'day') h += '<details class="stlMore"' + (stlP === 'week' ? ' open' : '') + '><summary>' + (stlP === 'week' ? '앱별 이번 주 정산' : '공제·지급 자세히') + '</summary>' + (stlP === 'week' && Object.keys(o.byP).length ? Object.entries(o.byP).map(([p, v]) => '<h3 class="stlH"><i class="dot" style="background:' + pcol(p) + '"></i>' + esc(p) + '</h3>' + stlDetail({ perApp: 1, a: v.a, p: v.p, c: v.c, days: Object.keys(map).filter(k => k >= kOf(a) && k <= kOf(b) && map[k].byP[p] && map[k].byP[p].a + map[k].byP[p].p > 0).length })).join('') : stlDetail(o)) + '</details>';
   else h += '<details class="stlMore"><summary>공제·지급 자세히</summary>' + stlDetail(o) + '</details>';
   box.innerHTML = h;
   if (Date.now() - stlSweepAt > 6e5) { stlSweepAt = Date.now(); wxSweep().then(n => { if (n) renderStl(); }).catch(() => { }); }
