@@ -24,7 +24,7 @@ adb logcat -c 2>/dev/null; adb logcat -v time -b main,system,crash > "$OUT/.logc
 LCAT=$!
 diag_end(){ kill $LCAT 2>/dev/null; tail -4000 "$OUT/.logcat-all.txt" > "$OUT/logcat-tail.txt" 2>/dev/null; rm -f "$OUT/.logcat-all.txt"; }
 trap diag_end EXIT
-for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION RECORD_AUDIO; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
 adb emu geo fix 126.9019 37.5663 2>/dev/null
 adb shell dumpsys deviceidle whitelist +$PKG >/dev/null 2>&1
 
@@ -50,7 +50,6 @@ shot 03-home
 # 아래 탭: 홈 0.10 · 정산 0.30 · 운행 0.50 · 지도 0.70 · 전체 0.90
 tapf 0.30 0.925 "정산" 3; shot 04-inc-top
 # 음성 입력(v45): '수입 넣기' 단추를 꾹 누르면(1.3초) 말로 입력 창이 열리는지. 가상 폰엔 마이크 입력이 없어 '못 들었어요'류 안내가 떠도 정상
-adb shell pm grant $PKG android.permission.RECORD_AUDIO 2>/dev/null
 SZ2=$(size); W2=${SZ2%x*}; H2=${SZ2#*x}; FX=$(python3 -c "print(int($W2*0.82))"); FY=$(python3 -c "print(int($H2*0.145))")
 adb shell input swipe $FX $FY $FX $FY 1300; sleep 3; shot 04a-voice-sheet
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 04a2-voice-closed

@@ -590,7 +590,7 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .chip.sel{background:var(--lime);color:var(--ink-on)}
 .addBtn{min-height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--lime);color:var(--ink-on);display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;position:static;box-shadow:none}
 .addBtn .ic{width:20px;height:20px;stroke-width:2.2}
-.addBtn{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.addBtn,#hAdd{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .addBtn .ic.mic{width:15px;height:15px;opacity:.7;margin-left:-2px}
 .vTip{position:absolute;right:0;top:calc(100% - 6px);z-index:30;max-width:230px;background:var(--lime);color:var(--ink-on);padding:10px 14px;border-radius:14px;font-weight:700;font-size:14px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .vTip small{font-weight:500;opacity:.75}
@@ -1092,6 +1092,7 @@ body.is-paused .recHint{color:var(--mut)}
  <div class="brand">
   <span class="bl"><img src="icon-192.png" alt=""></span>
   <h1 id="hdTitle">라이더월렛</h1>
+  <button type="button" id="hdQ" class="qm" hidden aria-label="수입 넣기 사용법" data-h="‘수입 넣기’ 단추를 한 번 누르면 직접 적어서 넣고, 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 폰에 있는 음성 인식을 쓰고 목소리는 밖으로 안 나가요.">?</button>
  </div>
  <div id="recBadge" class="recBadge" hidden><i></i>기록 중</div>
  <div id="stat"><span class="pill" id="pGps">GPS 대기</span><span class="pill" id="pSen">센서 꺼짐</span></div>
@@ -1113,7 +1114,7 @@ body.is-paused .recHint{color:var(--mut)}
  </div>
  <div class="hQuick">
   <button type="button" class="pri" id="hRide" hidden><svg class="ic"><use href="#i-gauge"/></svg><span id="hRideLbl">운행 시작</span></button>
-  <button type="button" id="hAdd"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span></button>
+  <button type="button" id="hAdd" aria-label="수입 넣기. 꾹 누르고 있으면 말로 입력"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span></button>
   <button type="button" id="hBrag"><svg class="ic"><use href="#i-image"/></svg><span>기록 이미지</span></button>
  </div>
  <div class="blk" id="hGoalCard">
@@ -1180,7 +1181,7 @@ body.is-paused .recHint{color:var(--mut)}
 
 <section class="tab show" id="t-inc">
  <div class="pageHead" style="position:relative">
-  <h2 class="pt">정산 <button type="button" class="qm" data-h="‘수입 넣기’ 단추를 한 번 누르면 직접 적어서 넣고, 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 폰에 있는 음성 인식을 쓰고 목소리는 밖으로 안 나가요.">?</button></h2>
+  <h2 class="pt">정산</h2>
   <button type="button" class="addBtn" id="fab" aria-label="수입 넣기. 꾹 누르고 있으면 말로 입력"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span><svg class="ic mic"><use href="#i-mic"/></svg></button>
   <div id="voiceTip" class="vTip" hidden role="status">꾹 누르고 말하면 바로 넣어져요<br><small>예: 쿠팡 13건 4만 원</small></div>
  </div>
@@ -1244,7 +1245,7 @@ body.is-paused .recHint{color:var(--mut)}
  <div class="sheet" id="addSheet"><div class="in">
   <div class="sheetHd"><h2>수입 넣기</h2><button type="button" id="addClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="blk" id="voiceCard">
-   <h3>말로 입력 <button type="button" class="qm" data-h="마이크를 누르고 ‘배민 13건 15,000원, 미션 15,000원’ 처럼 한 번에 말하면 나눠서 넣어 줘요. ‘주유 2만 원’ 같은 비용도 돼요. 폰에 있는 음성 인식을 쓰고, 목소리는 우리 서버로 가지 않아요. 저장 전에 한 번 보여 드려요.">?</button></h3>
+   <h3>말로 입력 <button type="button" class="qm" data-h="‘수입 넣기’ 단추를 한 번 누르면 직접 적어서 넣고, 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 폰에 있는 음성 인식을 쓰고 목소리는 밖으로 안 나가요.">?</button></h3>
    <p class="sub">‘수입 넣기’ 단추를 꾹 누르고 있으면 말로 넣을 수 있어요. 손을 떼면 끝나요.</p>
   </div>
   <div class="blk" id="shotCard">

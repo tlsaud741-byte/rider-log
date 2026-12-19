@@ -789,7 +789,7 @@ function openVoice(listen) {
   $('#vMsg').textContent = NATIVE ? '아래 단추를 누른 채로 말하고, 다 말하면 손을 떼세요.' : '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.';
 }
 // '수입 넣기' 단추: 한 번 누르면 직접 입력, 꾹(0.45초) 누르고 있으면 말로 입력(손 떼면 끝)
-{ const f = $('#fab'); let tm = 0, long = false;
+for (const f of [$('#fab'), $('#hAdd')]) { let tm = 0, long = false;
   f.addEventListener('pointerdown', e => { long = false; clearTimeout(tm); if (!(NATIVE && typeof Android.voiceHold === 'function')) return;
     tm = setTimeout(() => { long = true; try { navigator.vibrate && navigator.vibrate(30); } catch (x) { } openVoice(false); holdStart(e, f); }, 450); });
   const up = e => { clearTimeout(tm); if (long) { holdEnd(e); } };
@@ -3000,6 +3000,7 @@ function paintHead() {
   document.querySelector('header').classList.toggle('inner', inner);
   $('#hdTitle').textContent = curTab === 'data' ? DATA_TITLE[dataG] : curTab === 'shop' ? '용품' : ({ home: '라이더월렛', inc: '정산', rec: '운행', map: '지도', all: '설정' }[curTab] || '라이더월렛');
   document.querySelector('.brand').classList.toggle('noLogo', curTab !== 'home');
+  $('#hdQ').hidden = curTab !== 'inc';
 }
 function navDir(a, b) {
   const x = TAB_ORDER.indexOf(a), y = TAB_ORDER.indexOf(b);
