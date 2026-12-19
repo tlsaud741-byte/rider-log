@@ -1468,7 +1468,7 @@ async function drawBrag(d, o) {
   g.fillStyle = '#090B13'; g.fillRect(0, 0, W, H);
   const T = (txt, x, y, size, col, w = 700, al = 'left') => { g.font = w + ' ' + size + 'px ' + FF; g.fillStyle = col; g.textAlign = al; g.fillText(txt, x, y); return g.measureText(txt).width; };
   const dt = new Date(dayStart(d.k)), wd = '일월화수목금토'[dt.getDay()];
-  T((dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + wd + '요일', 72, 118, 40, '#F4F5F7', 700);
+  T((dt.getMonth() + 1) + '월 ' + dt.getDate() + '일 ' + wd + '요일', 72, 118, 44, '#F4F5F7', 700);
   const segs = o.route ? d.segs.filter(s => s && s.length > 1) : [];
   const up = segs.length ? 0 : -360;
   if (segs.length) {
@@ -1495,11 +1495,13 @@ async function drawBrag(d, o) {
   const hr = y => { g.fillStyle = '#2A2F3C'; g.fillRect(72, y, W - 144, 2); };
   let ly = 1088;
   if (sti) {
-    hr(968);
-    T('계단 ' + sti.steps.toLocaleString('ko-KR') + '칸', 72, 1030, 44, '#F4F5F7', 800);
-    T('오른 높이 ' + sti.rise, W - 72, 1030, 28, '#8E949C', 600, 'right');
-    T(sti.cmp + '만큼 올랐어요!', 72, 1080, 34, '#C6FF3D', 800);
-    ly = 1112;
+    hr(956);
+    T('계단 ' + sti.steps.toLocaleString('ko-KR') + '칸', 72, 1020, 56, '#F4F5F7', 800);
+    T('오른 높이 ' + sti.rise, W - 72, 1020, 30, '#A0A8B8', 600, 'right');
+    const cmpTxt = sti.cmp + (sti.name ? ' 꼭대기까지 올랐어요!' : '만큼 올랐어요!');
+    let cs = 34; g.font = '800 ' + cs + 'px ' + FF; while (cs > 22 && g.measureText(cmpTxt).width > W - 144) { cs--; g.font = '800 ' + cs + 'px ' + FF; }
+    T(cmpTxt, 72, 1076, cs, '#C6FF3D', 800);
+    ly = 1106;
   }
   if (stats.length) {
     hr(ly);
@@ -1507,12 +1509,12 @@ async function drawBrag(d, o) {
     stats.forEach(([v, l], i) => {
       const x = 72 + cw * i + (i ? 28 : 0);
       if (i) { g.fillStyle = '#2A2F3C'; g.fillRect(72 + cw * i, ly + 28, 2, 112); }
-      T(v, x, ly + 86, 48, '#F4F5F7', 800);
-      T(l, x, ly + 128, 26, '#8E949C', 600);
+      T(v, x, ly + 90, 56, '#F4F5F7', 800);
+      T(l, x, ly + 130, 24, '#A0A8B8', 600);
     });
   }
-  T(d.mon + '월 누적 ' + (d.month / 1000).toFixed(1) + 'km', 72, H - 48, 26, '#6E747C', 600);
-  T('라이더월렛', W - 72, H - 48, 26, '#6E747C', 700, 'right');
+  T(d.month >= 1000 ? d.mon + '월 누적 ' + (d.month / 1000).toFixed(1) + 'km' : d.mon + '월 첫 기록', 72, H - 48, 26, '#8E949C', 600);
+  T('라이더월렛', W - 72, H - 48, 26, '#8E949C', 700, 'right');
   return cv;
 }
 let bragSeq = 0;
