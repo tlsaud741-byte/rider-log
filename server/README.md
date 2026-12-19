@@ -18,3 +18,7 @@
 - 서버: SSH 비밀번호·root 로그인 금지(열쇠만), fail2ban(SSH 5번 틀리면 1시간~하루 차단), 보안 업데이트 매일 자동(필요 시 04:30 재시작), systemd 격리(쓰기는 /var/lib/roadpixel 만), 커널 네트워크 기본 방어.
 - 시험: 가짜 요청 25가지 로컬 시험 통과.
 - 보관 기간 2년: 매일 03:30 에 올린 지 730일 지난 기록·영상을 지움 (roadpixel-retention.timer, /opt/roadpixel/retention.sh). 지금 바로 돌려 보기: `sudo systemctl start roadpixel-retention`
+
+## 영상 분석 (install-analyze.sh)
+- 올라온 모자이크 영상을 10분마다 훑어 차·사람·자전거·오토바이·버스·트럭·신호등·정지표지를 찾아 `<영상>.det.json` 으로 저장 (초당 2장, 한 번에 영상 1개, 인터넷 없음).
+- 모델 YOLOX-s (Apache-2.0, 상업 이용 가능), 실행 OpenCV dnn (Apache-2.0). Ultralytics YOLO(AGPL)는 쓰지 않음.
