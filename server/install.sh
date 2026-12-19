@@ -175,6 +175,8 @@ sleep 2
 OK=1
 curl -fsS "https://$DOMAIN/v1/health" >/dev/null && echo "받는 서버: 켜짐" || { echo "받는 서버: 응답 없음"; OK=0; }
 systemctl is-active --quiet fail2ban && echo "공격 IP 자동 차단: 켜짐" || { echo "공격 IP 자동 차단: 꺼짐"; OK=0; }
-[ -f /etc/ssh/sshd_config.d/00-roadpixel.conf ] && sshd -T 2>/dev/null | grep -q '^passwordauthentication no' && echo "SSH 비밀번호 로그인: 막힘" || { echo "SSH 비밀번호 로그인: 확인 필요"; OK=0; }
+SSHT=$(sshd -T 2>&1 || true)
+if [ -f /etc/ssh/sshd_config.d/00-roadpixel.conf ] && grep -qi '^passwordauthentication no' <<<"$SSHT"; then echo "SSH 비밀번호 로그인: 막힘"
+else echo "SSH 비밀번호 로그인: 확인 필요"; ls /etc/ssh/sshd_config.d/; grep -iE '^(passwordauthentication|permitrootlogin)|error|bad' <<<"$SSHT" | head -5; OK=0; fi
 [ "$(apt-config dump | grep -c 'Unattended-Upgrade "1"')" -ge 1 ] && echo "보안 업데이트 자동: 켜짐" || { echo "보안 업데이트 자동: 확인 필요"; OK=0; }
 [ $OK = 1 ] && echo "성공: 서버가 켜지고 잠겼어요." || echo "일부 확인 실패: 위 줄을 그대로 보여 주세요."
