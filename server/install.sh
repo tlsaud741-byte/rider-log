@@ -1,13 +1,24 @@
 #!/bin/bash
 # RoadPixel 서버 설치 (우분투). 여러 번 실행해도 안전. 사용: curl -fsSL <이 파일 주소> | sudo bash
+# 받는 프로그램 + https(Caddy) + 서버 잠그기(SSH 열쇠만, 비밀번호 로그인 금지, 공격 IP 자동 차단, 보안 업데이트 자동)
 set -euo pipefail
-BASE="${RP_BASE:-https://raw.githubusercontent.com/tlsaud741-byte/rider-log/server-v1/server}"
+BASE="${RP_BASE:-https://raw.githubusercontent.com/tlsaud741-byte/rider-log/server-harden/server}"
 DOMAIN=api.roadpixel.co.kr
-command -v python3 >/dev/null || apt-get install -y python3
+export DEBIAN_FRONTEND=noninteractive
+
+echo "---- 1/5 필요한 것 설치 ----"
+apt-get update -qq
+apt-get install -y -qq python3 unattended-upgrades fail2ban python3-systemd >/dev/null
+
+echo "---- 2/5 받는 프로그램 ----"
 id roadpixel >/dev/null 2>&1 || useradd --system --home /var/lib/roadpixel --shell /usr/sbin/nologin roadpixel
-install -d -o roadpixel -g roadpixel -m 750 /var/lib/roadpixel
-install -d -m 755 /opt/roadpixel
-curl -fsSL "$BASE/roadpixel_server.py" -o /opt/roadpixel/roadpixel_server.py
+install -d -o roadpixel -g roadpixel -m 700 /var/lib/roadpixel
+chmod 700 /var/lib/roadpixel
+install -d -m 755 /opt/roadpixel /etc/roadpixel
+curl -fsSL "$BASE/roadpixel_server.py" -o /opt/roadpixel/roadpixel_server.py.new
+python3 -c "import ast,sys;ast.parse(open(sys.argv[1]).read())" /opt/roadpixel/roadpixel_server.py.new
+mv /opt/roadpixel/roadpixel_server.py.new /opt/roadpixel/roadpixel_server.py
+chown root:root /opt/roadpixel/roadpixel_server.py
 chmod 644 /opt/roadpixel/roadpixel_server.py
 cat >/etc/systemd/system/roadpixel.service <<'UNIT'
 [Unit]
@@ -15,36 +26,154 @@ Description=RoadPixel data receiver
 After=network.target
 [Service]
 User=roadpixel
-ExecStart=/usr/bin/python3 /opt/roadpixel/roadpixel_server.py
+Group=roadpixel
+ExecStart=/usr/bin/python3 -I /opt/roadpixel/roadpixel_server.py
 Restart=always
 RestartSec=3
+UMask=0077
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=512M
+TasksMax=200
 ReadWritePaths=/var/lib/roadpixel
 [Install]
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable --now roadpixel
+systemctl enable --now roadpixel >/dev/null 2>&1
 systemctl restart roadpixel
+
+echo "---- 3/5 https 문 (Caddy) ----"
 [ -f /etc/caddy/Caddyfile ] && [ ! -f /etc/caddy/Caddyfile.bak-roadpixel ] && cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-roadpixel
+cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.prev 2>/dev/null || true
 cat >/etc/caddy/Caddyfile <<CADDY
+{
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 10m
+			write 10m
+			idle 2m
+		}
+	}
+}
 $DOMAIN {
 	request_body {
 		max_size 130MB
 	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+		defer
+	}
 	handle /v1/* {
-		reverse_proxy 127.0.0.1:8080
+		reverse_proxy 127.0.0.1:8080 {
+			transport http {
+				keepalive 30s
+			}
+		}
 	}
 	handle {
-		respond "roadpixel ok"
+		respond 404
 	}
 }
 CADDY
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
+  echo "Caddy 설정 확인 실패 → 이전 설정으로 되돌려요"; cp /etc/caddy/Caddyfile.prev /etc/caddy/Caddyfile; fi
 systemctl reload caddy
+
+echo "---- 4/5 서버 잠그기 ----"
+# SSH: 열쇠 파일로만 들어오기. 비밀번호·root 로그인 금지. 틀리면 금방 끊기
+cat >/etc/ssh/sshd_config.d/00-roadpixel.conf <<'SSH'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+PermitEmptyPasswords no
+PubkeyAuthentication yes
+MaxAuthTries 3
+LoginGraceTime 20
+X11Forwarding no
+AllowAgentForwarding no
+ClientAliveInterval 300
+ClientAliveCountMax 2
+SSH
+if sshd -t 2>/dev/null; then
+  systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+else
+  echo "SSH 설정 확인 실패 → 잠금 설정 빼고 그대로 둬요"; rm -f /etc/ssh/sshd_config.d/00-roadpixel.conf
+fi
+# 같은 곳에서 SSH 를 자꾸 틀리면 1시간 차단 (다시 그러면 하루)
+cat >/etc/fail2ban/jail.d/roadpixel.local <<'F2B'
+[DEFAULT]
+bantime = 1h
+bantime.increment = true
+bantime.maxtime = 1d
+findtime = 10m
+maxretry = 5
+[sshd]
+enabled = true
+backend = systemd
+F2B
+systemctl enable --now fail2ban >/dev/null 2>&1
+systemctl restart fail2ban
+# 보안 업데이트 매일 자동 설치, 필요하면 새벽 4시 30분에 다시 켜기
+cat >/etc/apt/apt.conf.d/20auto-upgrades <<'APT'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT
+cat >/etc/apt/apt.conf.d/52roadpixel-upgrades <<'APT'
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+APT
+systemctl enable --now unattended-upgrades >/dev/null 2>&1 || true
+# 네트워크 기본 방어 (가짜 주소·우회 경로 거부)
+cat >/etc/sysctl.d/90-roadpixel.conf <<'SYS'
+net.ipv4.tcp_syncookies = 1
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.default.rp_filter = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+kernel.kptr_restrict = 2
+kernel.dmesg_restrict = 1
+fs.protected_hardlinks = 1
+fs.protected_symlinks = 1
+SYS
+sysctl -q --system >/dev/null 2>&1 || true
+
+echo "---- 5/5 확인 ----"
 sleep 2
-echo "---- 확인 ----"
-curl -fsS "https://$DOMAIN/v1/health" && echo && echo "성공: 서버가 켜졌어요."
+OK=1
+curl -fsS "https://$DOMAIN/v1/health" >/dev/null && echo "받는 서버: 켜짐" || { echo "받는 서버: 응답 없음"; OK=0; }
+systemctl is-active --quiet fail2ban && echo "공격 IP 자동 차단: 켜짐" || { echo "공격 IP 자동 차단: 꺼짐"; OK=0; }
+[ -f /etc/ssh/sshd_config.d/00-roadpixel.conf ] && sshd -T 2>/dev/null | grep -q '^passwordauthentication no' && echo "SSH 비밀번호 로그인: 막힘" || { echo "SSH 비밀번호 로그인: 확인 필요"; OK=0; }
+[ "$(apt-config dump | grep -c 'Unattended-Upgrade "1"')" -ge 1 ] && echo "보안 업데이트 자동: 켜짐" || { echo "보안 업데이트 자동: 확인 필요"; OK=0; }
+[ $OK = 1 ] && echo "성공: 서버가 켜지고 잠겼어요." || echo "일부 확인 실패: 위 줄을 그대로 보여 주세요."
