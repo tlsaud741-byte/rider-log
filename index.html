@@ -592,6 +592,9 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .addBtn .ic{width:20px;height:20px;stroke-width:2.2}
 .addBtn{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .addBtn .ic.mic{width:15px;height:15px;opacity:.7;margin-left:-2px}
+.vTip{position:absolute;right:0;top:calc(100% - 6px);z-index:30;max-width:230px;background:var(--lime);color:var(--ink-on);padding:10px 14px;border-radius:14px;font-weight:700;font-size:14px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.vTip small{font-weight:500;opacity:.75}
+.vTip::before{content:"";position:absolute;right:34px;top:-7px;border:7px solid transparent;border-top:0;border-bottom-color:var(--lime)}
 .micBtn{width:44px;min-height:44px;border-radius:50%;background:var(--surface);color:var(--lime);display:flex;align-items:center;justify-content:center;margin-left:auto;margin-right:8px;border:0;padding:0}
 .micBtn .ic{width:22px;height:22px}
 #voiceSheet .in li{display:block}
@@ -1176,9 +1179,10 @@ body.is-paused .recHint{color:var(--mut)}
 </section>
 
 <section class="tab show" id="t-inc">
- <div class="pageHead">
-  <h2 class="pt">정산</h2>
+ <div class="pageHead" style="position:relative">
+  <h2 class="pt">정산 <button type="button" class="qm" data-h="‘수입 넣기’ 단추를 한 번 누르면 직접 적어서 넣고, 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 폰에 있는 음성 인식을 쓰고 목소리는 밖으로 안 나가요.">?</button></h2>
   <button type="button" class="addBtn" id="fab" aria-label="수입 넣기. 꾹 누르고 있으면 말로 입력"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span><svg class="ic mic"><use href="#i-mic"/></svg></button>
+  <div id="voiceTip" class="vTip" hidden role="status">꾹 누르고 말하면 바로 넣어져요<br><small>예: 쿠팡 13건 4만 원</small></div>
  </div>
  <div id="stl">
   <div class="seg4" id="stlP" role="group" aria-label="보는 기준"><button type="button" data-v="day">일</button><button type="button" data-v="week">주</button><button type="button" data-v="month">월</button><button type="button" data-v="year">년</button></div>

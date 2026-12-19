@@ -754,12 +754,22 @@ window.onVoice = txt => { // Android가 인식 결과를 넘겨 준다 (null=취
   if (txt.startsWith('!')) { $('#vMsg').textContent = txt.slice(1) + ' 아래 칸에 직접 적고 ‘다시 나누기’를 눌러도 돼요.'; return; }
   $('#vText').value = txt; parseVoiceText();
 };
+// 처음 정산 화면을 열면 '수입 넣기' 옆에 말풍선을 한 번만 보여 준다 (꾹 누르기는 눈에 안 보이는 기능)
+let vTipT = 0;
+function voiceTipMaybe() {
+  if (!(NATIVE && typeof Android.voiceHold === 'function') || localStorage.getItem('voiceTip')) return;
+  if (!localStorage.getItem('tourDone') || document.querySelector('.sheet.show,#onb.show') || !$('#tour').hidden) return;
+  const el = $('#voiceTip'); el.hidden = false; lsSet('voiceTip', '1');
+  const off = () => { el.hidden = true; clearTimeout(vTipT); };
+  el.onclick = off; vTipT = setTimeout(off, 9000);
+}
 let vHolding = false;
 window.onVoicePartial = txt => { if (vHolding) $('#vText').value = txt; };
 window.onVoiceState = st => { // 'perm' = 마이크 권한을 방금 물었음
   if (st === 'perm') $('#vMsg').textContent = '마이크를 쓰게 허용해 주세요. 허용한 뒤 단추를 다시 누르고 말하세요.';
 };
 function holdStart(e, el) {
+  $('#voiceTip').hidden = true;
   e.preventDefault(); if (vHolding) return;
   if (!(NATIVE && typeof Android.voiceHold === 'function')) { $('#vMsg').textContent = '이 기기는 음성 인식을 못 불러와요. 아래 칸에 적고 ‘다시 나누기’를 눌러 주세요.'; return; }
   vHolding = true; $('#vHold').classList.add('on'); $('#vHold span').textContent = '듣는 중… 손을 떼면 끝';
@@ -2689,6 +2699,7 @@ function show(t, g) {
   navDotMove();
   window.scrollTo(0, 0);
   if (t === 'map') { $('#mapDate').value = today(); renderMap(); meStart(); if (S.fix && Date.now() - S.fix.t < 120000) meSet(S.fix); } else meStop();
+  if (t === 'inc') voiceTipMaybe();
   if (t === 'inc' || t === 'home') renderIncome(); if (t === 'data') { renderStorage(); paintBbExtra(); paintDoorCard(); } if (t === 'shop') renderShop().catch(() => { $('#shopList').innerHTML = '<p class="mut">목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'; });
 }
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
@@ -3103,7 +3114,7 @@ loadShop().then(d => { const has = (d.items || []).some(x => x && x.title && !x.
 const TOUR = [
   { t: 'home', sel: 'nav .recC', title: '운행', body: '여기서 기록을 시작하고 끝내요. 켜 두기만 하면 거리·시간·위험한 곳이 저절로 쌓여요.' },
   { t: 'home', sel: 'nav [data-t="home"]', title: '홈', body: '오늘 번 돈, 달린 거리와 시간, 목표를 한눈에 봐요.' },
-  { t: 'home', sel: 'nav [data-t="inc"]', title: '정산', body: '수입과 세금을 일·주·월·년으로 자세히 봐요.' },
+  { t: 'home', sel: 'nav [data-t="inc"]', title: '정산', body: '수입과 세금을 일·주·월·년으로 자세히 봐요. ‘수입 넣기’를 꾹 누르고 말하면 ‘쿠팡 13건 4만 원’처럼 바로 넣어져요.' },
   { t: 'home', sel: 'nav [data-t="map"]', title: '지도', body: '오늘 다닌 길과 정차, 위험했던 곳을 봐요.' },
   { t: 'home', sel: 'nav [data-t="all"]', title: '설정', body: '운행 설정·블랙박스·내보내기가 모여 있어요.' },
   { t: 'home', sel: '#hAdd', title: '수입 넣기', body: '배민·쿠팡 수입을 적거나, 화면을 캡처해 올리면 읽어 와요.' },
