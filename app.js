@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 38, APP_BUILD = 0;
+const APP_VER = 39, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -287,7 +287,7 @@ function setRecFace(on) {
   paintAd();
 }
 function nativeUiOn(t0, pausedNow) {
-  S.rec = true; S.t0 = t0;
+  S.rec = true; S.t0 = t0; widgetPush();
   if (pausedNow && !S.paused) { S.paused = true; S.pauseAt = Date.now(); } else if (!pausedNow) resetPause();
   setRecFace(true);
   $('#nTime').textContent = hmsLive(0);
@@ -319,7 +319,7 @@ async function stopNativeRec() {
   const st = nstat();
   endPause(); if (NATIVE) { try { Android.pause && Android.pause(false); } catch (e) { } }
   Android.stop(); clearInterval(syncT); clearInterval(S.timer); S.rec = false;
-  await new Promise(r => setTimeout(r, 600));
+  await new Promise(r => setTimeout(r, 600)); widgetPush();
   await syncNative(); await flush();
   const tr = (await range('trips')).find(x => x.id === S.trip);
   const skew = bbSkewSet ? { bbSkewMs: bbSkewMem } : {};
@@ -818,7 +818,33 @@ async function renderIncome() {
   await renderPay().catch(() => { });
   renderToday();
   if (UI2()) renderHome().catch(() => { });
+  widgetPush();
 }
+// 홈 화면 위젯: 오늘 요약을 폰 안(네이티브 저장소)에만 넘긴다. 수입은 서버로 가지 않는다.
+let widgetT = 0;
+function widgetPush() {
+  if (!NATIVE || typeof Android.widgetData !== 'function') return;
+  clearTimeout(widgetT); widgetT = setTimeout(widgetPushNow, 400);
+}
+async function widgetPushNow() {
+  try {
+    const k = today(), [df, dt] = perRange('day'), [wf] = perRange('week'), d = D(), now = new Date();
+    const [dRows, dTrips, wRows] = await Promise.all([range('income', df, dt), range('trips', df, dt), range('income', wf, wf + 7 * 864e5 - 1)]);
+    const inc = dRows.filter(r => r.kind !== 'cost');
+    let ms = 0, distM = 0;
+    for (const t of dTrips) { if (S.rec && t.id === S.trip) continue; ms += (t.end || Date.now()) - t.t; distM += t.dist || 0; }
+    const week = [0, 0, 0, 0, 0, 0, 0];
+    for (const r of wRows) { if (r.kind === 'cost') continue; const i = Math.round((dayStart(r.day || dayKey(r.t)) - wf) / 864e5); if (i >= 0 && i < 7) week[i] += (r.amt || 0) + (r.promo || 0); }
+    const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const list = inc.slice().sort((a, b) => b.t - a.t).slice(0, 5).map(r => ({ p: r.plat, c: r.cnt || 0, a: (r.amt || 0) + (r.promo || 0) }));
+    Android.widgetData(JSON.stringify({ day: k, gross: grossOf(dRows), cnt: inc.reduce((a, r) => a + (r.cnt || 0), 0), distM, ms, goalKm: KG().km || 0, goalWon: d.goal > 0 ? Math.round(d.goal / dim) : 0, week, list }));
+  } catch (e) { }
+}
+window.nativeWidgetAct = act => {
+  if (act === 'start') { if (!S.rec) { show('rec'); startRec().catch(e => toast('시작 실패: ' + e.message)); } else show('rec'); }
+  else if (act === 'add') { show('inc'); openAdd(); }
+};
+if (NATIVE) setInterval(widgetPush, 60000);
 function grossOf(rows) { return rows.filter(r => r.kind !== 'cost').reduce((a, r) => a + (r.amt || 0) + (r.promo || 0), 0); }
 async function renderDash() {
   const [df, dt] = perRange('day');
@@ -2952,6 +2978,8 @@ setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNo
     $('#wakeMsg').textContent = st.rec ? $('#wakeMsg').textContent : '시작을 누르면 화면을 꺼도, 배달앱을 써도 계속 기록돼요.';
     paintBkLast(); paintAd();
     try { if (typeof Android.takeOpenRec === 'function' && Android.takeOpenRec() === '1') window.nativeOpenRec(); } catch (e) { }
+    try { const wa = typeof Android.takeWidgetAct === 'function' ? Android.takeWidgetAct() : ''; if (wa) setTimeout(() => window.nativeWidgetAct(wa), 600); } catch (e) { }
+    widgetPush();
     // 처음 켤 때 한 번: 배터리 절약 예외를 바로 물어본다 (갤럭시가 기록을 멈추지 않게)
     if (st.battOk === false && !localStorage.getItem('battAsked') && localStorage.getItem('onbDone')) {
       localStorage.setItem('battAsked', '1');
