@@ -18,3 +18,11 @@
 - 서버: SSH 비밀번호·root 로그인 금지(열쇠만), fail2ban(SSH 5번 틀리면 1시간~하루 차단), 보안 업데이트 매일 자동(필요 시 04:30 재시작), systemd 격리(쓰기는 /var/lib/roadpixel 만), 커널 네트워크 기본 방어.
 - 시험: 가짜 요청 25가지 로컬 시험 통과.
 - 보관 기간 2년: 매일 03:30 에 올린 지 730일 지난 기록·영상을 지움 (roadpixel-retention.timer, /opt/roadpixel/retention.sh). 지금 바로 돌려 보기: `sudo systemctl start roadpixel-retention`
+
+## 중복 막기 · 원본/가공본 · 입구 노트 (브랜치 server-harden)
+- 중복 막기: 기록 조각 안의 점·충격·정차·끊김 하나하나를 (종류, 시각, 위치 1m) 지문으로 `index.db`(SQLite)에 적고, 이미 받은 기록은 저장하지 않는다. 같은 기기든 다른 기기든 같다. 새 기록이 하나도 없는 조각은 파일을 만들지 않고 `{"new":0,"dup":N}` 로 답한다(앱은 200이면 보낸 걸로 본다). 같은 경로에 다른 내용이 오면 덮어쓰지 않고 새 이름으로 저장.
+- 이미 쌓인 중복은 건드리지 않는다. 처음 켜질 때 index.db 만 채운다. 점검: `sudo -u roadpixel python3 -I /opt/roadpixel/dedupe_tool.py report` (보고만). 정리는 `apply` — 원래 파일을 `dup-trash/` 로 옮기고 중복만 뺀 파일로 바꾼다. 사용자 확인 뒤에만.
+- 원본 = `live/`, `clips/` (삭제 요청, 2년 뒤 지움). 새 원본이 오면 기기를 `processed/queue/` 에 넣고, 10분 조용하거나 첫 원본 후 1시간이 지나면 `process.py` 가 `avprep.py` 규칙(처음·끝 200m, 문 앞 30m, 달린 적 없는 칸 제외)으로 `processed/private/<기기>/` 와 `processed/shareable/<익명>/` 을 만든다. 가공본은 2년 지움에 걸리지 않는다. 삭제 요청 시 private 는 지우고 shareable(기기 번호와 이어지지 않는 이름, 손님 집·집 주변 뺀 격자 자료)은 남긴다 (`RP_KEEP_SHAREABLE=0` 이면 같이 지움).
+- 앱이 '방문(문 앞)' 목록을 안 보내므로 문 위치 = 2분 넘게 선 자리 + 그 기기의 입구 노트. 실제보다 넉넉히 빠진다.
+- 입구 노트: `PUT /v1/doors/<기기>` (내 노트 전체 교체, 같은 걸 또 보내도 한 벌), `GET /v1/doors/<기기>?bbox=남,서,북,동[&me=1]` (다른 라이더들의 노트, 약 6m 안은 한 입구로 합침, 한 변 0.2도 이하). 저장하는 건 위치(1m)·방향 낱말·걸은 m·헤맴·횟수·달뿐이고 글자 칸이 없어 비밀번호가 들어갈 수 없다.
+- 시험: `python3 server/test_server.py`

@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""서버 시험 (로컬, 임시 폴더). 사용: python3 server/test_server.py"""
+import http.client, json, os, shutil, subprocess, sys, tempfile, time, unittest, random
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PORT = 18099
+DEV = 'a1b2c3d4e5f60718'
+DEV2 = '0123456789abcdef'
+KEY = 'k' * 40
+KEY2 = 'q' * 40
+
+
+def req(method, path, body=None, key=KEY, raw=None):
+    c = http.client.HTTPConnection('127.0.0.1', PORT, timeout=10)
+    h = {'Authorization': 'Bearer ' + key}
+    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+    if data is not None: h['Content-Length'] = str(len(data))
+    c.request(method, path, body=data, headers=h)
+    r = c.getresponse(); b = r.read()
+    try: j = json.loads(b)
+    except Exception: j = {}
+    return r.status, j
+
+
+def pts(t0, n, trip=1, lat0=37.55, lon0=126.92, spd=8.0):
+    out = []
+    for i in range(n):
+        out.append({'t': t0 + i * 1000, 'trip': trip, 'lat': round(lat0, 6), 'lon': round(lon0 + ((t0 + i * 1000) // 1000 % 100000) * 8 / 88000.0 % 0.3, 6), 'acc': 5, 'spd': spd, 'hdg': 90, 'vib': 1.2})
+    return out
+
+
+class T(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tempfile.mkdtemp(prefix='rp-test-')
+        env = dict(os.environ, RP_DATA=cls.root, RP_PORT=str(PORT), RP_CLOSED=cls.root + '/closed', RP_QUEUE_QUIET='1', RP_QUEUE_MAX='1',
+                   RP_PROCESS=os.path.join(HERE, 'process.py'), PYTHONPATH=HERE)
+        # process.py 가 avprep 를 찾도록 tools 를 같은 폴더처럼 쓰게 복사
+        cls.bin = tempfile.mkdtemp(prefix='rp-bin-')
+        for f in ('roadpixel_server.py', 'process.py'): shutil.copy(os.path.join(HERE, f), cls.bin)
+        shutil.copy(os.path.join(HERE, '..', 'tools', 'avprep.py'), cls.bin)
+        env['RP_PROCESS'] = os.path.join(cls.bin, 'process.py')
+        cls.p = subprocess.Popen([sys.executable, '-I', os.path.join(cls.bin, 'roadpixel_server.py')], env=env, stderr=subprocess.PIPE)
+        for _ in range(50):
+            try:
+                if req('GET', '/v1/health')[0] == 200: break
+            except OSError: time.sleep(0.1)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.p.terminate(); cls.p.wait()
+        shutil.rmtree(cls.root, ignore_errors=True); shutil.rmtree(cls.bin, ignore_errors=True)
+
+    def live_files(self, dev=DEV):
+        n = 0
+        for _, _, fs in os.walk(os.path.join(self.root, 'live', dev)): n += len([f for f in fs if f.endswith('.json')])
+        return n
+
+    def test_1_dedupe_same_and_other_session(self):
+        t0 = 1766000000000
+        body = {'trip': t0, 'from': t0, 'to': t0 + 59000, 'pts': pts(t0, 60), 'bumps': [{'t': t0 + 5000, 'lat': 37.55, 'lon': 126.92, 'g': 3.0, 'trip': 1}]}
+        s, j = req('PUT', '/v1/live/%s/n1/0001.json' % DEV, body)
+        self.assertEqual((s, j.get('new'), j.get('dup')), (200, 61, 0))
+        self.assertEqual(self.live_files(), 1)
+        # 같은 조각을 다른 세션 이름(옛 기록 올리기 'o…')으로 또 → 새 기록 0, 파일 안 늘어남
+        s, j = req('PUT', '/v1/live/%s/o1/0001.json' % DEV, dict(body, old=True))
+        self.assertEqual((s, j.get('new'), j.get('dup')), (200, 0, 61))
+        self.assertEqual(self.live_files(), 1)
+        # 같은 경로 다시 → 역시 무시, 원본 그대로
+        s, j = req('PUT', '/v1/live/%s/n1/0001.json' % DEV, body)
+        self.assertEqual(j.get('new'), 0)
+        # 겹치는 조각: 앞 30개는 중복, 뒤 30개는 새것
+        s, j = req('PUT', '/v1/live/%s/o2/0001.json' % DEV, {'trip': t0, 'pts': pts(t0 + 30000, 60)})
+        self.assertEqual((j.get('new'), j.get('dup')), (30, 30))
+        # 같은 경로에 더 큰 내용 → 덮어쓰지 않고 새 파일로 (먼저 받은 기록 보존)
+        before = self.live_files()
+        s, j = req('PUT', '/v1/live/%s/n1/0001.json' % DEV, {'trip': t0, 'pts': pts(t0 + 200000, 5)})
+        self.assertEqual(j.get('new'), 5)
+        self.assertEqual(self.live_files(), before + 1)
+        n1 = json.load(open(os.path.join(self.root, 'live', DEV, 'n1', '0001.json')))
+        self.assertEqual(len(n1['pts']), 60)
+
+    def test_2_other_device_same_records(self):
+        t0 = 1766000000000
+        s, j = req('PUT', '/v1/live/%s/n1/0001.json' % DEV2, {'pts': pts(t0, 60)}, key=KEY2)
+        self.assertEqual(s, 200); self.assertEqual((j.get('new'), j.get('dup')), (0, 60))
+        # 다른 위치의 기록은 새것
+        s, j = req('PUT', '/v1/live/%s/n1/0002.json' % DEV2, {'pts': pts(t0, 10, lat0=37.6)}, key=KEY2)
+        self.assertEqual(j.get('new'), 10)
+
+    def test_3_native_lines_dedupe(self):
+        t0 = 1766100000000
+        lines = [{'k': 'p', 't': t0 + i * 1000, 'trip': 5, 'lat': 37.5, 'lon': 126.9 + i * 1e-4, 'acc': 5, 'spd': 6.0} for i in range(20)]
+        s, j = req('PUT', '/v1/live/%s/n9/0001.json' % DEV, {'native': True, 'from': 1, 'to': 20, 'lines': lines})
+        self.assertEqual(j.get('new'), 20)
+        s, j = req('PUT', '/v1/live/%s/n9/0002.json' % DEV, {'native': True, 'from': 1, 'to': 20, 'lines': lines})
+        self.assertEqual(j.get('dup'), 20)
+
+    def test_4_banned_stripped(self):
+        t0 = 1766200000000
+        req('PUT', '/v1/live/%s/n8/0001.json' % DEV, {'pts': [dict(pts(t0, 1)[0], income=1234)], 'income': [{'amt': 3500}]})
+        txt = open(os.path.join(self.root, 'live', DEV, 'n8', '0001.json')).read()
+        self.assertNotIn('income', txt); self.assertNotIn('3500', txt)
+
+    def test_5_processing_runs(self):
+        # 운행 하나 (집 근처 출발·도착 포함). 큐 → 가공 (QUEUE_QUIET=1 이라 곧 돈다)
+        t0 = 1766300000000
+        M = 1 / 111320
+        body = {'pts': [{'t': t0 + i * 1000, 'trip': 77, 'lat': 37.55, 'lon': round(126.92 + i * 8 / (111320 * 0.7934), 7), 'acc': 5, 'spd': 8.0, 'hdg': 90, 'vib': 1.2} for i in range(150)]}
+        s, j = req('PUT', '/v1/live/%s/n7/0001.json' % DEV, body)
+        self.assertEqual(j.get('new'), 150)
+        out = os.path.join(self.root, 'processed', 'private', DEV, 'run.json')
+        for _ in range(120):
+            if os.path.exists(out): break
+            time.sleep(0.5)
+        self.assertTrue(os.path.exists(out), '가공이 돌지 않았어요')
+        sh = os.path.join(self.root, 'processed', 'shareable')
+        dirs = os.listdir(sh)
+        self.assertTrue(all(DEV not in x and DEV2 not in x for x in dirs))
+        dirs = [x for x in dirs if os.path.exists(os.path.join(sh, x, 'road_cells_15m.csv')) and len(open(os.path.join(sh, x, 'road_cells_15m.csv'), encoding='utf-8-sig').read().splitlines()) > 20][:1]
+        self.assertTrue(os.path.exists(os.path.join(sh, dirs[0], 'road_cells_15m.csv')))
+        import csv
+        rows = list(csv.reader(open(os.path.join(sh, dirs[0], 'road_cells_15m.csv'), encoding='utf-8-sig')))[1:]
+        self.assertGreater(len(rows), 20)
+        body = open(os.path.join(sh, dirs[0], 'road_cells_15m.csv'), encoding='utf-8-sig').read()
+        self.assertNotIn(DEV, body)
+
+    def test_6_doors(self):
+        d = {'v': 1, 'lat': 37.55123, 'lon': 126.92345, 'dir': '동쪽', 'walkM': 40, 'lost': 1, 'n': 3, 'lostMin': 2, 'month': '2026-12'}
+        s, j = req('PUT', '/v1/doors/%s' % DEV, {'doors': [d, d, dict(d, lat=37.56)]})
+        self.assertEqual((s, j.get('saved')), (200, 2))
+        # 글자 칸·이상한 값은 걸러짐: 비밀번호가 들어갈 자리가 없다
+        s, j = req('PUT', '/v1/doors/%s' % DEV, {'doors': [dict(d, note='공동현관 1234*'), dict(d, dir='비밀번호 9999'), dict(d, month='1234'), dict(d, lat=99), d]})
+        self.assertEqual(j.get('saved'), 1)  # 이상한 3개는 버림, note 달린 것과 d 는 같은 자리라 하나로 합침
+        txt = open(os.path.join(self.root, 'doors', DEV + '.json')).read()
+        self.assertNotIn('1234', txt); self.assertNotIn('9999', txt); self.assertNotIn('note', txt)
+        # 다른 기기가 본다
+        s, j = req('PUT', '/v1/live/%s/n1/0099.json' % DEV2, {'pts': pts(1766400000000, 3, lat0=37.7)}, key=KEY2)
+        s, j = req('PUT', '/v1/doors/%s' % DEV2, {'doors': [dict(d, lat=37.55124, lon=126.92346, n=2)]}, key=KEY2)
+        self.assertEqual(s, 200)
+        s, j = req('GET', '/v1/doors/%s?bbox=37.5,126.9,37.6,126.95' % DEV2, key=KEY2)
+        self.assertEqual(s, 200); self.assertGreaterEqual(len(j['doors']), 1)
+        self.assertTrue(all('riders' in x for x in j['doors']))
+        s, j = req('GET', '/v1/doors/%s?bbox=37.5,126.9,37.6,126.95' % DEV2, key=KEY)  # 남의 번호에 내 키 → 거절
+        self.assertEqual(s, 403)
+        s, j = req('GET', '/v1/doors/%s?bbox=30,120,40,130' % DEV2, key=KEY2)
+        self.assertEqual(s, 400)
+
+    def test_7_delete(self):
+        s, j = req('DELETE', '/v1/me/%s' % DEV2, key=KEY2)
+        self.assertEqual(s, 200); self.assertGreater(j['deleted'], 0)
+        self.assertFalse(os.path.exists(os.path.join(self.root, 'doors', DEV2 + '.json')))
+        # 지운 기기가 같은 기록을 다시 올릴 수 있다 (지문도 지워짐)... 다른 기기(DEV)가 먼저 받은 건 여전히 중복
+        t0 = 1766000000000
+        s, j = req('PUT', '/v1/live/%s/n1/0001.json' % DEV2, {'pts': pts(t0, 5)}, key=KEY2)
+        self.assertEqual(j.get('dup'), 5)
+        s, j = req('PUT', '/v1/live/%s/n1/0002.json' % DEV2, {'pts': pts(t0, 10, lat0=37.6)}, key=KEY2)
+        self.assertEqual(j.get('new'), 10)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

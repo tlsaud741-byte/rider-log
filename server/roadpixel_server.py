@@ -16,8 +16,15 @@ Caddy(https) 뒤에서 127.0.0.1:8080 으로 듣는다.
 - 새 기기는 처음 NEW_DAYS 일 동안 NEW_QUOTA 까지만 저장 (가짜 기기로 디스크 채우기 막기).
 - IP·기기별 요청 속도 제한, 틀린 키를 자꾸 보내는 IP는 한 시간 차단.
 - 영상은 진짜 mp4(ftyp) 인지, 기록은 JSON 객체인지 확인. 동시 연결 수 상한.
+
+중복 막기 / 원본·가공본 / 입구 노트:
+- 기록 조각 안의 점·충격·정차·끊김 하나하나를 (종류, 시각, 위치) 로 지문을 만들어 index.db 에 적는다.
+  이미 받은 기록이면(같은 기기든 다른 기기든) 저장하지 않는다. 새 기록이 하나도 없는 조각은 파일을 안 만든다.
+- 원본은 live/ clips/ (삭제 요청·2년 뒤 지움). 새 원본이 오면 그 기기를 가공 대기열(processed/queue)에 넣고,
+  10분 조용하거나 1시간이 지나면 process.py(avprep) 가 돌아 processed/private/<기기>, processed/shareable/<익명> 을 만든다.
+- 입구 노트: PUT/GET /v1/doors/<기기> (건물 입구 위치까지만, 정해진 숫자 칸만 저장 → 글자 칸이 없어 비밀번호가 들어갈 수 없다).
 """
-import hashlib, hmac, json, os, re, shutil, socket, sys, tempfile, threading, time
+import hashlib, hmac, json, os, re, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.environ.get('RP_DATA', '/var/lib/roadpixel')
@@ -36,6 +43,13 @@ RATE_IP = 120      # 분당 요청 (IP 하나)
 RATE_DEV = 30      # 분당 요청 (기기 하나). 앱은 1분에 1번 보냄
 FAIL_MAX = 20      # 10분 안에 틀린 키가 이만큼이면 그 IP 1시간 차단
 MAX_CONN = 64
+DB_PATH = os.path.join(ROOT, 'index.db')
+QUEUE_QUIET = int(os.environ.get('RP_QUEUE_QUIET', '600'))   # 이만큼 새 원본이 없으면 가공
+QUEUE_MAX = int(os.environ.get('RP_QUEUE_MAX', '3600'))      # 계속 올라와도 첫 원본에서 이만큼 지나면 가공
+KEEP_SHAREABLE = os.environ.get('RP_KEEP_SHAREABLE', '1') != '0'  # 삭제 요청 뒤에도 익명 가공본(shareable)은 남길지
+PROC_SCRIPT = os.environ.get('RP_PROCESS', '/opt/roadpixel/process.py')
+MAX_DOORS = 2000
+DIRS = ('', '북쪽', '북동쪽', '동쪽', '남동쪽', '남쪽', '남서쪽', '서쪽', '북서쪽')
 BANNED = {'income', 'memo', 'photo', 'photos', 'clips', 'pay', 'salary', 'earn', 'revenue'}
 DEV_RE = re.compile(r'^[0-9a-f]{16}$')
 SEG_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,59}$')
@@ -114,6 +128,230 @@ def dev_bytes(dev):
                 try: n += os.path.getsize(os.path.join(d, f))
                 except OSError: pass
     return n
+
+
+# ---------- 중복 막기: 기록 하나하나의 지문 ----------
+DB = None
+DBLOCK = threading.Lock()
+SECTIONS = (('pts', 'p'), ('bumps', 'b'), ('stops', 's'), ('gaps', 'g'))
+
+
+def db():
+    global DB
+    if DB is None:
+        DB = sqlite3.connect(DB_PATH, check_same_thread=False, isolation_level=None)
+        DB.execute('PRAGMA journal_mode=WAL')
+        DB.execute('CREATE TABLE IF NOT EXISTS seen (k INTEGER PRIMARY KEY, dev TEXT NOT NULL)')
+        DB.execute('CREATE INDEX IF NOT EXISTS seen_dev ON seen(dev)')
+        DB.execute('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)')
+    return DB
+
+
+def _n5(v):
+    return '' if not isinstance(v, (int, float)) or isinstance(v, bool) else '%.5f' % v
+
+
+def rec_key(kind, r):
+    """기록 하나의 지문 (정수). 시각이 없으면 None → 중복 검사 안 하고 그냥 저장."""
+    if not isinstance(r, dict): return None
+    t = r.get('t')
+    if not isinstance(t, (int, float)) or isinstance(t, bool): return None
+    raw = '|'.join((kind, '%d' % t, _n5(r.get('lat')), _n5(r.get('lon')), '%d' % r['to'] if isinstance(r.get('to'), (int, float)) and not isinstance(r.get('to'), bool) else ''))
+    return int.from_bytes(hashlib.sha1(raw.encode()).digest()[:8], 'big', signed=True)
+
+
+def iter_records(o):
+    """(목록 객체, 목록 안 위치 → 종류) 를 돌려준다: 웹 조각의 pts/bumps/stops/gaps 와 앱 서비스 조각의 lines."""
+    for sec, kind in SECTIONS:
+        if isinstance(o.get(sec), list): yield o[sec], lambda r, kind=kind: kind
+    if isinstance(o.get('lines'), list):
+        yield o['lines'], lambda r: str(r.get('k', 'x'))[:8] if isinstance(r, dict) else 'x'
+
+
+def dedupe(o, seen_new):
+    """o 안의 이미 받은 기록을 뺀다. 반환: (새 지문 목록, 새 기록 수, 중복 수, 처음부터 기록이 몇 개였는지)"""
+    keys, new, dup, total = [], 0, 0, 0
+    c = db()
+    for lst, kindof in iter_records(o):
+        keep = []
+        for r in lst:
+            total += 1
+            k = rec_key(kindof(r), r)
+            if k is None:
+                keep.append(r); new += 1; continue
+            if k in seen_new or c.execute('SELECT 1 FROM seen WHERE k=?', (k,)).fetchone():
+                dup += 1; continue
+            seen_new.add(k); keys.append(k); keep.append(r); new += 1
+        lst[:] = keep
+    return keys, new, dup, total
+
+
+def seed_index():
+    """index.db 가 처음이면 이미 쌓인 원본에서 지문을 만들어 둔다 (파일은 건드리지 않음 — 이미 있는 중복은 그대로)."""
+    c = db()
+    if c.execute("SELECT 1 FROM meta WHERE k='seeded'").fetchone(): return
+    n = 0
+    files = []
+    for d, _, fs in os.walk(os.path.join(ROOT, 'live')):
+        for f in fs:
+            if f.endswith('.json'):
+                fp = os.path.join(d, f)
+                try: files.append((os.path.getmtime(fp), fp))
+                except OSError: pass
+    files.sort()
+    c.execute('BEGIN')
+    for _, fp in files:
+        dev = os.path.relpath(fp, os.path.join(ROOT, 'live')).split(os.sep)[0]
+        if not DEV_RE.match(dev): continue
+        try: o = json.load(open(fp))
+        except Exception: continue
+        if not isinstance(o, dict): continue
+        for lst, kindof in iter_records(o):
+            for r in lst:
+                k = rec_key(kindof(r), r)
+                if k is not None:
+                    c.execute('INSERT OR IGNORE INTO seen(k,dev) VALUES(?,?)', (k, dev)); n += 1
+    c.execute("INSERT OR REPLACE INTO meta(k,v) VALUES('seeded','1')")
+    c.execute('COMMIT')
+    sys.stderr.write('index seeded: %d 기록, 파일 %d개\n' % (n, len(files)))
+
+
+# ---------- 원본 → 가공본 대기열 ----------
+def queue_dir():
+    return os.path.join(ROOT, 'processed', 'queue')
+
+
+def enqueue(dev):
+    d = queue_dir(); os.makedirs(d, exist_ok=True)
+    p = os.path.join(d, dev)
+    now = time.time()
+    if not os.path.exists(p):
+        with open(p, 'w') as f: f.write('%d' % now)
+    else:
+        os.utime(p, (now, now))
+
+
+def queue_due(now=None):
+    now = now or time.time(); out = []
+    try: names = os.listdir(queue_dir())
+    except OSError: return out
+    for n in names:
+        if not DEV_RE.match(n): continue
+        p = os.path.join(queue_dir(), n)
+        try:
+            last = os.path.getmtime(p)
+            try: first = float(open(p).read().strip() or last)
+            except ValueError: first = last
+        except OSError: continue
+        if now - last >= QUEUE_QUIET or now - first >= QUEUE_MAX: out.append((n, last))
+    return out
+
+
+def run_process(dev):
+    """가공 한 번 (다른 프로세스, 낮은 우선순위). 성공 여부."""
+    try:
+        r = subprocess.run([sys.executable, '-I', PROC_SCRIPT, ROOT, dev], capture_output=True, timeout=1800,
+                           preexec_fn=lambda: os.nice(10))
+        sys.stderr.write('process %s: rc=%d %s\n' % (dev[:4] + '…', r.returncode, (r.stdout or r.stderr)[-200:].decode('utf-8', 'replace').replace('\n', ' ')))
+        return r.returncode == 0
+    except Exception as e:
+        sys.stderr.write('process %s: 실패 %s\n' % (dev[:4] + '…', e)); return False
+
+
+def worker():
+    while True:
+        time.sleep(30)
+        try:
+            for dev, last in queue_due():
+                p = os.path.join(queue_dir(), dev)
+                ok = run_process(dev)
+                try:
+                    # 가공하는 동안 새 원본이 오지 않았을 때만 대기열에서 뺀다 (왔으면 다음에 또)
+                    if ok and os.path.getmtime(p) == last: os.unlink(p)
+                    elif not ok: os.utime(p, None)  # 실패면 한 번 더 기다렸다가 다시
+                except OSError: pass
+        except Exception as e:
+            sys.stderr.write('worker: %s\n' % e)
+
+
+# ---------- 입구 노트 ----------
+DOORS = {}   # dev -> 깨끗한 노트 목록 (메모리 캐시)
+DOORS_LK = threading.Lock()
+
+
+def doors_path(dev):
+    return os.path.join(ROOT, 'doors', dev + '.json')
+
+
+def clean_door(d):
+    """정해진 숫자·방향·달 칸만 남긴다. 글자 자유입력이 없어서 비밀번호가 들어갈 수 없다. 이상하면 None."""
+    if not isinstance(d, dict): return None
+    def num(k, lo, hi, null=False):
+        v = d.get(k)
+        if v is None and null: return None
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not (lo <= v <= hi): raise ValueError(k)
+        return v
+    try:
+        lat, lon = num('lat', 33.0, 39.0), num('lon', 124.0, 132.0)
+        dr = d.get('dir', '')
+        if dr not in DIRS: raise ValueError('dir')
+        m = d.get('month', '')
+        if m != '' and not (isinstance(m, str) and re.fullmatch(r'20\d\d-(0[1-9]|1[0-2])', m)): raise ValueError('month')
+        w = num('walkM', 0, 2000, True)
+        return {'v': 1, 'lat': round(lat, 5), 'lon': round(lon, 5), 'dir': dr,
+                'walkM': None if w is None else int(w), 'lost': 1 if num('lost', 0, 1) else 0,
+                'n': int(num('n', 1, 9999)), 'lostMin': int(num('lostMin', 0, 240)), 'month': m}
+    except (ValueError, TypeError):
+        return None
+
+
+def load_doors():
+    d = os.path.join(ROOT, 'doors')
+    os.makedirs(d, exist_ok=True)
+    for n in os.listdir(d):
+        if n.endswith('.json') and DEV_RE.match(n[:-5]):
+            try: DOORS[n[:-5]] = json.load(open(os.path.join(d, n)))
+            except Exception: pass
+
+
+def merge_doors(me, s, w, n, e, exclude_me=True):
+    """다른 기기들의 노트를 약 6m 안끼리 한 입구로 합쳐 돌려준다."""
+    G = 0.00006
+    cells = {}
+    with DOORS_LK:
+        items = [(dv, d) for dv, ds in DOORS.items() if not (exclude_me and dv == me) for d in ds]
+    for dv, d in items:
+        if s <= d['lat'] <= n and w <= d['lon'] <= e:
+            cells.setdefault((int(d['lat'] / G), int(d['lon'] / G)), []).append((dv, d))
+    # 이웃 칸까지 묶기 (간단한 연결 요소)
+    keys = set(cells); seen = set(); out = []
+    for k in sorted(keys):
+        if k in seen: continue
+        comp, stack = [], [k]; seen.add(k)
+        while stack:
+            a = stack.pop(); comp += cells[a]
+            for da in (-1, 0, 1):
+                for db_ in (-1, 0, 1):
+                    b = (a[0] + da, a[1] + db_)
+                    if b in keys and b not in seen: seen.add(b); stack.append(b)
+        tot = sum(d['n'] for _, d in comp)
+        dirs = [d['dir'] for _, d in comp if d['dir']]
+        walks = sorted(d['walkM'] for _, d in comp if d['walkM'] is not None)
+        out.append({'v': 1, 'lat': round(sum(d['lat'] * d['n'] for _, d in comp) / tot, 5), 'lon': round(sum(d['lon'] * d['n'] for _, d in comp) / tot, 5),
+                    'dir': max(set(dirs), key=dirs.count) if dirs else '', 'walkM': walks[len(walks) // 2] if walks else None,
+                    'lost': 1 if any(d['lost'] for _, d in comp) else 0, 'n': tot, 'riders': len({dv for dv, _ in comp}),
+                    'lostMin': max(d['lostMin'] for _, d in comp), 'month': max(d['month'] for _, d in comp)})
+        if len(out) >= 500: break
+    return out
+
+
+def anon_id(dev):
+    """shareable 폴더 이름: 기기 번호와 이어지지 않게 서버만 아는 소금으로 섞은 값"""
+    sp = os.path.join(ROOT, 'salt')
+    if not os.path.exists(sp):
+        fd = os.open(sp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'w') as f: f.write(os.urandom(16).hex())
+    return hashlib.sha256((open(sp).read().strip() + ':' + dev).encode()).hexdigest()[:12]
 
 
 def key_path(dev):
@@ -249,12 +487,15 @@ class H(BaseHTTPRequestHandler):
         if not self.gate(): return
         if self.path.split('?')[0] == '/v1/health':
             return self.out(200, {'ok': True})
+        parts = self.path.split('?')[0].strip('/').split('/')
+        if len(parts) == 3 and parts[:2] == ['v1', 'doors']: return self.get_doors(parts[2])
         self.out(404, {'error': 'not found'})
 
     def do_PUT(self):
         if not self.gate(): return
         parts = self.path.split('?')[0].strip('/').split('/')
         n = self.clen()
+        if len(parts) == 3 and parts[:2] == ['v1', 'doors']: return self.put_doors(parts[2], n)
         if len(parts) != 5 or parts[0] != 'v1' or parts[1] not in ('live', 'clips'):
             self.drain(n); return self.out(404, {'error': 'not found'})
         kind, dev, seg, name = parts[1], parts[2], parts[3], parts[4]
@@ -285,6 +526,7 @@ class H(BaseHTTPRequestHandler):
         os.makedirs(d, exist_ok=True)
         dest = os.path.join(d, name)
         fd, tmp = tempfile.mkstemp(dir=d, prefix='.up')
+        info = {'ok': True}
         try:
             with os.fdopen(fd, 'wb') as f:
                 if is_clip:
@@ -302,8 +544,26 @@ class H(BaseHTTPRequestHandler):
                     if len(raw) != n: raise IOError('cut')
                     o = json.loads(raw)
                     if not isinstance(o, dict) or not depth_ok(o): raise ValueError('shape')
-                    f.write(json.dumps(strip(o), ensure_ascii=False, separators=(',', ':')).encode())
-            os.replace(tmp, dest)
+                    o = strip(o)
+                    with DBLOCK:
+                        keys, new, dup, total = dedupe(o, set())
+                        info = {'ok': True, 'new': new, 'dup': dup}
+                        if total and not new:
+                            # 받은 적 있는 기록뿐: 파일을 만들지 않는다
+                            f.close(); os.unlink(tmp)
+                            return self.out(200, info)
+                        f.write(json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode())
+                        f.flush()
+                        if os.path.exists(dest):  # 같은 이름이 이미 있으면 덮어쓰지 않고 다른 이름으로 (먼저 받은 기록 보존)
+                            dest = os.path.join(d, name[:-5] + '.%x.json' % int(time.time() * 1000))
+                        os.replace(tmp, dest)
+                        c = db(); c.execute('BEGIN')
+                        c.executemany('INSERT OR IGNORE INTO seen(k,dev) VALUES(?,?)', [(k, dev) for k in keys])
+                        c.execute('COMMIT')
+                        enqueue(dev)
+            if is_clip:
+                if os.path.exists(dest): os.unlink(dest)
+                os.replace(tmp, dest)
         except Exception:
             try: os.unlink(tmp)
             except OSError: pass
@@ -311,7 +571,55 @@ class H(BaseHTTPRequestHandler):
                 try: os.unlink(key_path(dev))
                 except OSError: pass
             return self.out(400, {'error': 'bad body'}, close=True)
-        self.out(200, {'ok': True})
+        self.out(200, info)
+
+    def put_doors(self, dev, n):
+        """이 기기의 입구 노트 전체를 바꿔 넣는다 (같은 걸 여러 번 보내도 한 벌만 남음)."""
+        if not DEV_RE.match(dev):
+            self.drain(n); return self.out(400, {'error': 'bad path'})
+        if n <= 0 or n > 1024 * 1024:
+            self.close_connection = True; return self.out(413, {'error': 'size'}, close=True)
+        if not DEV_RATE.take(dev):
+            self.drain(n); return self.out(429, {'error': 'slow down'})
+        if self.auth(dev, may_register=False) != 'ok':
+            note_fail(self.ip()); self.drain(n); return self.out(403, {'error': 'auth'})
+        raw = self.rfile.read(n)
+        if len(raw) != n: self.close_connection = True; return
+        try:
+            o = json.loads(raw)
+            lst = o.get('doors') if isinstance(o, dict) else None
+            if not isinstance(lst, list) or len(lst) > MAX_DOORS: raise ValueError('shape')
+        except Exception:
+            return self.out(400, {'error': 'bad body'})
+        good = [c for c in (clean_door(d) for d in lst) if c]
+        # 같은 자리(약 1m)가 겹치면 하나로
+        by = {}
+        for c in good:
+            k = (c['lat'], c['lon'])
+            if k in by: by[k]['n'] = min(9999, by[k]['n'] + c['n']); by[k]['lost'] |= c['lost']
+            else: by[k] = c
+        good = list(by.values())
+        p = doors_path(dev)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p), prefix='.up')
+        with os.fdopen(fd, 'w') as f: json.dump(good, f, ensure_ascii=False, separators=(',', ':'))
+        os.replace(tmp, p)
+        with DOORS_LK: DOORS[dev] = good
+        self.out(200, {'ok': True, 'saved': len(good), 'dropped': len(lst) - len(good)})
+
+    def get_doors(self, dev):
+        """다른 라이더들이 올린 입구 노트 (상자 안). ?bbox=남,서,북,동  (한 변 0.2도 이하)  &me=1 이면 내 것도 포함."""
+        if not DEV_RE.match(dev): return self.out(400, {'error': 'bad path'})
+        if not DEV_RATE.take(dev): return self.out(429, {'error': 'slow down'})
+        if self.auth(dev, may_register=False) != 'ok':
+            note_fail(self.ip()); return self.out(403, {'error': 'auth'})
+        q = dict(kv.split('=', 1) for kv in (self.path.split('?', 1)[1].split('&') if '?' in self.path else []) if '=' in kv)
+        try:
+            s_, w_, n_, e_ = (float(x) for x in q.get('bbox', '').split(','))
+            if not (n_ >= s_ and e_ >= w_ and n_ - s_ <= 0.2 and e_ - w_ <= 0.2): raise ValueError
+        except ValueError:
+            return self.out(400, {'error': 'bbox'})
+        self.out(200, {'doors': merge_doors(dev, s_, w_, n_, e_, exclude_me=q.get('me') != '1')})
 
     def do_DELETE(self):
         if not self.gate(): return
@@ -331,6 +639,20 @@ class H(BaseHTTPRequestHandler):
             p = os.path.join(ROOT, sub, dev)
             for _, _, fs in os.walk(p): cnt += len(fs)
             shutil.rmtree(p, ignore_errors=True)
+        # 입구 노트, 가공 대기·개인용 가공본, 중복 막기 지문도 함께 지움. 익명 shareable 은 설정(KEEP_SHAREABLE)에 따라
+        for p in (doors_path(dev), os.path.join(queue_dir(), dev)):
+            if os.path.exists(p):
+                cnt += 1
+                try: os.unlink(p)
+                except OSError: pass
+        with DOORS_LK: DOORS.pop(dev, None)
+        for sub in (os.path.join('processed', 'private', dev),) + (() if KEEP_SHAREABLE else (os.path.join('processed', 'shareable', anon_id(dev)),)):
+            p = os.path.join(ROOT, sub)
+            for _, _, fs in os.walk(p): cnt += len(fs)
+            shutil.rmtree(p, ignore_errors=True)
+        with DBLOCK:
+            try: db().execute('DELETE FROM seen WHERE dev=?', (dev,))
+            except sqlite3.Error: pass
         try: os.unlink(key_path(dev))
         except OSError: pass
         self.out(200, {'ok': True, 'deleted': cnt})
@@ -342,7 +664,9 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     os.umask(0o077)
-    for s in ('live', 'clips', 'devices'): os.makedirs(os.path.join(ROOT, s), exist_ok=True)
+    for s in ('live', 'clips', 'devices', 'doors', 'processed'): os.makedirs(os.path.join(ROOT, s), exist_ok=True)
+    seed_index(); load_doors()
+    threading.Thread(target=worker, daemon=True).start()
     srv = Server(('127.0.0.1', PORT), H)
     srv.socket.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
     srv.serve_forever()

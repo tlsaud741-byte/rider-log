@@ -20,6 +20,15 @@ python3 -c "import ast,sys;ast.parse(open(sys.argv[1]).read())" /opt/roadpixel/r
 mv /opt/roadpixel/roadpixel_server.py.new /opt/roadpixel/roadpixel_server.py
 chown root:root /opt/roadpixel/roadpixel_server.py
 chmod 644 /opt/roadpixel/roadpixel_server.py
+# 가공: 원본이 올라오면 서버가 process.py 를 돌리고, 그것이 tools/avprep.py(같은 가공 규칙)를 불러 쓴다
+curl -fsSL "$BASE/process.py" -o /opt/roadpixel/process.py.new
+curl -fsSL "${BASE%/server}/tools/avprep.py" -o /opt/roadpixel/avprep.py.new
+curl -fsSL "$BASE/dedupe_tool.py" -o /opt/roadpixel/dedupe_tool.py.new
+for f in process avprep dedupe_tool; do
+  python3 -c "import ast,sys;ast.parse(open(sys.argv[1]).read())" /opt/roadpixel/$f.py.new
+  mv /opt/roadpixel/$f.py.new /opt/roadpixel/$f.py
+  chown root:root /opt/roadpixel/$f.py; chmod 644 /opt/roadpixel/$f.py
+done
 cat >/etc/systemd/system/roadpixel.service <<'UNIT'
 [Unit]
 Description=RoadPixel data receiver
