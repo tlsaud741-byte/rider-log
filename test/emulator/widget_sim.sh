@@ -31,9 +31,13 @@ seed
 #    add_widget <번째 미리보기(0부터)> <놓을 높이 비율%> <사진 이름>
 add_widget(){
   local idx=$1 ypct=$2 tag=$3 edge=${4:-0}
-  adb shell input keyevent KEYCODE_HOME; sleep 3
-  adb shell input swipe $((SW/2)) $((SH*40/100)) $((SW/2)) $((SH*40/100)) 1200; sleep 2
-  tap_ui "Widgets" 3 || tap_ui "위젯" 3
+  for try in 1 2 3; do
+    adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1; sleep 3
+    adb shell input keyevent KEYCODE_HOME; sleep 2
+    adb shell input swipe $((SW/2)) $((SH*40/100)) $((SW/2)) $((SH*40/100)) 1200; sleep 2
+    tap_ui "Widgets" 3 && break
+    tap_ui "위젯" 3 && break
+  done
   local f=0
   for i in 1 2 3 4 5 6 7 8; do
     if [ -n "$(find_ui '라이더월렛')" ]; then f=1; break; fi
@@ -102,4 +106,4 @@ adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell input swipe $((SW*85/100)) $((SH*50/100)) $((SW*15/100)) $((SH*50/100)) 300; sleep 2; shot w11-home-big
 C=$(find_ui "라이더월렛 위젯")
 echo "(큰 위젯 칸: $C)" >> "$LOG"
-[ -n "$C" ] && ok "큰 위젯이 홈에 올라감" || bad "큰 위젯이 홈에 안 올라감"
+if [ -n "$C" ]; then set -- $C; if [ $(( $6 - $4 )) -gt 700 ]; then ok "큰 위젯이 홈에 올라감(높이 $(( $6 - $4 ))px)"; else bad "큰 위젯이 아직 안 올라감(칸 높이 $(( $6 - $4 ))px)"; fi; else bad "큰 위젯이 홈에 안 올라감"; fi
