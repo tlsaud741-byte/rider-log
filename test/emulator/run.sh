@@ -58,7 +58,7 @@ tapf 0.82 0.145 "수입 넣기(짧게)" 2; shot 04a3-add-sheet
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input swipe 540 1700 540 700 600; sleep 1; shot 04b-inc-scrolled
 tapf 0.70 0.925 "지도" 5; shot 05-map
-tapf 0.90 0.925 "전체" 2; shot 06-all
+tapf 0.90 0.925 "전체" 2; tapf 0.90 0.925 "전체(한 번 더, 지도 안내 때문에 첫 누름이 씹힐 때)" 2; shot 06-all
 tapf 0.5 0.47 "설정 줄" 2; shot 06b-settings
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 06c-back-to-all
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 06d-back-to-home
