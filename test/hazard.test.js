@@ -151,7 +151,7 @@ test('clip match uses filename time in Korea and the phone-to-camera skew', () =
 test('storage names and the signing key stay put', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const keys = [...app.matchAll(/(?:localStorage\.(?:getItem|setItem|removeItem)|lsSet)\(\s*'([^']*)'/g)].map(m => m[1]);
-  const pin = ['autoBk', 'bike', 'battAsked', 'bbPass', 'consent', 'dFee', 'dIns', 'doorBook', 'doorFill1', 'doorMap', 'doorOff', 'doorVoice', 'dTax', 'devId', 'srvKey', 'srvOn', 'devMode', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'gWeek', 'golmokDong', 'hexOn', 'hzAsk', 'hzLabels', 'interT', 'lastDrive', 'liveRepo', 'liveTok', 'mapFold', 'mapTone', 'mount', 'onbDone', 'openTrip', 'placeBook', 'plat', 'rawOn', 'sens2', 'stlP', 'vwKey', 'wxDay', 'wxKey', 'wxLoc', 'wxLog', 'tourDone'];
+  const pin = ['autoBk', 'bike', 'battAsked', 'bbPass', 'consent', 'dFee', 'dIns', 'doorBook', 'doorFill1', 'doorMap', 'doorOff', 'doorVoice', 'dTax', 'devId', 'srvKey', 'oldUp', 'srvOn', 'devMode', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'gWeek', 'golmokDong', 'hexOn', 'hzAsk', 'hzLabels', 'interT', 'lastDrive', 'liveRepo', 'liveTok', 'mapFold', 'mapTone', 'mount', 'onbDone', 'openTrip', 'placeBook', 'plat', 'rawOn', 'sens2', 'stlP', 'vwKey', 'wxDay', 'wxKey', 'wxLoc', 'wxLog', 'tourDone'];
   for (const key of keys) assert.ok(pin.includes(key), key);
   for (const key of pin) assert.ok(app.includes("'" + key + "'"), key);
   assert.match(app, /indexedDB\.open\('golmok', 1\)/);

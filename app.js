@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 26, APP_BUILD = 0;
+const APP_VER = 27, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2505,6 +2505,43 @@ if ($('#srvToggle')) $('#srvToggle').onclick = () => {
   if (on) localStorage.removeItem('srvOn'); else lsSet('srvOn', '1');
   srvPaint(); liveSet(liveOn() ? '켜짐 — 운행 중 1분마다 전송' : '꺼짐'); liveSend(false); toast(on ? '껐어요.' : '켰어요. 운행 중 1분마다 새 서버로 보내요.');
 };
+/* 옛 기록 한 번에 올리기: 폰 안의 위치·충격·정차·끊김 기록을 20분 조각으로 우리 서버에 보낸다 (수입·사진·메모·원본 진동은 제외). 중간에 멈추면 이어서 한다 */
+let oldBusy = false;
+$('#srvOld').onclick = async () => {
+  if (oldBusy) return;
+  if (!srvOn()) return toast('먼저 "새 서버로 보내기"를 켜 주세요. (전송 동의도 필요해요)', 4500);
+  if (S.rec) return toast('기록을 끝낸 뒤에 올려 주세요.');
+  oldBusy = true; const b = $('#srvOld'); b.disabled = true;
+  const slim = o => { const r = {}; for (const k in o) { if (['photo', 'clips', 'income', 'memo', 'id'].includes(k)) continue; const v = o[k]; if (v == null || typeof v === 'object' && !Array.isArray(v)) continue; r[k] = Array.isArray(v) ? v.slice(0, 20) : liveR(v); } return r; };
+  try {
+    const trips = (await range('trips')).sort((a, b) => a.t - b.t);
+    const done = +localStorage.getItem('oldUp') || 0, STEP = 20 * 60000; let sent = 0, files = 0;
+    for (const tr of trips) {
+      const end = tr.end || (tr.t + 12 * 3600000);
+      const sess = 'o' + new Date(tr.t).toISOString().slice(0, 16).replace(/[:T]/g, '-'); let seq = 0;
+      for (let f = tr.t; f <= end; f += STEP) {
+        const to = Math.min(f + STEP - 1, end), part = Math.floor((f - tr.t) / STEP) + 1; seq = part;
+        if (to <= done) continue;
+        const [pts, bumps, stops, gaps] = await Promise.all(['points', 'bumps', 'stops', 'gaps'].map(s => range(s, f, to)));
+        if (pts.length || bumps.length || stops.length || gaps.length) {
+          const body = { trip: tr.t, from: f, to, old: true, pts: pts.map(slim), bumps: bumps.map(slim), stops: stops.map(slim), gaps: gaps.map(slim) };
+          let r, tries = 0;
+          for (;;) {
+            r = await fetch(SRV + '/v1/live/' + devId() + '/' + sess + '/' + String(seq).padStart(4, '0') + '.json', { method: 'PUT', headers: { Authorization: 'Bearer ' + srvKey(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (r.ok) break;
+            if ((r.status === 429 || r.status === 503) && ++tries < 6) { await new Promise(res => setTimeout(res, 5000)); continue; }
+            throw new Error('서버 ' + r.status);
+          }
+          sent += pts.length; files++; liveSet('옛 기록 올리는 중… ' + new Date(f).toLocaleDateString('ko-KR') + ' · 점 ' + sent);
+          await new Promise(res => setTimeout(res, 2500)); // 서버가 기기당 분당 30번까지 받아서 천천히
+        }
+        lsSet('oldUp', String(to));
+      }
+    }
+    liveSet('옛 기록 올림 끝 · 점 ' + sent + ' · 파일 ' + files + ' · ' + new Date().toLocaleTimeString('ko-KR')); toast('옛 기록을 모두 올렸어요.', 4000);
+  } catch (e) { liveSet('옛 기록 올리다 멈춤: ' + (e.message || e) + ' — 다시 누르면 이어서 올려요'); toast('올리다 멈췄어요. 다시 눌러 주세요.'); }
+  finally { oldBusy = false; b.disabled = false; }
+};
 $('#liveNow').onclick = () => { if (!liveOn()) return toast('먼저 저장하고 켜 주세요.'); if (NATIVE && !S.rec) return toast('운행(기록) 중에만 1분마다 보내요. 기록을 켜 두면 저절로 가요.', 4500); liveSend(true); };
 $('#liveOff').onclick = () => { localStorage.removeItem('liveRepo'); localStorage.removeItem('liveTok'); $('#liveRepo').value = ''; $('#liveTok').value = ''; liveSet('꺼짐'); liveSend(false); toast('껐어요.'); };
 /* 내 기기 번호 + 서버 기록 지우기: 서버(개발자 저장소)의 live/<기기번호>/ 와 clips/<기기번호>/ 아래 파일을 모두 지운다 */
@@ -2521,7 +2558,7 @@ async function serverEraseMine(prog) {
   if (localStorage.getItem('srvKey')) { // 우리 서버: 기기 번호 아래 기록과 영상을 모두 지움
     const r = await fetch(SRV + '/v1/me/' + dev, { method: 'DELETE', headers: { Authorization: 'Bearer ' + localStorage.getItem('srvKey') } });
     if (!r.ok) throw new Error('서버 ' + r.status);
-    n += ((await r.json()).deleted) || 0; if (prog) prog(n);
+    n += ((await r.json()).deleted) || 0; localStorage.removeItem('oldUp'); if (prog) prog(n);
   }
   if (!repo || !tok) return n ? { n } : { none: true };
   const walk = async dir => {
