@@ -763,7 +763,9 @@ function voiceTipMaybe() {
   const off = () => { el.hidden = true; clearTimeout(vTipT); };
   el.onclick = off; vTipT = setTimeout(off, 9000);
 }
-let vHolding = false;
+let vHolding = false, vLevel = 0, vLevelS = 0;
+window.onVoiceLevel = v => { vLevel = Math.max(0, Math.min(1, (Number(v) + 2) / 12)); };
+setInterval(() => { vLevelS += ((vHolding ? vLevel : 0) - vLevelS) * .35; }, 40);
 window.onVoicePartial = txt => { if (vHolding) $('#vText').value = txt; };
 window.onVoiceState = st => { // 'perm' = 마이크 권한을 방금 물었음
   if (st === 'perm') $('#vMsg').textContent = '마이크를 쓰게 허용해 주세요. 허용한 뒤 단추를 다시 누르고 말하세요.';
@@ -3266,6 +3268,7 @@ $('#vwKeyDel').onclick = () => { localStorage.removeItem('vwKey'); sessionStorag
 const ORB_LIME = [200, 254, 60], ORB_GRAY = [140, 150, 135];
 const ORB_ST = {
   rec: { idle: { sp: .18, al: .72, dot: .85, gray: 0, glow: .35 }, on: { sp: 1, al: 1, dot: 1.12, gray: 0, glow: 1 }, paused: { sp: 0, al: .72, dot: .9, gray: 1, glow: 0 } },
+  mic: { idle: { sp: 0, al: .8, dot: .95, gray: 0, glow: .15 }, on: { sp: 1, al: 1, dot: 1.1, gray: 0, glow: 1 }, paused: { sp: 0, al: .8, dot: .95, gray: 0, glow: .15 } },
   tab: { idle: { sp: 0, al: .72, dot: 1, gray: 1, glow: 0 }, on: { sp: 1, al: 1, dot: 1, gray: 0, glow: .8 }, paused: { sp: 0, al: .72, dot: 1, gray: 1, glow: 0 } }
 };
 const ORBS = [];
@@ -3277,7 +3280,7 @@ function addOrb(sel, cfg) {
 }
 const ssm = x => x * x * (3 - 2 * x);
 function orbParams(o, now) {
-  const k = !S.rec ? 'idle' : S.paused ? 'paused' : 'on';
+  const k = o.cfg.kind === 'mic' ? (vHolding ? 'on' : 'idle') : !S.rec ? 'idle' : S.paused ? 'paused' : 'on';
   if (k !== o.key) { o.from = { ...o.cur }; o.to = ORB_ST[o.cfg.kind][k]; o.t0 = now; o.dur = k === 'paused' ? 1600 : 600; o.key = k; }
   const e = ssm(Math.min(1, (now - o.t0) / o.dur));
   for (const p in o.to) o.cur[p] = o.from[p] + (o.to[p] - o.from[p]) * e;
@@ -3293,7 +3296,7 @@ function drawOrb(o, now, dt, reduce) {
   const fr = o.fn(S0, o.t, o.opts);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, px, px);
   ctx.setTransform(k, 0, 0, k, 0, 0);
-  const m = o.cfg.dotMul * c.dot, cx = S0 / 2;
+  const m = o.cfg.dotMul * c.dot * (o.cfg.kind === 'mic' ? 1 + vLevelS * .45 : 1), cx = S0 / 2;
   if (c.glow > .01) {
     const g = ctx.createRadialGradient(cx, cx, 0, cx, cx, 140);
     g.addColorStop(0, 'rgba(200,254,60,' + (.26 * c.glow).toFixed(3) + ')'); g.addColorStop(.6, 'rgba(200,254,60,' + (.1 * c.glow).toFixed(3) + ')'); g.addColorStop(1, 'rgba(200,254,60,0)');
@@ -3333,6 +3336,7 @@ function navDotMove() {
   clearTimeout(navDotMove.t); navDotMove.t = setTimeout(() => { const b2 = $('nav button.sel'); if (!b2) return; const r2 = b2.getBoundingClientRect(), n2 = $('#nav').getBoundingClientRect(); d.style.transform = 'translateX(' + (r2.left - n2.left + r2.width / 2 - d.offsetWidth / 2).toFixed(1) + 'px)'; }, 700);
 }
 addOrb('.orbR', { kind: 'rec', lat: 12, lon: 31, move: 6, dotMul: 1, label: true });
+addOrb('.orbM', { kind: 'mic', lat: 8, lon: 22, move: 6, dotMul: 1.1, label: false });
 addOrb('.orbT', { kind: 'tab', lat: 8, lon: 22, move: 6, dotMul: 1.15, label: false });
 orbStart();
 navDotMove(); setTimeout(() => { navDotMove(); const d = $('#navDot'); if (d) d.classList.add('go'); }, 60);
