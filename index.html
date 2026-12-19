@@ -593,6 +593,9 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .micBtn{width:44px;min-height:44px;border-radius:50%;background:var(--surface);color:var(--lime);display:flex;align-items:center;justify-content:center;margin-left:auto;margin-right:8px;border:0;padding:0}
 .micBtn .ic{width:22px;height:22px}
 #voiceSheet .in li{display:block}
+.holdBtn{width:100%;min-height:76px;margin-top:10px;border-radius:999px;background:var(--lime);color:var(--ink-on);border:0;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:18px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.holdBtn .ic{width:28px;height:28px}
+.holdBtn.on{background:#fff;color:#111;box-shadow:0 0 0 8px rgba(190,255,60,.35)}
 #voiceSheet .vq{color:var(--sub,#999);font-size:13px}
 .fab{position:static}
 .seg3,.seg4{display:grid;gap:4px;background:var(--surface);padding:4px;border-radius:999px}
@@ -1228,7 +1231,8 @@ body.is-paused .recHint{color:var(--mut)}
   <p class="sub" id="vMsg">듣는 중…</p>
   <label for="vText">알아들은 말 (고칠 수 있어요)</label>
   <input id="vText" placeholder="예: 배민 13건 15,000원 미션 15,000원">
-  <div class="row" style="margin-top:8px"><button type="button" id="vAgain"><svg class="ic"><use href="#i-mic"/></svg>다시 말하기</button><button type="button" id="vParse">다시 나누기</button></div>
+  <button type="button" id="vHold" class="holdBtn" aria-label="누르고 있는 동안 말하기"><svg class="ic"><use href="#i-mic"/></svg><span>누르고 말하기</span></button>
+  <div class="row" style="margin-top:8px"><button type="button" id="vParse" class="full">글 고친 뒤 다시 나누기</button></div>
   <ul class="list" id="vRows"></ul>
   <div class="row" style="margin-top:12px"><button id="vNo" type="button">취소</button><button class="pri" id="vSave" type="button">이대로 저장</button></div>
  </div></div>

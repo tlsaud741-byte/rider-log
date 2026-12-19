@@ -127,3 +127,13 @@ test('음성 입력 나누기', () => {
   assert.equal(P('12000원')[0].cat, ''); // 못 알아들은 줄은 확인 화면에서 고른다
   assert.equal(R.koNum('만오천'), 15000); assert.equal(R.koNum('1만 5천'), 15000);
 });
+
+test('음성 인식이 자주 틀리는 말 보정', () => {
+  const P = (t) => R.parseVoice(t, '2026-12-19');
+  assert.equal(P('쿠팡 열쇠권 52000원')[0].cnt, 13);
+  assert.equal(P('쿠팡 열셋 건 52000원')[0].cnt, 13);
+  assert.equal(P('배민 열두견 41000원')[0].cnt, 12);
+  assert.equal(P('쿠팡 13권 52000원')[0].cnt, 13);
+  assert.equal(P('쿠팡 열쇠권 52000원')[0].cat, '쿠팡이츠');
+  assert.equal(P('베민 3건 9000원')[0].cat, '배민');
+});

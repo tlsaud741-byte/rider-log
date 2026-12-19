@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 43, APP_BUILD = 0;
+const APP_VER = 44, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -750,21 +750,36 @@ function paintVoice() {
 }
 function parseVoiceText() { vItems = (GolmokRules.parseVoice($('#vText').value, today()) || []).map(r => ({ ...r })); paintVoice(); }
 window.onVoice = txt => { // Android가 인식 결과를 넘겨 준다 (null=취소, ''=못 들음, '!…'=오류)
-  if (txt == null) { if (!$('#vText').value) { $('#vMsg').textContent = '취소했어요. 다시 말하려면 ‘다시 말하기’를 누르세요.'; } else parseVoiceText(); return; }
+  if (txt == null) { if (!$('#vText').value) { $('#vMsg').textContent = '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'; } else parseVoiceText(); return; }
   if (txt.startsWith('!')) { $('#vMsg').textContent = txt.slice(1) + ' 아래 칸에 직접 적고 ‘다시 나누기’를 눌러도 돼요.'; return; }
   $('#vText').value = txt; parseVoiceText();
 };
-function voiceListen() {
-  $('#vMsg').textContent = '듣는 중… 예) 배민 13건 15,000원 미션 15,000원';
-  if (NATIVE && typeof Android.voiceStart === 'function') { try { Android.voiceStart(); return; } catch (e) { } }
-  $('#vMsg').textContent = '이 기기는 음성 인식을 못 불러와요. 아래 칸에 적고 ‘다시 나누기’를 눌러 주세요.';
+let vHolding = false;
+window.onVoicePartial = txt => { if (vHolding) $('#vText').value = txt; };
+window.onVoiceState = st => { // 'perm' = 마이크 권한을 방금 물었음
+  if (st === 'perm') $('#vMsg').textContent = '마이크를 쓰게 허용해 주세요. 허용한 뒤 단추를 다시 누르고 말하세요.';
+};
+function holdStart(e) {
+  e.preventDefault(); if (vHolding) return;
+  if (!(NATIVE && typeof Android.voiceHold === 'function')) { $('#vMsg').textContent = '이 기기는 음성 인식을 못 불러와요. 아래 칸에 적고 ‘다시 나누기’를 눌러 주세요.'; return; }
+  vHolding = true; $('#vHold').classList.add('on'); $('#vHold span').textContent = '듣는 중… 손을 떼면 끝';
+  $('#vMsg').textContent = '말하세요. 예) 배민 13건 15,000원 미션 15,000원'; $('#vText').value = '';
+  try { $('#vHold').setPointerCapture(e.pointerId); } catch (x) { }
+  try { Android.voiceHold(true); } catch (x) { }
 }
+function holdEnd(e) {
+  if (e) e.preventDefault(); if (!vHolding) return;
+  vHolding = false; $('#vHold').classList.remove('on'); $('#vHold span').textContent = '누르고 말하기';
+  $('#vMsg').textContent = '정리하는 중…';
+  try { Android.voiceHold(false); } catch (x) { }
+}
+{ const b = $('#vHold'); b.addEventListener('pointerdown', holdStart); b.addEventListener('pointerup', holdEnd); b.addEventListener('pointercancel', holdEnd); b.addEventListener('contextmenu', e => e.preventDefault()); }
 function openVoice(listen) {
   vItems = []; $('#vText').value = ''; $('#vRows').innerHTML = ''; $('#addSheet').classList.remove('show'); $('#voiceSheet').classList.add('show');
-  if (listen) voiceListen(); else $('#vMsg').textContent = '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.';
+  $('#vMsg').textContent = NATIVE ? '아래 단추를 누른 채로 말하고, 다 말하면 손을 떼세요.' : '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.';
 }
-$('#micFab').onclick = $('#micBtn').onclick = () => openVoice(true);
-$('#vAgain').onclick = voiceListen; $('#vParse').onclick = parseVoiceText;
+$('#micFab').onclick = $('#micBtn').onclick = () => openVoice(false);
+$('#vParse').onclick = parseVoiceText;
 $('#vText').onkeydown = e => { if (e.key === 'Enter') parseVoiceText(); };
 $('#vClose').onclick = $('#vNo').onclick = () => { $('#voiceSheet').classList.remove('show'); };
 $('#voiceSheet').onclick = e => { if (e.target === $('#voiceSheet')) $('#voiceSheet').classList.remove('show'); };
