@@ -773,7 +773,7 @@ function vMode(m, msg) {
   $('#vTextBlk').hidden = (m === 'idle' && NATIVE) || (m === 'wait' && !$('#vText').value);
   $('#vTextLbl').textContent = m === 'done' ? '알아들은 말 (틀리면 고칠 수 있어요)' : '듣고 있는 말';
   $('#vParseRow').hidden = !(m === 'done' || !NATIVE);
-  $('#vHold span').textContent = vHolding ? '듣는 중이에요 · 다 했으면 손 떼기' : (m === 'done' ? '다시 말하려면 누른 채로' : '누른 채로 말하기');
+  $('#vHold span').textContent = vHolding ? '듣고 있어요' : (m === 'done' ? '다시 말하려면 누른 채로' : '누른 채로 말하기');
   if (msg) $('#vMsg').textContent = msg;
 }
 let vHolding = false, vLevel = 0, vLevelS = 0;
@@ -788,7 +788,7 @@ function holdStart(e, el) {
   e.preventDefault(); if (vHolding) return;
   if (!(NATIVE && typeof Android.voiceHold === 'function')) { vMode('done', '이 기기는 음성 인식을 못 불러와요. 아래 칸에 적고 ‘다시 나누기’를 눌러 주세요.'); return; }
   vHolding = true; $('#vHold').classList.add('on'); $('#vHold span').textContent = '듣는 중… 손을 떼면 끝';
-  $('#vText').value = ''; vMode('listen', '말을 다 하면 손을 떼세요.'); $('#vTextBlk').hidden = true;
+  $('#vText').value = ''; vMode('listen', '말을 다 하면 손을 떼세요.\n예시) 배민 10건 15000원 미션 20000원'); $('#vTextBlk').hidden = true;
   try { (el || $('#vHold')).setPointerCapture(e.pointerId); } catch (x) { }
   try { Android.voiceHold(true); } catch (x) { }
 }
@@ -801,7 +801,7 @@ function holdEnd(e) {
 { const b = $('#vHold'); b.addEventListener('pointerdown', e => holdStart(e, b)); b.addEventListener('pointerup', holdEnd); b.addEventListener('pointercancel', holdEnd); b.addEventListener('contextmenu', e => e.preventDefault()); }
 function openVoice(listen) {
   vItems = []; $('#vSave').disabled = true; $('#vText').value = ''; $('#vRows').innerHTML = ''; $('#addSheet').classList.remove('show'); $('#voiceSheet').classList.add('show');
-  vMode(NATIVE ? 'idle' : 'done', NATIVE ? '아래 단추를 누른 채로 말하세요. 예) 배민 13건 15,000원, 미션 15,000원' : '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.');
+  vMode(NATIVE ? 'idle' : 'done', NATIVE ? '아래 단추를 누른 채로 말하세요.\n예시) 배민 10건 15000원 미션 20000원' : '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.');
 }
 // '수입 넣기' 단추: 한 번 누르면 직접 입력, 꾹(0.45초) 누르고 있으면 말로 입력(손 떼면 끝)
 for (const f of [$('#fab'), $('#hAdd')]) { let tm = 0, long = false;

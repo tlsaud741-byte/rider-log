@@ -601,6 +601,7 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .micBtn .ic{width:22px;height:22px}
 #voiceSheet .in li{display:block}
 #vSave:disabled{opacity:.35}
+#vMsg{white-space:pre-line}
 .holdBtn{width:100%;min-height:92px;margin:14px 0 6px;border-radius:999px;background:var(--surface2,#1c2030);color:var(--lime);border:2px solid rgba(200,254,60,.45);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:18px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .orbM{display:block;width:84px;height:84px;margin:-8px 0 -8px -10px;pointer-events:none}
 .holdBtn.on{border-color:var(--lime);box-shadow:0 0 0 8px rgba(190,255,60,.22);color:#fff}
@@ -1243,7 +1244,7 @@ body.is-paused .recHint{color:var(--mut)}
   <div id="vTextBlk" hidden><label for="vText" id="vTextLbl">알아들은 말 (틀리면 고칠 수 있어요)</label>
   <input id="vText"></div>
   <button type="button" id="vHold" class="holdBtn" aria-label="누르고 있는 동안 말하기"><canvas class="orbM" aria-hidden="true"></canvas><span>누른 채로 말하기</span></button>
-  <div class="row" id="vParseRow" style="margin-top:8px" hidden><button type="button" id="vParse" class="full">글을 고쳤어요, 다시 나누기</button></div>
+  <div class="row" id="vParseRow" style="margin-top:8px" hidden><button type="button" id="vParse" class="full">수정</button></div>
   <ul class="list" id="vRows"></ul>
   <div class="row" style="margin-top:22px;gap:20px"><button id="vNo" type="button">취소</button><button class="pri" id="vSave" type="button" disabled>이대로 저장</button></div>
  </div></div>
