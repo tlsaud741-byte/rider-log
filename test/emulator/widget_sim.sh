@@ -24,6 +24,11 @@ cat > "$OUT/.widget.xml" <<XML
 XML
 adb push "$OUT/.widget.xml" /data/data/$PKG/shared_prefs/widget.xml >/dev/null 2>&1
 adb shell chown $UID_:$UID_ /data/data/$PKG/shared_prefs/widget.xml 2>/dev/null; adb shell chmod 660 /data/data/$PKG/shared_prefs/widget.xml 2>/dev/null
+  # 떠 있는 기록창: 설정에서 켠 것으로 하고 '다른 앱 위에 표시' 를 허용해 둔다 (실제 폰에서는 사용자가 설정 창에서 허용)
+  printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <boolean name=\"on\" value=\"true\" />\n</map>\n" > "$OUT/.overlay.xml"
+  adb push "$OUT/.overlay.xml" /data/data/$PKG/shared_prefs/overlay.xml >/dev/null 2>&1
+  adb shell chown $UID_:$UID_ /data/data/$PKG/shared_prefs/overlay.xml 2>/dev/null; adb shell chmod 660 /data/data/$PKG/shared_prefs/overlay.xml 2>/dev/null
+  adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow 2>/dev/null
 }
 seed
 
@@ -96,7 +101,9 @@ if [ -n "$C" ]; then
   set -- $C; X1=$3; Y1=$4; X2=$5; Y2=$6
   adb shell input tap $(( X1 + (X2-X1)*71/100 )) $(( Y2 - 57 )); sleep 12; shot w07-after-start
   if adb shell dumpsys activity services $PKG 2>/dev/null | grep -q "RecService"; then ok "위젯 ‘운행 시작’ 으로 기록이 시작됨"; else bad "위젯 ‘운행 시작’ 이 기록을 못 시작함"; fi
-  adb shell input keyevent KEYCODE_HOME; sleep 3; shot w08-home-recording
+  adb shell input keyevent KEYCODE_HOME; sleep 4; shot w08-home-recording
+  if adb shell dumpsys window windows 2>/dev/null | grep -q "TYPE_APPLICATION_OVERLAY\|Window{.*$PKG.*}" ; then :; fi
+  if adb shell dumpsys window 2>/dev/null | grep -i "mAttrs" | grep -q "ty=APPLICATION_OVERLAY"; then ok "운행 중 홈에서 떠 있는 기록창이 보임"; else bad "떠 있는 기록창을 못 찾음(사진 확인)"; fi
   # 수입 적기 버튼: 앱의 수입 입력 창이 열린다
   C=$(find_ui "라이더월렛 위젯"); set -- $C
   if [ -n "$C" ]; then adb shell input tap $(( $3 + ($5-$3)*20/100 )) $(( $6 - 57 )); sleep 6; shot w09-after-add; fi

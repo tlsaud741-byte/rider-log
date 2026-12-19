@@ -1183,6 +1183,8 @@ body.is-paused .recHint{color:var(--mut)}
     <div><label for="gStep">언제 알려 줄까요</label><select id="gStep"><option value="p">25%마다 (4번)</option><option value="5">5km마다</option><option value="10">10km마다</option><option value="0">알리지 않기</option></select></div></div>
     <label class="ckrow"><input type="checkbox" id="gVoice"><span>목소리로 읽어 주기</span></label>
     <label class="ckrow"><input type="checkbox" id="gInc"><span>알림에 ‘지금까지 번 돈’도 말하기 <button type="button" class="qm" data-h="수입을 적어 둔 경우에만 말해요. 기본은 꺼져 있어요. 이어폰·헬멧 스피커를 쓰면 목소리 읽기를 추천해요.">?</button></span></label>
+    <label class="ckrow app-only"><input type="checkbox" id="ovOn"><span>운행 중 다른 앱 위에 시간·km 띄우기 <button type="button" class="qm" data-h="기록 중에 배민·쿠팡 같은 다른 앱을 쓰는 동안에도 화면 한쪽에 작게 운행 시간과 km가 떠요. 끌어서 옮기고, 누르면 앱이 열려요. 길게 누르면 투명도가 바뀌어요. 폰 설정에서 ‘다른 앱 위에 표시’를 한 번 허용해야 해요.">?</button></span></label>
+    <p class="sub app-only" id="ovNote" hidden></p>
     <p class="sub" id="kgEst"></p>
     <button class="full" id="kgTest" type="button"><svg class="ic"><use href="#i-bell"/></svg>알림 미리 듣기</button>
     <p class="sub" id="kgNote"></p>

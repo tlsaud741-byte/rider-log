@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 39, APP_BUILD = 0;
+const APP_VER = 40, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -299,7 +299,7 @@ window.nativeMsg = m => toast(m, 7000);
 /* '기록 켤까요?' 알림을 눌러 열면 운행 화면으로 (시작은 REC 버튼으로) */
 window.nativeOpenRec = () => { if (!S.rec) { show('rec'); toast('움직이고 있어요. REC 를 누르면 기록이 시작돼요.', 5000); } };
 window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
-window.nativeResume = () => { if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
+window.nativeResume = () => { try { ovPaint(); } catch (e) { } if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
 async function restoreNative(st) {
   S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now(), !!st.paused); await syncNative(); kgArm().catch(() => { });
 }
@@ -2885,7 +2885,7 @@ function mkSwitches() {
   }
 }
 mkSwitches();
-for (const id of ['gVoice', 'gInc']) {
+for (const id of ['gVoice', 'gInc', 'ovOn']) {
   const inp = document.getElementById(id); if (!inp) continue;
   const row = inp.closest('label'); if (!row) continue;
   row.classList.add('swRow'); inp.hidden = true;
@@ -2893,6 +2893,20 @@ for (const id of ['gVoice', 'gInc']) {
   const sync = () => { b.classList.toggle('on', inp.checked); b.setAttribute('aria-checked', inp.checked ? 'true' : 'false'); };
   b.sync = sync; b.onclick = e => { e.preventDefault(); e.stopPropagation(); inp.checked = !inp.checked; inp.dispatchEvent(new Event('change', { bubbles: true })); sync(); };
   row.append(b); inp.addEventListener('change', sync); sync();
+}
+// 운행 중 다른 앱 위에 뜨는 시간·km 창 (안드로이드 앱 안에서만)
+function ovPaint() {
+  const inp = $('#ovOn'), note = $('#ovNote'); if (!inp || !NATIVE || typeof Android.overlayState !== 'function') return;
+  try {
+    const st = JSON.parse(Android.overlayState());
+    inp.checked = !!st.on;
+    note.hidden = !(st.on && !st.can);
+    note.textContent = st.on && !st.can ? '폰 설정 창에서 라이더월렛의 ‘다른 앱 위에 표시’를 켜 주세요. 켠 뒤 앱으로 돌아오면 돼요.' : '';
+  } catch (e) { }
+}
+if (NATIVE && $('#ovOn')) {
+  $('#ovOn').onchange = () => { try { Android.overlaySet($('#ovOn').checked); } catch (e) { } setTimeout(ovPaint, 600); };
+  ovPaint();
 }
 setInterval(() => document.querySelectorAll('.swc').forEach(b => b.sync && b.sync()), 700);
 $('#helpOk').onclick = () => $('#helpSheet').classList.remove('show');
