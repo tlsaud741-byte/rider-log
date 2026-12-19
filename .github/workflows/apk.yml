@@ -86,10 +86,13 @@ jobs:
       - name: 서명 키 꺼내기 (GitHub 비밀값 SIGN_KS_B64·SIGN_PASS, 저장소에는 없음)
         env:
           SIGN_KS_B64: ${{ secrets.SIGN_KS_B64 }}
+          SIGN_PASS: ${{ secrets.SIGN_PASS }}
         run: |
           if [ -n "$SIGN_KS_B64" ]; then
             umask 077
             printf '%s' "$SIGN_KS_B64" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/rp.p12"
+            # 값은 찍지 않고 맞는지만 알린다 (키 파일 지문 앞 16자, 비밀번호 글자 수)
+            echo "키 파일 지문 $(sha256sum "$RUNNER_TEMP/rp.p12" | cut -c1-16) (맞으면 799009beaa81800d), 비밀번호 글자 수 ${#SIGN_PASS} (맞으면 32, 앞뒤 공백은 빼고 씀)"
             echo "RP_KS=$RUNNER_TEMP/rp.p12" >> "$GITHUB_ENV"
             echo "SIGNED=1" >> "$GITHUB_ENV"
           else
