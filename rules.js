@@ -261,7 +261,7 @@
         else {
           if (!cur) mk('');
           if (promoFlag && cur.type === 'inc') { if (cur.promo) mk(cur.cat); cur.promo = k.q; promoFlag = false; }
-          else if (cur.amt) { mk(cur.type === 'cost' ? cur.cat : '', cur.type); cur.amt = k.q; }
+          else if (cur.amt) { mk(''); cur.amt = k.q; }
           else cur.amt = k.q;
         }
         return;
