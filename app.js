@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 23, APP_BUILD = 0;
+const APP_VER = 24, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2946,6 +2946,7 @@ function navDotMove() {
   const r = b.getBoundingClientRect(), nr = n.getBoundingClientRect();
   if (!r.width) return;
   d.style.transform = 'translateX(' + (r.left - nr.left + r.width / 2 - d.offsetWidth / 2).toFixed(1) + 'px)';
+  clearTimeout(navDotMove.t); navDotMove.t = setTimeout(() => { const b2 = $('nav button.sel'); if (!b2) return; const r2 = b2.getBoundingClientRect(), n2 = $('#nav').getBoundingClientRect(); d.style.transform = 'translateX(' + (r2.left - n2.left + r2.width / 2 - d.offsetWidth / 2).toFixed(1) + 'px)'; }, 700);
 }
 addOrb('.orbR', { kind: 'rec', lat: 12, lon: 31, move: 6, dotMul: 1, label: true });
 addOrb('.orbT', { kind: 'tab', lat: 8, lon: 22, move: 6, dotMul: 1.15, label: false });
