@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 25, APP_BUILD = 0;
+const APP_VER = 26, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2223,7 +2223,7 @@ $('#hGoalGo').onclick = e => { e.preventDefault(); $('#kgGo').click(); };
 $('#t-all').onclick = e => { const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go, b.dataset.g); };
 function paintDock() {
   const d = $('#liveDock'); if (!d) return;
-  const on = UI2() && S.rec && curTab !== 'rec';
+  const on = false; // 운행 중 띠는 뺐어요 (운행 탭에서 시간·거리가 보이고, 가운데 공을 가려서)
   d.hidden = !on; document.body.classList.toggle('dock', on);
   if (on) { $('#ldTime').textContent = $('#nTime').textContent; $('#ldKm').textContent = $('#nDist').textContent + ' km'; }
 }
@@ -2505,7 +2505,7 @@ if ($('#srvToggle')) $('#srvToggle').onclick = () => {
   if (on) localStorage.removeItem('srvOn'); else lsSet('srvOn', '1');
   srvPaint(); liveSet(liveOn() ? '켜짐 — 운행 중 1분마다 전송' : '꺼짐'); liveSend(false); toast(on ? '껐어요.' : '켰어요. 운행 중 1분마다 새 서버로 보내요.');
 };
-$('#liveNow').onclick = () => { if (!liveOn()) return toast('먼저 저장하고 켜 주세요.'); liveSend(true); };
+$('#liveNow').onclick = () => { if (!liveOn()) return toast('먼저 저장하고 켜 주세요.'); if (NATIVE && !S.rec) return toast('운행(기록) 중에만 1분마다 보내요. 기록을 켜 두면 저절로 가요.', 4500); liveSend(true); };
 $('#liveOff').onclick = () => { localStorage.removeItem('liveRepo'); localStorage.removeItem('liveTok'); $('#liveRepo').value = ''; $('#liveTok').value = ''; liveSet('꺼짐'); liveSend(false); toast('껐어요.'); };
 /* 내 기기 번호 + 서버 기록 지우기: 서버(개발자 저장소)의 live/<기기번호>/ 와 clips/<기기번호>/ 아래 파일을 모두 지운다 */
 if ($('#devIdTxt')) $('#devIdTxt').textContent = devIdShow();

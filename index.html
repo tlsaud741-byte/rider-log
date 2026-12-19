@@ -986,6 +986,10 @@ nav .recC.sel{color:#FFFBF2}
 #navDot{position:absolute;left:0;bottom:calc(env(safe-area-inset-bottom) + 7px);width:max(5px,calc(9*var(--u)));height:max(5px,calc(9*var(--u)));border-radius:45%;background:#C8FE3C;pointer-events:none;transition:none}
 #navDot.go{transition:transform .55s var(--ease)}
 @media(prefers-reduced-motion:reduce){#navDot.go{transition:none}}
+/* v26: 운행 탭 안내 글씨·단위는 라임 대신 어두운 흰색 */
+body.is-rec .recHint,.recHint{color:#C4C8D2}
+body.is-paused .recHint{color:var(--mut)}
+.hud .cell small{color:#C4C8D2}
 </style>
 </head>
 <body>
