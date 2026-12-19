@@ -590,6 +590,8 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .chip.sel{background:var(--lime);color:var(--ink-on)}
 .addBtn{min-height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--lime);color:var(--ink-on);display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;position:static;box-shadow:none}
 .addBtn .ic{width:20px;height:20px;stroke-width:2.2}
+.addBtn{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.addBtn .ic.mic{width:15px;height:15px;opacity:.7;margin-left:-2px}
 .micBtn{width:44px;min-height:44px;border-radius:50%;background:var(--surface);color:var(--lime);display:flex;align-items:center;justify-content:center;margin-left:auto;margin-right:8px;border:0;padding:0}
 .micBtn .ic{width:22px;height:22px}
 #voiceSheet .in li{display:block}
@@ -1176,8 +1178,7 @@ body.is-paused .recHint{color:var(--mut)}
 <section class="tab show" id="t-inc">
  <div class="pageHead">
   <h2 class="pt">정산</h2>
-  <button type="button" class="micBtn" id="micFab" aria-label="말로 수입·비용 넣기"><svg class="ic"><use href="#i-mic"/></svg></button>
-  <button type="button" class="addBtn" id="fab"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span></button>
+  <button type="button" class="addBtn" id="fab" aria-label="수입 넣기. 꾹 누르고 있으면 말로 입력"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span><svg class="ic mic"><use href="#i-mic"/></svg></button>
  </div>
  <div id="stl">
   <div class="seg4" id="stlP" role="group" aria-label="보는 기준"><button type="button" data-v="day">일</button><button type="button" data-v="week">주</button><button type="button" data-v="month">월</button><button type="button" data-v="year">년</button></div>
@@ -1240,7 +1241,7 @@ body.is-paused .recHint{color:var(--mut)}
   <div class="sheetHd"><h2>수입 넣기</h2><button type="button" id="addClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="blk" id="voiceCard">
    <h3>말로 입력 <button type="button" class="qm" data-h="마이크를 누르고 ‘배민 13건 15,000원, 미션 15,000원’ 처럼 한 번에 말하면 나눠서 넣어 줘요. ‘주유 2만 원’ 같은 비용도 돼요. 폰에 있는 음성 인식을 쓰고, 목소리는 우리 서버로 가지 않아요. 저장 전에 한 번 보여 드려요.">?</button></h3>
-   <button class="pri full" id="micBtn" type="button"><svg class="ic"><use href="#i-mic"/></svg>말로 넣기</button>
+   <p class="sub">‘수입 넣기’ 단추를 꾹 누르고 있으면 말로 넣을 수 있어요. 손을 떼면 끝나요.</p>
   </div>
   <div class="blk" id="shotCard">
    <h3>스크린샷으로 입력 <button type="button" class="qm" data-h="배민·쿠팡 수입 화면을 캡처해서 올리면 금액을 읽어 와요. 쿠팡은 ‘내 수입’ 화면과 미션 보너스 화면을 같이 올리면 합계로 맞는지 확인해 줘요. 사진은 폰 밖으로 나가지 않아요. 캡처가 안 되는 앱은 다른 폰으로 찍어도 돼요.">?</button></h3>

@@ -49,10 +49,14 @@ shot 03-home
 
 # 아래 탭: 홈 0.10 · 정산 0.30 · 운행 0.50 · 지도 0.70 · 전체 0.90
 tapf 0.30 0.925 "정산" 3; shot 04-inc-top
-# 음성 입력(v41): 마이크 단추 → 확인 창이 열리는지 (가상 폰엔 음성 인식이 없을 수 있어 안내 문구가 떠도 정상)
-tapf 0.594 0.145 "정산 마이크" 3; shot 04a-voice-sheet
-adb shell input keyevent KEYCODE_BACK; sleep 2; shot 04a2-voice-after-google
-adb shell input keyevent KEYCODE_BACK; sleep 2  # 확인 창 닫기
+# 음성 입력(v45): '수입 넣기' 단추를 꾹 누르면(1.3초) 말로 입력 창이 열리는지. 가상 폰엔 마이크 입력이 없어 '못 들었어요'류 안내가 떠도 정상
+adb shell pm grant $PKG android.permission.RECORD_AUDIO 2>/dev/null
+SZ2=$(size); W2=${SZ2%x*}; H2=${SZ2#*x}; FX=$(python3 -c "print(int($W2*0.82))"); FY=$(python3 -c "print(int($H2*0.145))")
+adb shell input swipe $FX $FY $FX $FY 1300; sleep 3; shot 04a-voice-sheet
+adb shell input keyevent KEYCODE_BACK; sleep 2; shot 04a2-voice-closed
+# 한 번 누르면 직접 입력 창
+tapf 0.82 0.145 "수입 넣기(짧게)" 2; shot 04a3-add-sheet
+adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell input swipe 540 1700 540 700 600; sleep 1; shot 04b-inc-scrolled
 tapf 0.70 0.925 "지도" 5; shot 05-map
 tapf 0.90 0.925 "전체" 2; shot 06-all
