@@ -36,13 +36,26 @@ test('계단·높이는 합계 숫자만 저장하고 내보내기·서버 전�
 });
 
 test('stairInfo: 계단 수와 건물 비교 문구', () => {
-  const { stairInfo } = require('../rules.js');
+  const { stairInfo, LAND } = require('../rules.js');
   assert.equal(stairInfo(0), null); assert.equal(stairInfo(2.9), null);
   assert.equal(stairInfo(3.5).steps, 20);
-  assert.match(stairInfo(12).cmp, /^아파트 4층 높이$/);
-  assert.match(stairInfo(260).cmp, /^63빌딩 높이$/);
-  assert.match(stairInfo(240).cmp, /^N서울타워 높이$/);
-  assert.match(stairInfo(570).cmp, /^롯데월드타워 높이$/);
-  assert.match(stairInfo(900).cmp, /^부르즈 할리파 높이$/);
-  assert.match(stairInfo(1300).cmp, /^부르즈 할리파 1.6배 높이$/);
+  assert.equal(stairInfo(12).cmp, '아파트 4층 높이');
+  assert.equal(stairInfo(260).cmp, '63빌딩(249m)');
+  assert.equal(stairInfo(240).cmp, 'N서울타워(237m)');
+  assert.equal(stairInfo(570).cmp, '롯데월드타워(555m)');
+  assert.equal(stairInfo(900).cmp, '부르즈 할리파(828m)');
+  assert.equal(stairInfo(9000).cmp, '에베레스트(8,849m) 1.0배'.replace(' 1.0배', ''));
+  assert.equal(stairInfo(1300).cmp, '부르즈 할리파(828m) 1.6배');
+  assert.deepEqual(stairInfo(260).next, { name: '동북아무역센터', left: 45 });
+  assert.equal(stairInfo(9000).next, null);
+});
+
+test('건물 목록: 낮은 것부터, 이름 겹침 없음, 한국·세계가 섞여 있음', () => {
+  const { LAND } = require('../rules.js');
+  assert.ok(LAND.length >= 20, '건물이 너무 적어요');
+  for (let i = 1; i < LAND.length; i++) assert.ok(LAND[i][0] > LAND[i - 1][0] || LAND[i][0] === LAND[i - 1][0] + 0, '높이 순서: ' + LAND[i][1]);
+  assert.equal(new Set(LAND.map(l => l[1])).size, LAND.length);
+  const names = LAND.map(l => l[1]).join();
+  for (const n of ['63빌딩', '롯데월드타워', '에펠탑', '부르즈 할리파', '엠파이어 스테이트 빌딩']) assert.ok(names.includes(n), n);
+  assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(JSON.stringify(LAND)), '이모지 금지(DESIGN.md 4)');
 });

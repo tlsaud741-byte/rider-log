@@ -76,21 +76,22 @@
     return kOf(d);
   }
 
-  /* 오른 높이(미터) → 계단 수와 '○○만큼' 비교. 계단 한 칸 17.5cm. 3m 아래는 null(칸 숨김) */
+  /* 오른 높이(미터) → 계단 수와 '○○만큼' 비교. 계단 한 칸 17.5cm. 3m 아래는 null(칸 숨김).
+     높이는 건물 공식 수치(지붕·첨탑 기준, 안테나 제외)를 미터로 반올림. 낮은 것부터 순서대로 둔다(test/stairs.test.js 가 확인). */
   const STAIR_M = 0.175;
-  const LAND = [[30, '아파트 10층'], [60, '아파트 20층'], [120, '아파트 40층'], [237, 'N서울타워'], [249, '63빌딩'], [330, '에펠탑'], [555, '롯데월드타워'], [828, '부르즈 할리파'], [1947, '한라산']];
+  const LAND = [[15, '동네 빌라 5층'], [30, '아파트 10층'], [56, '피사의 사탑'], [73, '타지마할'], [93, '자유의 여신상'], [96, '빅벤'], [139, '기자 대피라미드'], [157, '쾰른 대성당'], [169, '워싱턴 기념탑'], [237, 'N서울타워'], [249, '63빌딩'], [305, '동북아무역센터'], [319, '크라이슬러 빌딩'], [330, '에펠탑'], [333, '파크원 타워'], [381, '엠파이어 스테이트 빌딩'], [412, '부산 엘시티'], [452, '페트로나스 타워'], [508, '타이베이 101'], [555, '롯데월드타워'], [632, '상하이 타워'], [634, '도쿄 스카이트리'], [828, '부르즈 할리파'], [1947, '한라산'], [3776, '후지산'], [8849, '에베레스트']];
   function stairInfo(m) {
     if (!(m >= 3)) return null;
     const steps = Math.round(m / STAIR_M);
-    let hit = null; for (const l of LAND) if (m >= l[0]) hit = l;
+    let hit = null, next = null; for (const l of LAND) { if (m >= l[0]) hit = l; else if (!next) next = l; }
     const rise = m < 100 ? Math.round(m) + 'm' : Math.round(m / 10) * 10 + 'm';
     let cmp;
     if (!hit) cmp = '아파트 ' + Math.max(1, Math.round(m / 3)) + '층 높이';
-    else { const x = m / hit[0]; cmp = hit[1] + (x >= 1.5 ? ' ' + x.toFixed(1) + '배' : '') + ' 높이'; }
-    return { steps: steps, m: m, rise: rise, cmp: cmp, name: hit ? hit[1] : null };
+    else { const x = m / hit[0]; cmp = hit[1] + '(' + hit[0].toLocaleString('ko-KR') + 'm)' + (x >= 1.5 ? ' ' + x.toFixed(1) + '배' : ''); }
+    return { steps: steps, m: m, rise: rise, cmp: cmp, name: hit ? hit[1] : null, next: next ? { name: next[1], left: Math.ceil(next[0] - m) } : null };
   }
 
-  const api = { stairInfo: stairInfo, csv: csv, exportFiles: exportFiles, payDate: payDate, isBiz: isBiz, HOLI: HOLI };
+  const api = { stairInfo: stairInfo, LAND: LAND, csv: csv, exportFiles: exportFiles, payDate: payDate, isBiz: isBiz, HOLI: HOLI };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   g.GolmokRules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -118,7 +118,7 @@ test('a visit counts only after a walk, and a long wait is the pickup', () => {
   assert.equal(H.deliveryCount(walked.concat(waited)), 1);
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.doesNotMatch(app, /deliveryCount\(findVisits\(pts, gaps\)\)/); // 건수는 정산에 등록한 값만 쓴다
-  assert.match(app, /d\.cnt \? d\.cnt \+ '건' : '–', '배달'/);
+  assert.match(app, /if \(d\.cnt\) stats\.push\(\[d\.cnt \+ '건', '배달'\]\)/);
 });
 
 test('clip match uses filename time in Korea and the phone-to-camera skew', () => {
