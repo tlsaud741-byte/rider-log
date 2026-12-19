@@ -75,5 +75,6 @@ tapf 0.10 0.925 "홈" 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 if focus_ok; then bad "홈에서 뒤로가기를 눌러도 앱이 안 내려감"; else ok "홈에서 뒤로가기 = 앱이 내려감"; fi
 
+[ "${EMU_ONLY:-}" = "nowidget" ] || PKG=$PKG bash test/emulator/widget_sim.sh "$OUT"
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && bad "앱 오류 로그 있음" || ok "앱 오류 없음"
