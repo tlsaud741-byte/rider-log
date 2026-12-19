@@ -994,9 +994,13 @@ body.is-paused .recHint{color:var(--mut)}
 .hud .cell,.hud .time{text-align:center}
 .hud .time{display:block}
 .hud .time span{display:block;margin-bottom:4px}
-.hud .cell b{font-size:40px}
-.hud .cell:first-child b{font-size:60px}
-.hud .time b{font-size:40px}
+/* v32: 거리·시간을 크게(윗줄 나란히), 속도는 그 아래 한 줄에 작게 — 모두 가운데 정렬 */
+.hud .cell b{font-size:clamp(34px,10.5vw,46px)}
+.hud .cell:nth-child(2){order:1}
+.hud .time{order:2;grid-column:auto;border-top:0;margin-top:0;padding-top:6px}
+.hud .time b{font-size:clamp(34px,10.5vw,46px)}
+.hud .cell:first-child{order:3;grid-column:1/-1;border-top:1px solid var(--line);margin-top:10px;padding-top:12px}
+.hud .cell:first-child b{font-size:34px}
 .hud{padding-bottom:26px}
 </style>
 </head>
