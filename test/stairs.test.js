@@ -32,30 +32,45 @@ test('계단·높이는 합계 숫자만 저장하고 내보내기·서버 전�
   const i = app.indexOf('const makeExport = async');
   assert.ok(i > 0, 'makeExport 없음');
   assert.ok(!/stairs/.test(app.slice(i, i + 12000)), '내보내기에 계단 수가 들어가면 안 돼요');
-  assert.match(app, /GolmokRules\.stairInfo\(d\.stairM\)/);
+  assert.match(app, /GolmokRules\.stairInfo\(d\.stairM, d\.k\)/);
 });
 
 test('stairInfo: 계단 수와 건물 비교 문구', () => {
-  const { stairInfo, LAND } = require('../rules.js');
+  const { stairInfo } = require('../rules.js');
   assert.equal(stairInfo(0), null); assert.equal(stairInfo(2.9), null);
   assert.equal(stairInfo(3.5).steps, 20);
   assert.equal(stairInfo(12).cmp, '아파트 4층 높이');
-  assert.equal(stairInfo(260).cmp, '63빌딩(249m)');
-  assert.equal(stairInfo(240).cmp, 'N서울타워(237m)');
-  assert.equal(stairInfo(570).cmp, '롯데월드타워(555m)');
-  assert.equal(stairInfo(900).cmp, '부르즈 할리파(828m)');
-  assert.equal(stairInfo(9000).cmp, '에베레스트(8,849m) 1.0배'.replace(' 1.0배', ''));
-  assert.equal(stairInfo(1300).cmp, '부르즈 할리파(828m) 1.6배');
-  assert.deepEqual(stairInfo(260).next, { name: '동북아무역센터', left: 45 });
-  assert.equal(stairInfo(9000).next, null);
+  assert.equal(stairInfo(249, 'a').cmp, '63빌딩(249m)');          // 92% 안에 다른 건물이 없는 높이
+  assert.ok(/^(오스탄키노 타워\(540m\)|원 월드 트레이드 센터\(541m\)|CN 타워\(553m\)|롯데월드타워\(555m\))$/.test(stairInfo(570, 'a').cmp), stairInfo(570, 'a').cmp);
+  assert.ok(/^(부르즈 할리파\(828m\)|북한산 백운대\(836m\))$/.test(stairInfo(900, 'a').cmp));
+  assert.equal(stairInfo(9000, 'a').cmp, '에베레스트(8,849m)'.replace('(8,849m)', '(8,849m) 1.0배').replace(' 1.0배', ''));
+  assert.deepEqual(stairInfo(260, 'a').next, { name: '해운대 두산위브더제니스', left: 40 });
+  assert.equal(stairInfo(9000, 'a').next, null);
+});
+
+test('비슷한 높이 건물은 날짜마다 돌아가며 나오고, 같은 날엔 늘 같다', () => {
+  const { stairInfo } = require('../rules.js');
+  const seen = new Set();
+  for (let d = 1; d <= 60; d++) seen.add(stairInfo(340, '2026-12-' + d).name);
+  assert.ok(seen.size >= 3, '330~340m 근처 건물이 3개 이상 나와야 해요: ' + [...seen]);
+  for (const n of seen) assert.ok(['에펠탑', '도쿄타워', '버즈 알 아랍', '크라이슬러 빌딩', '시드니 타워', '더 샤드'].includes(n), n);
+  assert.equal(stairInfo(340, '2026-12-19').cmp, stairInfo(340, '2026-12-19').cmp);
+  const { LAND } = require('../rules.js');
+  for (let m = 15; m < 9000; m += 7) {
+    const r = stairInfo(m, 'x'), h = (LAND.find(l => l[1] === r.name) || [])[0];
+    assert.ok(h && h <= m, m + 'm 인데 더 높은 건물 ' + r.name);
+    const top = Math.max(...LAND.filter(l => l[0] <= m).map(l => l[0]));
+    assert.ok(h >= top * 0.92, m + 'm 인데 너무 낮은 건물 ' + r.name);
+  }
 });
 
 test('건물 목록: 낮은 것부터, 이름 겹침 없음, 한국·세계가 섞여 있음', () => {
   const { LAND } = require('../rules.js');
-  assert.ok(LAND.length >= 20, '건물이 너무 적어요');
-  for (let i = 1; i < LAND.length; i++) assert.ok(LAND[i][0] > LAND[i - 1][0] || LAND[i][0] === LAND[i - 1][0] + 0, '높이 순서: ' + LAND[i][1]);
+  assert.ok(LAND.length >= 50, '건물이 너무 적어요');
+  for (let i = 1; i < LAND.length; i++) assert.ok(LAND[i][0] >= LAND[i - 1][0], '높이 순서: ' + LAND[i][1]);
   assert.equal(new Set(LAND.map(l => l[1])).size, LAND.length);
   const names = LAND.map(l => l[1]).join();
-  assert.ok(!names.includes('타지마할') && !names.includes('파크원 타워,'), '확인 못 한 높이는 넣지 않아요'); for (const n of ['63빌딩', '롯데월드타워', '에펠탑', '부르즈 할리파', '엠파이어 스테이트 빌딩']) assert.ok(names.includes(n), n);
+  assert.ok(!names.includes('타지마할'), '확인 못 한 높이는 넣지 않아요');
+  for (const n of ['63빌딩', '롯데월드타워', '에펠탑', '부르즈 할리파', '엠파이어 스테이트 빌딩', 'N서울타워', '한라산']) assert.ok(names.includes(n), n);
   assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(JSON.stringify(LAND)), '이모지 금지(DESIGN.md 4)');
 });
