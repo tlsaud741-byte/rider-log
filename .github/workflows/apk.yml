@@ -133,7 +133,7 @@ jobs:
           # 한 번만: 새 키로 바뀌기 전 마지막 옛 키 앱(서버 전송 되는 v34)을 old-app 주소에 남긴다 (옛 앱 기록 옮기기용)
           if ! gh release view old-app >/dev/null 2>&1; then
             curl -sfL -o golmok-old.apk https://github.com/${{ github.repository }}/releases/download/app/golmok.apk && \
-            gh release create old-app golmok-old.apk --prerelease --title "라이더월렛 옛 앱 (옛 키, 기록 옮기기용)" --notes "폰에 있는 옛 라이더월렛을 서버로 기록을 보낼 수 있는 버전으로 올리는 용도예요. 새로 까는 사람은 이걸 쓰지 마세요." --target b8926d026e87f7280c7258fc9494d659bb4a2d83 || echo "::warning::옛 앱 보관 실패"
+            gh release create old-app golmok-old.apk --prerelease --title "라이더월렛 옛 앱 (옛 키, 기록 옮기기용)" --notes "폰에 있는 옛 라이더월렛을 서버로 기록을 보낼 수 있는 버전으로 올리는 용도예요. 새로 까는 사람은 이걸 쓰지 마세요." --target ca4681a00757b5d996b2aae7410d4145f689373f || echo "::warning::옛 앱 보관 실패"
           fi
           gh release delete app --yes --cleanup-tag || true
           gh release create app golmok.apk --title "라이더월렛 안드로이드 앱" --notes "휴대폰에서 golmok.apk 를 눌러 내려받고 설치하세요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
