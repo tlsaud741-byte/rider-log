@@ -1485,7 +1485,7 @@ async function drawBrag(d, o) {
   T(d.k === today() ? '오늘 달린 거리' : '이날 달린 거리', 72, 750 + up, 34, '#9AA0A8', 600);
   const km = (d.dist / 1000).toFixed(d.dist < 100000 ? 1 : 0), big = segs.length ? 200 : 280;
   const w = T(km, 64, 940 + up + (segs.length ? 0 : 50), big, '#F4F5F7', 800); T('km', 64 + w + 16, 940 + up + (segs.length ? 0 : 50), 72, '#C6FF3D', 800);
-  const sti = GolmokRules.stairInfo(d.stairM);
+  const sti = GolmokRules.stairInfo(d.stairM, d.k);
   if (o.money && d.gross) { if (sti) T('수입 ' + won(d.gross) + '원', W - 72, 750 + up, 40, '#F4F5F7', 800, 'right'); else T('수입 ' + won(d.gross) + '원', 72, segs.length ? 1030 : 780, 52, '#F4F5F7', 800); }
   // 박스 없이 가는 선과 여백으로 나눈다 (DESIGN.md 2). 값이 없는 칸은 숨긴다.
   const stats = [];
