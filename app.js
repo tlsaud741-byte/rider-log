@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 41, APP_BUILD = 0;
+const APP_VER = 42, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2139,10 +2139,15 @@ async function importOld(file) {
       const f = z.file(new RegExp('(^|/)' + n.replace('.', '\\.') + '$'))[0];
       if (f) files[n] = await f.async('string');
     }
-    if (!files['points.csv'] && !files['income.csv']) { msg('라이더월렛에서 내보낸 zip 이 아닌 것 같아요.'); return; }
+    if (!files['points.csv'] && !files['income.csv']) { msg('라이더월렛에서 내보낸 zip 이 아닌 것 같아요. 들어 있는 파일: ' + Object.keys(z.files).filter(n => !z.files[n].dir).slice(0, 12).join(', ')); return; }
     const r = GolmokRules.importRows(files);
+    // 점검용: 파일별 줄 수와 읽힌 수 (0이어야 할 이유가 없는데 0이면 형식이 안 맞는 것)
+    const lines = n => (files[n] ? Math.max(0, files[n].split('\n').length - 2) : null);
+    const diag = [['운행', 'trips.csv', r.trips.length], ['위치', 'points.csv', r.pts.length], ['수입·비용', 'income.csv', r.inc.length], ['도착', 'stops.csv', r.stops.length]].map(([k, n, got]) => k + ' ' + (files[n] == null ? '파일 없음' : lines(n) + '줄 중 ' + got + '개')).join(', ');
+    const hd = n => (files[n] ? String(files[n]).replace(/^\ufeff/, '').split('\n')[0].slice(0, 90) : '');
+    const diagTxt = (r.pts.length + r.inc.length + r.trips.length === 0) ? '\n\n[점검] ' + diag + '\n머리줄: ' + (hd('points.csv') || hd('income.csv')) : '';
     const noInc = !files['income.csv'];
-    const ok = await ask('옛 앱 기록을 불러올까요?', '운행 ' + r.trips.length + '번, 위치 ' + r.pts.length.toLocaleString() + '개, 도착 기록 ' + r.stops.length + '개, 입구 노트 ' + r.doors.length + '곳, 수입·비용 ' + r.inc.length + '줄. 이미 있는 것은 건너뛰어요.' + (noInc ? '\n\n※ 이 zip 에는 수입·비용 파일이 없어요. (드라이브용으로 내보낸 파일은 수입이 빠져 있어요.) 수입도 옮기려면 옛 앱에서 범위 "전체"로 "파일에 저장"을 눌러 다시 내보내세요.' : ''), '불러오기', '취소', true);
+    const ok = await ask('옛 앱 기록을 불러올까요?', '운행 ' + r.trips.length + '번, 위치 ' + r.pts.length.toLocaleString() + '개, 도착 기록 ' + r.stops.length + '개, 입구 노트 ' + r.doors.length + '곳, 수입·비용 ' + r.inc.length + '줄. 이미 있는 것은 건너뛰어요.' + (noInc ? '\n\n※ 이 zip 에는 수입·비용 파일이 없어요. (드라이브용으로 내보낸 파일은 수입이 빠져 있어요.) 수입도 옮기려면 옛 앱에서 범위 "전체"로 "파일에 저장"을 눌러 다시 내보내세요.' : '') + diagTxt, '불러오기', '취소', true);
     if (!ok) { msg(''); return; }
     msg('넣는 중…');
     await flush();
