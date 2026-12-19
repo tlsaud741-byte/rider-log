@@ -121,10 +121,11 @@ AllowAgentForwarding no
 ClientAliveInterval 300
 ClientAliveCountMax 2
 SSH
-if sshd -t 2>/dev/null; then
+install -d -m 755 /run/sshd  # 우분투 24.04 는 이 폴더가 없으면 설정 검사가 실패함
+if sshd -t; then
   systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
 else
-  echo "SSH 설정 확인 실패 → 잠금 설정 빼고 그대로 둬요"; rm -f /etc/ssh/sshd_config.d/00-roadpixel.conf
+  echo "SSH 설정 확인 실패 → 잠금 설정 빼고 그대로 둬요 (위 오류 줄을 보여 주세요)"; rm -f /etc/ssh/sshd_config.d/00-roadpixel.conf
 fi
 # 같은 곳에서 SSH 를 자꾸 틀리면 1시간 차단 (다시 그러면 하루)
 cat >/etc/fail2ban/jail.d/roadpixel.local <<'F2B'
