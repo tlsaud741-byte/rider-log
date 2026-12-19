@@ -83,17 +83,36 @@ jobs:
           V=$(grep -oP '^const APP_VER = \K[0-9]+' app.js)
           test -n "$V" || { echo "::error::app.js 에서 APP_VER 를 못 찾았어요"; exit 1; }
           echo "v=$V" >> $GITHUB_OUTPUT
+      - name: 서명 키 꺼내기 (GitHub 비밀값 SIGN_KS_B64·SIGN_PASS, 저장소에는 없음)
+        env:
+          SIGN_KS_B64: ${{ secrets.SIGN_KS_B64 }}
+        run: |
+          if [ -n "$SIGN_KS_B64" ]; then
+            umask 077
+            printf '%s' "$SIGN_KS_B64" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/rp.p12"
+            echo "RP_KS=$RUNNER_TEMP/rp.p12" >> "$GITHUB_ENV"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          else
+            if [ "${{ github.ref }}" = "refs/heads/main" ]; then echo "::error::main 인데 서명 비밀값이 없어요"; exit 1; fi
+            echo "::warning::서명 비밀값이 없어 일회용 키로 서명해요 (배포 안 함)"
+            keytool -genkeypair -keystore build-src/android/throwaway-debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname "CN=throwaway" >/dev/null 2>&1
+          fi
       - name: 설치 파일 만들기
         working-directory: build-src/android
         env:
           APP_VER: ${{ steps.ver.outputs.v }}.${{ github.run_number }}
+          RP_KS_PASS: ${{ secrets.SIGN_PASS }}
         run: gradle --no-daemon assembleRelease
+      - name: 서명 키 파일 지우기
+        if: always()
+        run: rm -f "$RUNNER_TEMP/rp.p12"
       - name: 서명 인증서 확인 (바뀌면 여기서 멈춤)
+        if: env.SIGNED == '1'
         run: |
           AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
           OUT=$($AS verify --print-certs build-src/android/app/build/outputs/apk/release/app-release.apk)
           echo "$OUT"
-          PIN=ecc6fd3be57d8c2520ee30b61d2dd2a15ecf79f9b94391158645cde8a729e234
+          PIN=6cba9e98dbb90982d914686f594e5684fcb850e76a5bbedac788bd5f145571b0
           echo "$OUT" | grep -q "certificate SHA-256 digest: $PIN" || { echo "::error::서명 키가 배포된 키와 달라요. 키를 바꾸지 마세요."; exit 1; }
           test "$(echo "$OUT" | grep 'certificate SHA-256 digest' | grep -vc "$PIN")" -eq 0 || { echo "::error::배포된 키가 아닌 서명자가 섞여 있어요"; exit 1; }
       - name: 테스트 APK 올리기
@@ -103,7 +122,7 @@ jobs:
           path: build-src/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
       - name: 다운로드 페이지에 올리기
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && env.SIGNED == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -111,7 +130,7 @@ jobs:
           gh release delete app --yes --cleanup-tag || true
           gh release create app golmok.apk --title "라이더월렛 안드로이드 앱" --notes "휴대폰에서 golmok.apk 를 눌러 내려받고 설치하세요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
       - name: 시험판 다운로드 주소에 올리기 (main이 아닌 가지)
-        if: github.ref != 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref != 'refs/heads/main' && github.event_name != 'pull_request' && env.SIGNED == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

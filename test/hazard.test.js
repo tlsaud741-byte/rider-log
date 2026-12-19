@@ -159,14 +159,6 @@ test('storage names and the signing key stay put', () => {
   assert.match(app, /const STORES = \{ trips: 'id', points: 'id', bumps: 'id', stops: 'id', income: 'id', gaps: 'id', raw: 'id' \}/);
   assert.match(app, /createIndex\('t', 't'\)/);
 
-  const keystore = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/golmok-pilot.keystore']);
-  const crypto = require('node:crypto');
-  assert.equal(crypto.createHash('sha256').update(keystore).digest('hex'), 'e49a058f03353fcd6f4ea72c4a333f89875b41d5af2c8db31580ea305789716e');
-  const gradle = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/build.gradle'], { encoding: 'utf8' });
-  assert.match(gradle, /storeFile file\('golmok-pilot\.keystore'\)/);
-  assert.match(gradle, /keyAlias 'golmok'/);
-  assert.equal(gradle.split('signingConfig signingConfigs.pilot').length - 1, 2);
-
   const watch = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/src/main/java/kr/golmok/rider/HazardWatch.java'], { encoding: 'utf8' });
   assert.match(watch, /SWERVE_DPS = 110/);
   assert.match(watch, /SWERVE_MIN_KMH = 25/);

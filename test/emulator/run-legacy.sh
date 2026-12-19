@@ -3,7 +3,7 @@
 # 가상 안드로이드 폰에서 앱을 설치하고 화면을 찍는다. 사용: run.sh <apk 경로> <결과 폴더>
 set -u
 APK="$1"; OUT="$2"; mkdir -p "$OUT"
-PKG=kr.golmok.rider
+PKG=kr.roadpixel.riderwallet
 LOG="$OUT/checks.txt"; : > "$LOG"
 ok(){ echo "PASS $1" | tee -a "$LOG"; }
 bad(){ echo "FAIL $1" | tee -a "$LOG"; }
@@ -44,10 +44,10 @@ adb shell dumpsys package $PKG | grep -iE "labelRes|nonLocalizedLabel" >> "$LOG"
 adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER $PKG >> "$LOG" 2>&1
 adb shell input keyevent KEYCODE_HOME; sleep 2
 # 블랙박스 영상 모자이크: 앱이 자기 폴더를 만든 뒤 얼굴·번호판이 든 시험 영상을 넣고, 앱을 다시 켜면 저절로 모자이크
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 15
 bash test/emulator/blur_sim.sh "$OUT" put
 adb shell am force-stop $PKG; sleep 2
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 25
 # 첫 실행 시작 화면(0~3쪽): 처음 켜면 뜬다. 권한은 위에서 미리 허용해 둬서 '허용됨'으로 보인다. 웹뷰라 좌표(비율)로 누른다
 shot 00-onb-1-intro
 tap "다음" 0.5 0.953; shot 00-onb-2-consent

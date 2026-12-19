@@ -49,16 +49,18 @@ test('앱 버전은 sw.js 와 app.js 가 같다 (화면을 바꿔 내놓을 때�
   assert.equal(s, a, 'sw.js 의 "// 앱 버전" 과 app.js 의 APP_VER 가 달라요');
 });
 
-test('서명 키 파일은 배포된 것과 같다', () => {
-  const crypto = require('node:crypto');
-  const ks = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/golmok-pilot.keystore']);
-  assert.equal(crypto.createHash('sha256').update(ks).digest('hex'), 'e49a058f03353fcd6f4ea72c4a333f89875b41d5af2c8db31580ea305789716e',
-    '서명 키를 바꾸지 마세요. 새 키로 서명하면 설치된 앱이 업데이트되지 않고 휴대폰 기록이 사라질 수 있어요.');
+test('서명 키 파일은 저장소에 없다 (GitHub 비밀값에서만 꺼냄)', () => {
+  const list = execFileSync('tar', ['-tzf', path.join(root, 'android.tar.gz')], { encoding: 'utf8' });
+  assert.ok(!/\.(keystore|jks|p12|pfx)$/m.test(list), '앱 묶음 안에 서명 키 파일이 있으면 안 돼요.');
+  const gradle = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), 'android/app/build.gradle'], { encoding: 'utf8' });
+  assert.ok(!/storePassword '(?!android')/.test(gradle), '서명 비밀번호를 코드에 적으면 안 돼요.');
+  assert.match(gradle, /System\.getenv\('RP_KS'\)/);
+  assert.match(gradle, /applicationId 'kr\.roadpixel\.riderwallet'/);
 });
 
 test('빌드가 만든 APK의 서명 인증서 확인 단계가 workflow에 있다', () => {
   const yml = read('.github/workflows/apk.yml');
-  assert.ok(yml.includes('ecc6fd3be57d8c2520ee30b61d2dd2a15ecf79f9b94391158645cde8a729e234'));
+  assert.ok(yml.includes('6cba9e98dbb90982d914686f594e5684fcb850e76a5bbedac788bd5f145571b0'));
   assert.ok(yml.includes('verify --print-certs'));
 });
 
