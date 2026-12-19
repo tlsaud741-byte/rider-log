@@ -155,7 +155,41 @@
     return { steps: steps, m: m, rise: rise, cmp: cmp, name: hit ? hit[1] : null, next: next ? { name: next[1], left: Math.ceil(next[0] - m) } : null };
   }
 
-  const api = { stairInfo: stairInfo, LAND: LAND, csv: csv, exportFiles: exportFiles, payDate: payDate, isBiz: isBiz, HOLI: HOLI };
+  /* 옛 앱 내보내기 zip 의 CSV 를 다시 읽기 (옛 앱 → 새 앱 옮기기). csv() 의 반대: 따옴표·쉼표·줄바꿈, 엑셀 방지용 ' 를 되돌린다 */
+  function parseCsv(text) {
+    const t = String(text || '').replace(/^\ufeff/, ''); const rows = []; let row = [], cell = '', q = false, quoted = false;
+    for (let i = 0; i < t.length; i++) {
+      const ch = t[i];
+      if (q) { if (ch === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
+      if (ch === '"' && cell === '') { q = true; quoted = true; continue; }
+      if (ch === ',') { row.push(unq(cell, quoted)); cell = ''; quoted = false; continue; }
+      if (ch === '\n') { row.push(unq(cell, quoted)); rows.push(row); row = []; cell = ''; quoted = false; continue; }
+      if (ch === '\r') continue;
+      cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(unq(cell, quoted)); rows.push(row); }
+    if (!rows.length) return [];
+    const head = rows[0];
+    return rows.slice(1).filter(r => r.length > 1 || r[0] !== '').map(r => { const o = {}; head.forEach((h, i) => { o[h] = r[i] == null ? '' : r[i]; }); return o; });
+  }
+  function unq(s, quoted) { return /^'([=+@\t\r]|-(?![\d.]+$))/.test(s) ? s.slice(1) : s; }
+  /* CSV 줄 → 앱 저장 모양. 숫자 칸은 숫자로, 빈 칸은 null. 시각(time·from·start)은 밀리초로 */
+  const num = v => (v === '' || v == null ? null : (isFinite(+v) ? +v : null));
+  const ms = v => { const x = Date.parse(v); return isFinite(x) ? x : null; };
+  function importRows(files) {
+    const rd = n => (files[n] ? parseCsv(files[n]) : []);
+    const N = (o, ks) => { const r = {}; for (const k of ks) { const v = num(o[k]); if (v != null) r[k] = v; } return r; };
+    const trips = rd('trips.csv').map(o => ({ old: num(o.id), t: ms(o.start), end: o.end ? ms(o.end) : null, dist: num(o.dist) || 0, src: o.src || 'app', ...(o.appVer ? { appVer: o.appVer } : {}), ...(o.model ? { model: o.model } : {}), ...(o.mount ? { mount: o.mount } : {}) })).filter(x => x.t != null);
+    const pts = rd('points.csv').map(o => ({ t: ms(o.time), trip: num(o.trip), ...N(o, ['lat', 'lon', 'acc', 'alt', 'spd', 'hdg', 'vib', 'vmax', 'gx', 'gy', 'gz', 'ns']) })).filter(x => x.t != null && x.lat != null && x.lon != null);
+    const bumps = rd('bumps.csv').map(o => ({ t: ms(o.time), trip: num(o.trip), kind: o.kind || 'bump', ...N(o, ['lat', 'lon', 'acc', 'spd', 'g', 'ms2', 'decel', 'dps']) })).filter(x => x.t != null);
+    const tm = v => (/^\d{12,}$/.test(String(v)) ? +v : ms(v)); // gaps.csv 의 to 는 밀리초 숫자로 나간다
+    const gaps = rd('gaps.csv').map(o => ({ t: tm(o.from), to: tm(o.to), trip: num(o.trip), min: num(o.min) || 0 })).filter(x => x.t != null && x.to != null);
+    const stops = rd('stops.csv').map(o => ({ old: num(o.id), t: ms(o.time), trip: num(o.trip), lat: num(o.lat), lon: num(o.lon), acc: num(o.acc), tags: o.tags ? o.tags.split('|') : [], memo: o.memo || '', photo_file: o.photo_file || '' })).filter(x => x.t != null);
+    const inc = rd('income.csv').map(o => ({ day: o.day, kind: o.kind === '비용' ? 'cost' : 'inc', plat: o.plat || '', cnt: num(o.cnt) || 0, amt: num(o.amt) || 0, promo: num(o.promo) || 0, memo: o.memo || '' })).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.day || ''));
+    return { trips, pts, bumps, gaps, stops, inc };
+  }
+
+  const api = { stairInfo: stairInfo, LAND: LAND, csv: csv, parseCsv: parseCsv, importRows: importRows, exportFiles: exportFiles, payDate: payDate, isBiz: isBiz, HOLI: HOLI };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   g.GolmokRules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

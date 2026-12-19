@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 36, APP_BUILD = 0;
+const APP_VER = 37, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2074,6 +2074,64 @@ const makeExport = async drive => {
     $('#exShare').hidden = false;
   } catch (e) { $('#exMsg').textContent = '만들지 못했어요: ' + e.message; }
 };
+/* 옛 앱 기록 불러오기: 옛 라이더월렛(옛 서명 키)에서 '전체'로 내보낸 zip 을 새 앱에 넣는다.
+   운행·위치·위험 순간·끊김·도착 기록(사진 포함)·수입·비용을 옮긴다. 이미 있는 것(같은 시각·같은 줄)은 건너뛰어서 두 번 불러와도 겹치지 않는다.
+   진동 원본(sensor_raw)·입구 노트·설정은 옮기지 않는다 (zip 파일 안에는 그대로 남아 있음). */
+async function putMany(store, arr) {
+  const d = await db(), CH = 4000;
+  for (let i = 0; i < arr.length; i += CH) {
+    await new Promise((res, rej) => { const tx = d.transaction(store, 'readwrite'), s = tx.objectStore(store); for (const o of arr.slice(i, i + CH)) s.put(o); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  }
+}
+async function importOld(file) {
+  const msg = m => { $('#imMsg').textContent = m; };
+  if (S.rec) return toast('기록을 끝낸 뒤에 불러와 주세요.');
+  msg('파일 여는 중…');
+  try {
+    const z = await JSZip.loadAsync(file);
+    const files = {};
+    for (const n of ['trips.csv', 'points.csv', 'bumps.csv', 'gaps.csv', 'stops.csv', 'income.csv']) {
+      const f = z.file(new RegExp('(^|/)' + n.replace('.', '\\.') + '$'))[0];
+      if (f) files[n] = await f.async('string');
+    }
+    if (!files['points.csv'] && !files['income.csv']) { msg('라이더월렛에서 내보낸 zip 이 아닌 것 같아요.'); return; }
+    const r = GolmokRules.importRows(files);
+    const ok = await ask('옛 앱 기록을 불러올까요?', '운행 ' + r.trips.length + '번, 위치 ' + r.pts.length.toLocaleString() + '개, 도착 기록 ' + r.stops.length + '개, 수입·비용 ' + r.inc.length + '줄. 이미 있는 것은 건너뛰어요.', '불러오기', '취소');
+    if (!ok) { msg(''); return; }
+    msg('넣는 중…');
+    await flush();
+    const tSet = async s => new Set((await range(s)).map(o => o.t));
+    // 운행: 같은 시각에 시작한 운행이 있으면 그것을 쓰고, 없으면 새 번호를 받는다 (새 앱 운행 번호와 겹치지 않게)
+    const have = await range('trips'), byT = new Map(have.map(o => [o.t, o.id])), map = new Map();
+    let nt = 0;
+    for (const tr of r.trips) {
+      if (byT.has(tr.t)) { map.set(tr.old, byT.get(tr.t)); continue; }
+      const { old, ...o } = tr; map.set(old, await put('trips', o)); nt++;
+    }
+    const mt = v => (v == null ? null : map.has(v) ? map.get(v) : v);
+    let n = {};
+    for (const [s, arr] of [['points', r.pts], ['bumps', r.bumps], ['gaps', r.gaps]]) {
+      const seen = await tSet(s);
+      const add = arr.filter(o => !seen.has(o.t)).map(o => ({ ...o, trip: mt(o.trip) }));
+      await putMany(s, add); n[s] = add.length;
+    }
+    const seenS = await tSet('stops'); let ns = 0;
+    for (const st of r.stops) {
+      if (seenS.has(st.t)) continue;
+      const { old, photo_file, ...o } = st; o.trip = mt(o.trip);
+      if (photo_file) { const f = z.file(photo_file); if (f) o.photo = new Blob([await f.async('uint8array')], { type: 'image/jpeg' }); }
+      await put('stops', o); ns++;
+    }
+    const key = i => [i.day, i.kind, i.plat, i.cnt, i.amt, i.promo, i.memo].join('|');
+    const haveI = new Set((await range('income')).map(key)); let ni = 0;
+    for (const i of r.inc) { if (haveI.has(key(i))) continue; haveI.add(key(i)); await put('income', { t: dayStart(i.day) + 12 * 36e5, ...i }); ni++; }
+    msg('불러왔어요: 운행 ' + nt + ', 위치 ' + n.points.toLocaleString() + ', 위험 순간 ' + n.bumps + ', 도착 기록 ' + ns + ', 수입·비용 ' + ni + '줄. 화면을 새로 그려요…');
+    toast('옛 앱 기록을 불러왔어요.', 4000);
+    setTimeout(() => location.reload(), 1800);
+  } catch (e) { msg('불러오지 못했어요: ' + (e.message || e) + (/memory|allocation|Array buffer/i.test(String(e)) ? ' (파일이 너무 커요. 옛 앱에서 범위 "전체"로 다시 내보내 보세요)' : '')); }
+}
+$('#imOld').onclick = () => { if (S.rec) return toast('기록을 끝낸 뒤에 불러와 주세요.'); $('#imFile').value = ''; $('#imFile').click(); };
+$('#imFile').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) importOld(f); };
 $('#exMake').onclick = () => makeExport(false);
 $('#exDrive').onclick = () => makeExport(true);
 $('#exShare').onclick = async () => {

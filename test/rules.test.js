@@ -84,3 +84,22 @@ test('counts.csv: 날짜별 점·충격·운행 개수가 들어간다', () => {
   assert.equal(c[0], 'day,trips,points,bumps,gaps,raw_samples');
   assert.match(c[1], /^2001-09-09,1,2,1,0,0$/);
 });
+
+test('옛 앱 내보내기를 다시 읽으면 기록·수입·비용이 그대로 돌아온다 (옛 앱 → 새 앱 옮기기)', () => {
+  const iso = t => new Date(t).toISOString();
+  const d = sample(false);
+  d.pts = [{ t: 1797000000123, trip: 7, lat: 37.5483614, lon: 126.9193595, acc: 4, alt: 35.7, spd: 6.22, hdg: 93, vib: 3.87, vmax: 8.19, gx: 0.41, gy: 7.48, gz: 6.02, ns: 53 }];
+  d.trips = [{ id: 7, t: 1797000000000, end: 1797000900000, dist: 1234 }];
+  d.bumps = [{ t: 1797000000500, trip: 7, kind: 'brake', lat: 37.5, lon: 126.9, decel: -6.5, spd: 5 }];
+  d.inc = [{ day: '2026-12-10', kind: 'inc', plat: '배민', cnt: 3, amt: 12000, promo: 3000, memo: '비, "많음", 쉼표' }, { day: '2026-12-11', kind: 'cost', plat: '기름', cnt: 0, amt: 8000, promo: 0, memo: '=SUM(A1)' }];
+  d.gaps = [{ t: 1797000100000, to: 1797000160000, trip: 7, min: 1 }];
+  d.stops = [{ id: 3, t: 1797000000700, trip: 7, lat: 37.5, lon: 126.9, acc: 5, tags: ['출입구', '쪽문'], memo: '줄\n바꿈' }];
+  const files = {}; for (const [n, c] of R.exportFiles(d, { ...h, iso })) files[n] = c;
+  const r = R.importRows(files);
+  assert.deepEqual(r.pts, [{ t: 1797000000123, trip: 7, lat: 37.5483614, lon: 126.9193595, acc: 4, alt: 35.7, spd: 6.22, hdg: 93, vib: 3.87, vmax: 8.19, gx: 0.41, gy: 7.48, gz: 6.02, ns: 53 }]);
+  assert.equal(r.trips[0].old, 7); assert.equal(r.trips[0].t, 1797000000000); assert.equal(r.trips[0].end, 1797000900000); assert.equal(r.trips[0].dist, 1234);
+  assert.equal(r.bumps[0].kind, 'brake'); assert.equal(r.bumps[0].decel, -6.5);
+  assert.deepEqual(r.inc, [{ day: '2026-12-10', kind: 'inc', plat: '배민', cnt: 3, amt: 12000, promo: 3000, memo: '비, "많음", 쉼표' }, { day: '2026-12-11', kind: 'cost', plat: '기름', cnt: 0, amt: 8000, promo: 0, memo: '=SUM(A1)' }]);
+  assert.deepEqual(r.gaps, [{ t: 1797000100000, to: 1797000160000, trip: 7, min: 1 }]);
+  assert.deepEqual(r.stops[0].tags, ['출입구', '쪽문']); assert.equal(r.stops[0].memo, '줄\n바꿈'); assert.equal(r.stops[0].old, 3);
+});
