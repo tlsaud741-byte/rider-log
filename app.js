@@ -1487,21 +1487,29 @@ async function drawBrag(d, o) {
   const w = T(km, 64, 940 + up + (segs.length ? 0 : 50), big, '#F4F5F7', 800); T('km', 64 + w + 16, 940 + up + (segs.length ? 0 : 50), 72, '#C6FF3D', 800);
   const sti = GolmokRules.stairInfo(d.stairM);
   if (o.money && d.gross) { if (sti) T('수입 ' + won(d.gross) + '원', W - 72, 750 + up, 40, '#F4F5F7', 800, 'right'); else T('수입 ' + won(d.gross) + '원', 72, segs.length ? 1030 : 780, 52, '#F4F5F7', 800); }
-  const stats = [[hms(d.ms), '운행 시간'], [d.cnt ? d.cnt + '건' : '–', '배달'], [d.vmax ? Math.round(d.vmax) + 'km/h' : '–', '최고 속도']];
-  const cw = (W - 144) / 3, vs = 48, ls = 26;
-  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-  stats.forEach(([v, l], i) => {
-    const x = 72 + cw * i;
-    g.fillStyle = '#12151F';
-    rr(x, 1088, cw - 16, 150, 24); g.fill();
-    T(v, x + 22, 1168, vs, '#F4F5F7', 800);
-    T(l, x + 22, 1212, ls, '#9AA0A8', 600);
-  });
+  // 박스 없이 가는 선과 여백으로 나눈다 (DESIGN.md 2). 값이 없는 칸은 숨긴다.
+  const stats = [];
+  if (d.ms > 0) stats.push([hms(d.ms), '운행 시간']);
+  if (d.cnt) stats.push([d.cnt + '건', '배달']);
+  if (d.vmax) stats.push([Math.round(d.vmax) + 'km/h', '최고 속도']);
+  const hr = y => { g.fillStyle = '#2A2F3C'; g.fillRect(72, y, W - 144, 2); };
+  let ly = 1088;
   if (sti) {
-    g.fillStyle = '#12151F'; g.strokeStyle = '#2A2F3C'; g.lineWidth = 2;
-    rr(72, 972, W - 144, 96, 24); g.fill(); g.stroke();
-    const sw = T('계단 ' + sti.steps.toLocaleString('ko-KR') + '칸', 100, 1034, 44, '#F4F5F7', 800);
-    T(sti.cmp + '만큼 올랐어요!', W - 100, 1034, 36, '#9AA0A8', 700, 'right');
+    hr(968);
+    T('계단 ' + sti.steps.toLocaleString('ko-KR') + '칸', 72, 1030, 44, '#F4F5F7', 800);
+    T('오른 높이 ' + sti.rise, W - 72, 1030, 28, '#8E949C', 600, 'right');
+    T(sti.cmp + '만큼 올랐어요!', 72, 1080, 34, '#C6FF3D', 800);
+    ly = 1112;
+  }
+  if (stats.length) {
+    hr(ly);
+    const cw = (W - 144) / stats.length;
+    stats.forEach(([v, l], i) => {
+      const x = 72 + cw * i + (i ? 28 : 0);
+      if (i) { g.fillStyle = '#2A2F3C'; g.fillRect(72 + cw * i, ly + 28, 2, 112); }
+      T(v, x, ly + 86, 48, '#F4F5F7', 800);
+      T(l, x, ly + 128, 26, '#8E949C', 600);
+    });
   }
   T(d.mon + '월 누적 ' + (d.month / 1000).toFixed(1) + 'km', 72, H - 48, 26, '#6E747C', 600);
   T('라이더월렛', W - 72, H - 48, 26, '#6E747C', 700, 'right');
