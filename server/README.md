@@ -17,3 +17,4 @@
 - Caddy: HSTS·nosniff·Server 헤더 숨김, 시간 제한, /v1/ 밖은 404.
 - 서버: SSH 비밀번호·root 로그인 금지(열쇠만), fail2ban(SSH 5번 틀리면 1시간~하루 차단), 보안 업데이트 매일 자동(필요 시 04:30 재시작), systemd 격리(쓰기는 /var/lib/roadpixel 만), 커널 네트워크 기본 방어.
 - 시험: 가짜 요청 25가지 로컬 시험 통과.
+- 보관 기간 2년: 매일 03:30 에 올린 지 730일 지난 기록·영상을 지움 (roadpixel-retention.timer, /opt/roadpixel/retention.sh). 지금 바로 돌려 보기: `sudo systemctl start roadpixel-retention`

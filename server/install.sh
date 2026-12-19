@@ -64,6 +64,43 @@ systemctl daemon-reload
 systemctl enable --now roadpixel >/dev/null 2>&1
 systemctl restart roadpixel
 
+# 보관 기간 2년: 올린 지 2년(730일) 지난 기록·영상은 매일 새벽 자동 삭제 (개인정보처리방침과 같음)
+cat >/opt/roadpixel/retention.sh <<'SH'
+#!/bin/sh
+# 올린 지 730일 지난 기록·영상 삭제, 빈 폴더 정리, 자료 없는 2년 넘은 기기 키 삭제
+for d in /var/lib/roadpixel/live /var/lib/roadpixel/clips; do
+  [ -d "$d" ] && find "$d" -type f -mtime +730 -print -delete | wc -l | sed "s#^#deleted in $d: #"; [ -d "$d" ] && find "$d" -mindepth 1 -type d -empty -delete; done
+for k in /var/lib/roadpixel/devices/*.key; do [ -e "$k" ] || continue; n=$(basename "$k" .key); if [ ! -d /var/lib/roadpixel/live/$n ] && [ ! -d /var/lib/roadpixel/clips/$n ] && [ -n "$(find "$k" -mtime +730)" ]; then rm -f "$k"; fi; done
+SH
+chmod 755 /opt/roadpixel/retention.sh
+cat >/etc/systemd/system/roadpixel-retention.service <<'UNIT'
+[Unit]
+Description=RoadPixel delete data older than 2 years
+[Service]
+Type=oneshot
+User=roadpixel
+Group=roadpixel
+ExecStart=/bin/sh /opt/roadpixel/retention.sh
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+ReadWritePaths=/var/lib/roadpixel
+UNIT
+cat >/etc/systemd/system/roadpixel-retention.timer <<'UNIT'
+[Unit]
+Description=RoadPixel daily 2-year retention cleanup
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now roadpixel-retention.timer >/dev/null 2>&1
+
 echo "---- 3/5 https 문 (Caddy) ----"
 [ -f /etc/caddy/Caddyfile ] && [ ! -f /etc/caddy/Caddyfile.bak-roadpixel ] && cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-roadpixel
 cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.prev 2>/dev/null || true
@@ -178,5 +215,6 @@ systemctl is-active --quiet fail2ban && echo "공격 IP 자동 차단: 켜짐" |
 SSHT=$(sshd -T 2>&1 || true)
 if [ -f /etc/ssh/sshd_config.d/00-roadpixel.conf ] && grep -qi '^passwordauthentication no' <<<"$SSHT"; then echo "SSH 비밀번호 로그인: 막힘"
 else echo "SSH 비밀번호 로그인: 확인 필요"; ls /etc/ssh/sshd_config.d/; grep -iE '^(passwordauthentication|permitrootlogin)|error|bad' <<<"$SSHT" | head -5; OK=0; fi
+systemctl is-active --quiet roadpixel-retention.timer && echo "2년 지난 기록 자동 삭제: 켜짐" || { echo "2년 지난 기록 자동 삭제: 확인 필요"; OK=0; }
 [ "$(apt-config dump | grep -c 'Unattended-Upgrade "1"')" -ge 1 ] && echo "보안 업데이트 자동: 켜짐" || { echo "보안 업데이트 자동: 확인 필요"; OK=0; }
 [ $OK = 1 ] && echo "성공: 서버가 켜지고 잠겼어요." || echo "일부 확인 실패: 위 줄을 그대로 보여 주세요."
