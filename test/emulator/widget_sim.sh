@@ -34,7 +34,7 @@ add_widget(){
   for try in 1 2 3; do
     adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1; sleep 3
     adb shell input keyevent KEYCODE_HOME; sleep 2
-    adb shell input swipe $((SW/2)) $((SH*40/100)) $((SW/2)) $((SH*40/100)) 1200; sleep 2
+    adb shell input swipe $((SW/2)) $((SH*55/100)) $((SW/2)) $((SH*55/100)) 1200; sleep 2
     tap_ui "Widgets" 3 && break
     tap_ui "위젯" 3 && break
   done
