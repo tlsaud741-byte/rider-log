@@ -56,6 +56,6 @@ test('건물 목록: 낮은 것부터, 이름 겹침 없음, 한국·세계가 �
   for (let i = 1; i < LAND.length; i++) assert.ok(LAND[i][0] > LAND[i - 1][0] || LAND[i][0] === LAND[i - 1][0] + 0, '높이 순서: ' + LAND[i][1]);
   assert.equal(new Set(LAND.map(l => l[1])).size, LAND.length);
   const names = LAND.map(l => l[1]).join();
-  for (const n of ['63빌딩', '롯데월드타워', '에펠탑', '부르즈 할리파', '엠파이어 스테이트 빌딩']) assert.ok(names.includes(n), n);
+  assert.ok(!names.includes('타지마할') && !names.includes('파크원 타워,'), '확인 못 한 높이는 넣지 않아요'); for (const n of ['63빌딩', '롯데월드타워', '에펠탑', '부르즈 할리파', '엠파이어 스테이트 빌딩']) assert.ok(names.includes(n), n);
   assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(JSON.stringify(LAND)), '이모지 금지(DESIGN.md 4)');
 });
