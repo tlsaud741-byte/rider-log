@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 27, APP_BUILD = 0;
+const APP_VER = 28, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2455,7 +2455,7 @@ const devId = () => {
 };
 const devIdShow = () => devId().replace(/(.{4})(?=.)/g, '$1-').toUpperCase();
 // 우리 서버(api.roadpixel.co.kr)로 보내기: 자료 탭 📡 카드의 스위치 (기본 꺼짐). 기기 비밀키는 이 폰에서 무작위로 만들어 서버에는 해시만 남는다
-const srvOn = () => localStorage.getItem('srvOn') === '1' && consentLive();
+const srvOn = () => localStorage.getItem('srvOn') !== '0' && consentLive(); // 전송 동의가 있으면 기본 켜짐 (개발자 메뉴에서 끌 수 있음)
 const srvKey = () => {
   let k = localStorage.getItem('srvKey');
   if (!/^[0-9a-f]{32}$/.test(k || '')) { const a = new Uint8Array(16); crypto.getRandomValues(a); k = [...a].map(b => b.toString(16).padStart(2, '0')).join(''); lsSet('srvKey', k); }
@@ -2497,12 +2497,12 @@ $('#liveRepo').value = localStorage.getItem('liveRepo') || '';
 $('#liveTok').value = localStorage.getItem('liveTok') ? '저장됨 (바꾸려면 새 토큰 붙여넣기)' : '';
 liveSet(liveOn() ? '켜짐 — 운행 중 1분마다 전송' : '꺼짐');
 $('#liveSave').onclick = () => { const r = $('#liveRepo').value.trim(), t = $('#liveTok').value.trim(); if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return toast('저장소를 "아이디/이름"으로 적어 주세요.'); if (t && !t.startsWith('저장됨')) lsSet('liveTok', t); if (!localStorage.getItem('liveTok')) return toast('토큰을 붙여 넣어 주세요.'); lsSet('liveRepo', r); $('#liveTok').value = '저장됨 (바꾸려면 새 토큰 붙여넣기)'; liveSet('켜짐 — 운행 중 1분마다 전송'); liveSend(false); toast('켰어요.'); };
-const srvPaint = () => { const b = $('#srvToggle'); if (b) b.textContent = localStorage.getItem('srvOn') === '1' ? '새 서버로 보내기 끄기' : '새 서버로 보내기 켜기'; };
+const srvPaint = () => { const b = $('#srvToggle'); if (b) b.textContent = localStorage.getItem('srvOn') !== '0' ? '새 서버로 보내기 끄기' : '새 서버로 보내기 켜기'; };
 srvPaint();
 if ($('#srvToggle')) $('#srvToggle').onclick = () => {
-  const on = localStorage.getItem('srvOn') === '1';
+  const on = localStorage.getItem('srvOn') !== '0';
   if (!on && !consentLive()) return toast('설정에서 기록 전송에 동의해야 켤 수 있어요.', 4000);
-  if (on) localStorage.removeItem('srvOn'); else lsSet('srvOn', '1');
+  lsSet('srvOn', on ? '0' : '1');
   srvPaint(); liveSet(liveOn() ? '켜짐 — 운행 중 1분마다 전송' : '꺼짐'); liveSend(false); toast(on ? '껐어요.' : '켰어요. 운행 중 1분마다 새 서버로 보내요.');
 };
 /* 옛 기록 한 번에 올리기: 폰 안의 위치·충격·정차·끊김 기록을 20분 조각으로 우리 서버에 보낸다 (수입·사진·메모·원본 진동은 제외). 중간에 멈추면 이어서 한다 */
@@ -2670,7 +2670,7 @@ $('#onb').addEventListener('click', e => { // 설명만 있는 안내 화면(첫
   if (![0, 3].includes(ONB.page) || e.target.closest('button,a,input,label')) return;
   $('#onbNext').click();
 });
-$('#cgLiveBtn').onclick = () => { const c = consentGet(); if (!c.loc) return; consentSet(true, !c.live); toast(c.live ? '실시간 전송을 껐어요.' : '실시간 전송을 켰어요. (연결 정보가 있을 때만 보내요)'); };
+$('#cgLiveBtn').onclick = () => { const c = consentGet(); if (!c.loc) return; consentSet(true, !c.live); toast(c.live ? '실시간 전송을 껐어요.' : '실시간 전송을 켰어요. 운행 중 1분마다 서버로 보내요.'); };
 $('#cgStop').onclick = async () => {
   if (S.rec) { if (await ask('수집을 멈출까요?', '지금 하는 운행 기록을 끝내고 저장해요. 위치 수집이 멈춰요.', '멈추기', '취소')) { await stopRec(); toast('수집을 멈췄어요.'); } }
   else toast('지금은 수집 중이 아니에요. 운행을 시작해야만 위치를 써요.');
