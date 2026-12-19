@@ -54,7 +54,7 @@ print('%d %d'%best if best else '')
 PY
 )
   echo "(미리보기 좌표: $P)" >> "$LOG"
-  if [ -n "$P" ]; then set -- $P; adb shell input swipe $1 $2 $((SW/2)) $((SH*30/100)) 1800; sleep 3; fi
+  if [ -n "$P" ]; then set -- $P; adb shell input draganddrop $1 $2 $((SW/2)) $((SH*30/100)) 2500; sleep 3; shot w05a-after-drag; [ -z "$(find_ui '라이더월렛 위젯')" ] && { adb shell input swipe $1 $2 $((SW/2)) $((SH*30/100)) 2500; sleep 3; }; fi
 else
   tap_ui "^Add$|추가" 3
 fi
