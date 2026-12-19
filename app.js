@@ -732,6 +732,58 @@ $('#iSave').onclick = async () => {
   await put('income', { t: tOf(k), day: k, kind: 'inc', plat, cnt, amt, promo, memo: $('#iMemo').value.trim() });
   $('#iAmt').value = $('#iPromo').value = $('#iMemo').value = ''; $('#iCnt').value = 1; toast(plat + ' ' + won(amt + promo) + '원 저장'); renderIncome();
 };
+
+/* ===== 정산 음성 입력: 폰 음성 인식(Android.voiceStart) → 글 → GolmokRules.parseVoice → 확인 후 저장 ===== */
+const V_INC = ['배민', '쿠팡이츠', '요기요', '땡겨요', '기타'], V_COST = ['기름값', '오토바이 렌트·리스', '보험(유상운송 등)', '수리·정비', '통신비', '식비', '기타'];
+let vItems = [];
+function paintVoice() {
+  const opt = c => '<optgroup label="수입"><option value="">고르세요</option>' + V_INC.map(p => '<option value="i:' + p + '"' + (c === 'i:' + p ? ' selected' : '') + '>' + p + '</option>').join('') + '</optgroup><optgroup label="비용">' + V_COST.map(p => '<option value="c:' + p + '"' + (c === 'c:' + p ? ' selected' : '') + '>' + p + '</option>').join('') + '</optgroup>';
+  $('#vRows').innerHTML = vItems.map((r, i) => {
+    const key = r.cat ? (r.type === 'cost' ? 'c:' : 'i:') + r.cat : '', inc = !key.startsWith('c:');
+    return '<li><select data-i="' + i + '" data-f="cat" aria-label="어디에 넣을까요">' + opt(key) + '</select> <input type="date" data-i="' + i + '" data-f="day" value="' + esc(r.day) + '" style="width:auto">'
+      + '<div class="row">' + (inc ? '<div><label>건수</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="cnt" value="' + r.cnt + '"></div>' : '')
+      + '<div><label>' + (inc ? '배달료(원)' : '금액(원)') + '</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="amt" value="' + r.amt + '"></div>'
+      + (inc ? '<div><label>미션(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="promo" value="' + r.promo + '"></div>' : '') + '</div></li>';
+  }).join('');
+  const unk = vItems.filter(r => !r.cat).length;
+  $('#vMsg').textContent = !vItems.length ? '알아듣지 못했어요. 위 글을 고치거나 다시 말해 주세요.' : unk ? '어디에 넣을지 못 알아들은 줄이 ' + unk + '개 있어요. 골라 주세요.' : '맞는지 보고 저장하세요.';
+}
+function parseVoiceText() { vItems = (GolmokRules.parseVoice($('#vText').value, today()) || []).map(r => ({ ...r })); paintVoice(); }
+window.onVoice = txt => { // Android가 인식 결과를 넘겨 준다 (null=취소, ''=못 들음, '!…'=오류)
+  if (txt == null) { if (!$('#vText').value) { $('#vMsg').textContent = '취소했어요. 다시 말하려면 ‘다시 말하기’를 누르세요.'; } else parseVoiceText(); return; }
+  if (txt.startsWith('!')) { $('#vMsg').textContent = txt.slice(1) + ' 아래 칸에 직접 적고 ‘다시 나누기’를 눌러도 돼요.'; return; }
+  $('#vText').value = txt; parseVoiceText();
+};
+function voiceListen() {
+  $('#vMsg').textContent = '듣는 중… 예) 배민 13건 15,000원 미션 15,000원';
+  if (NATIVE && typeof Android.voiceStart === 'function') { try { Android.voiceStart(); return; } catch (e) { } }
+  $('#vMsg').textContent = '이 기기는 음성 인식을 못 불러와요. 아래 칸에 적고 ‘다시 나누기’를 눌러 주세요.';
+}
+function openVoice(listen) {
+  vItems = []; $('#vText').value = ''; $('#vRows').innerHTML = ''; $('#addSheet').classList.remove('show'); $('#voiceSheet').classList.add('show');
+  if (listen) voiceListen(); else $('#vMsg').textContent = '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.';
+}
+$('#micFab').onclick = $('#micBtn').onclick = () => openVoice(true);
+$('#vAgain').onclick = voiceListen; $('#vParse').onclick = parseVoiceText;
+$('#vText').onkeydown = e => { if (e.key === 'Enter') parseVoiceText(); };
+$('#vClose').onclick = $('#vNo').onclick = () => { $('#voiceSheet').classList.remove('show'); };
+$('#voiceSheet').onclick = e => { if (e.target === $('#voiceSheet')) $('#voiceSheet').classList.remove('show'); };
+$('#vRows').oninput = $('#vRows').onchange = e => {
+  const t = e.target, r = vItems[Number(t.dataset.i)]; if (!r) return;
+  if (t.dataset.f === 'cat') { const v = t.value; r.type = v.startsWith('c:') ? 'cost' : 'inc'; r.cat = v.slice(2); if (e.type === 'change') paintVoice(); }
+  else r[t.dataset.f] = t.dataset.f === 'day' ? t.value : (Number(t.value) || 0);
+};
+$('#vSave').onclick = async () => {
+  const ok = vItems.filter(r => r.amt || r.promo);
+  if (!ok.length) { toast('저장할 금액이 없어요.'); return; }
+  if (ok.some(r => !r.cat)) { toast('어디에 넣을지 골라 주세요.'); return; }
+  for (const r of ok) {
+    const k = r.day || today();
+    if (r.type === 'cost') await put('income', { t: tOf(k), day: k, kind: 'cost', plat: r.cat, cnt: 0, amt: r.amt, promo: 0, memo: '음성' });
+    else await put('income', { t: tOf(k), day: k, kind: 'inc', plat: r.cat, cnt: r.cnt || 0, amt: r.amt || 0, promo: r.promo || 0, memo: '음성' });
+  }
+  $('#voiceSheet').classList.remove('show'); toast(ok.length + '건 저장했어요.'); renderIncome();
+};
 /* 스크린샷 수입 입력: 읽기는 shot.js, 저장 전에 사용자가 고친다 */
 let shotRows = [];
 function paintShot() {
@@ -2879,7 +2931,7 @@ function navDir(a, b) {
 /* 뒤로가기: 폰의 뒤로가기를 눌러 한 단계씩 올라온다(창 → 안쪽 화면 → 홈). 홈에서만 앱이 내려간다.
    원리: 화면이 한 단계 깊어질 때마다 기록 한 칸을 쌓고(pushState), 뒤로가기가 오면 한 칸 줄이며 그 단계를 닫는다. */
 const NAV = { D: 0, skip: false };
-const SHEET_CLOSE = { rptSheet: '#rClose', chkSheet: '#chkStop', stopSheet: '#sCancel', bragSheet: '#bgClose', editSheet: '#eClose', costSheet: '#kClose', addSheet: '#addClose', askSheet: '#askNo', helpSheet: '#helpOk' };
+const SHEET_CLOSE = { rptSheet: '#rClose', chkSheet: '#chkStop', stopSheet: '#sCancel', bragSheet: '#bgClose', editSheet: '#eClose', costSheet: '#kClose', addSheet: '#addClose', voiceSheet: '#vClose', askSheet: '#askNo', helpSheet: '#helpOk' };
 const sheetsOpen = () => $$('.sheet.show');
 function navWant() {
   let d = tabDepth(curTab) + sheetsOpen().length;

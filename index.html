@@ -589,6 +589,10 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .chip.sel{background:var(--lime);color:var(--ink-on)}
 .addBtn{min-height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--lime);color:var(--ink-on);display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;position:static;box-shadow:none}
 .addBtn .ic{width:20px;height:20px;stroke-width:2.2}
+.micBtn{width:44px;min-height:44px;border-radius:50%;background:var(--surface);color:var(--lime);display:flex;align-items:center;justify-content:center;margin-left:auto;margin-right:8px;border:0;padding:0}
+.micBtn .ic{width:22px;height:22px}
+#voiceSheet .in li{display:block}
+#voiceSheet .vq{color:var(--sub,#999);font-size:13px}
 .fab{position:static}
 .seg3,.seg4{display:grid;gap:4px;background:var(--surface);padding:4px;border-radius:999px}
 .seg3{grid-template-columns:repeat(3,1fr)}.seg4{grid-template-columns:repeat(4,1fr)}
@@ -1026,6 +1030,7 @@ body.is-paused .recHint{color:var(--mut)}
 <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="m4 16 5-5 4 4 2-2 5 5"/><circle cx="15.5" cy="9.5" r="1.4"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></symbol>
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.2-2h5.6L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.2"/></symbol>
 <symbol id="i-cloud-up" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 9.5a4.2 4.2 0 0 1 .5 8.5"/><path d="M12 12v7M9.2 14.6 12 12l2.8 2.6"/></symbol>
 <symbol id="i-film" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 5v14M16 5v14M4 9.5h4M4 14.5h4M16 9.5h4M16 14.5h4"/></symbol>
@@ -1167,6 +1172,7 @@ body.is-paused .recHint{color:var(--mut)}
 <section class="tab show" id="t-inc">
  <div class="pageHead">
   <h2 class="pt">정산</h2>
+  <button type="button" class="micBtn" id="micFab" aria-label="말로 수입·비용 넣기"><svg class="ic"><use href="#i-mic"/></svg></button>
   <button type="button" class="addBtn" id="fab"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span></button>
  </div>
  <div id="stl">
@@ -1216,8 +1222,21 @@ body.is-paused .recHint{color:var(--mut)}
   </details>
  </div>
  <div class="adslot web-only" data-slot="inc"></div>
+ <div class="sheet" id="voiceSheet"><div class="in">
+  <div class="sheetHd"><h2>말한 내용 확인</h2><button type="button" id="vClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <p class="sub" id="vMsg">듣는 중…</p>
+  <label for="vText">알아들은 말 (고칠 수 있어요)</label>
+  <input id="vText" placeholder="예: 배민 13건 15,000원 미션 15,000원">
+  <div class="row" style="margin-top:8px"><button type="button" id="vAgain"><svg class="ic"><use href="#i-mic"/></svg>다시 말하기</button><button type="button" id="vParse">다시 나누기</button></div>
+  <ul class="list" id="vRows"></ul>
+  <div class="row" style="margin-top:12px"><button id="vNo" type="button">취소</button><button class="pri" id="vSave" type="button">이대로 저장</button></div>
+ </div></div>
  <div class="sheet" id="addSheet"><div class="in">
   <div class="sheetHd"><h2>수입 넣기</h2><button type="button" id="addClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="blk" id="voiceCard">
+   <h3>말로 입력 <button type="button" class="qm" data-h="마이크를 누르고 ‘배민 13건 15,000원, 미션 15,000원’ 처럼 한 번에 말하면 나눠서 넣어 줘요. ‘주유 2만 원’ 같은 비용도 돼요. 폰에 있는 음성 인식을 쓰고, 목소리는 우리 서버로 가지 않아요. 저장 전에 한 번 보여 드려요.">?</button></h3>
+   <button class="pri full" id="micBtn" type="button"><svg class="ic"><use href="#i-mic"/></svg>말로 넣기</button>
+  </div>
   <div class="blk" id="shotCard">
    <h3>스크린샷으로 입력 <button type="button" class="qm" data-h="배민·쿠팡 수입 화면을 캡처해서 올리면 금액을 읽어 와요. 쿠팡은 ‘내 수입’ 화면과 미션 보너스 화면을 같이 올리면 합계로 맞는지 확인해 줘요. 사진은 폰 밖으로 나가지 않아요. 캡처가 안 되는 앱은 다른 폰으로 찍어도 돼요.">?</button></h3>
    <p class="sub">수입 화면을 올리면 금액을 읽어 와요.</p>

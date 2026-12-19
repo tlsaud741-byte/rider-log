@@ -190,7 +190,95 @@
     return { trips, pts, bumps, gaps, stops, inc, doors };
   }
 
-  const api = { stairInfo: stairInfo, LAND: LAND, csv: csv, parseCsv: parseCsv, importRows: importRows, exportFiles: exportFiles, payDate: payDate, isBiz: isBiz, HOLI: HOLI };
+
+  /* ===== 정산 음성 입력: 말한 글을 플랫폼·건수·금액·미션·비용으로 나눈다 (폰 음성 인식 결과 글만 받음, 서버 안 씀) ===== */
+  var V_PLATS = [
+    ['배민', /배달\s*의\s*민족|배민\s*커넥트|배민\s*원|배민|배달의민족/],
+    ['쿠팡이츠', /쿠팡\s*이츠|쿠팡\s*잇츠|쿠팡이\s*츠|쿠팡/],
+    ['요기요', /요기요|요기/],
+    ['땡겨요', /땡겨\s*요|땡겨/]
+  ];
+  var V_COSTS = [
+    ['기름값', /주유|기름|휘발유|연료/],
+    ['오토바이 렌트·리스', /렌트|리스/],
+    ['보험(유상운송 등)', /보험/],
+    ['수리·정비', /수리|정비|엔진오일|오일|타이어|펑크/],
+    ['통신비', /통신|핸드폰|휴대폰|데이터\s*요금|요금제/],
+    ['식비', /식비|점심|저녁|아침|식사|커피|밥값|밥/],
+    ['기타', /주차|세차|통행|비용|지출/]
+  ];
+  var V_PROMO = /미션|프로모션|인센티브|보너스|팁|할증/;
+  var V_DAY = [[/그저께|그제|엊그제|이틀\s*전/, 2], [/어제|어저께/, 1], [/오늘/, 0]];
+  var KD = { 영: 0, 공: 0, 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9 };
+  var KU = { 십: 10, 백: 100, 천: 1000 };
+  // "1만 5천", "15,000", "만오천", "십삼" → 숫자. 읽을 수 없으면 NaN
+  function koNum(s) {
+    var total = 0, sec = 0, num = 0, hasNum = false, i = 0, c;
+    s = String(s).replace(/[,\s]/g, '');
+    if (!s) return NaN;
+    while (i < s.length) {
+      c = s[i];
+      if (c >= '0' && c <= '9') { var j = i; while (j < s.length && ((s[j] >= '0' && s[j] <= '9') || s[j] === '.')) j++; num = parseFloat(s.slice(i, j)); hasNum = true; i = j; continue; }
+      if (c in KD) { num = KD[c]; hasNum = true; }
+      else if (c in KU) { sec += (hasNum ? num : 1) * KU[c]; num = 0; hasNum = false; }
+      else if (c === '만') { total += ((sec + num) || 1) * 10000; sec = 0; num = 0; hasNum = false; }
+      else return NaN;
+      i++;
+    }
+    return total + sec + num;
+  }
+  function addDays(k, n) { var d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); }
+  function parseVoice(text, todayKey) {
+    var t = String(text || '').replace(/[.!?]/g, ' ').replace(/(\d)\s*,\s*(\d{3})/g, '$1$2').replace(/(\d)\s*,\s*(\d{3})/g, '$1$2');
+    t = t.replace(/(스물|스무|서른|마흔|열)?\s*(한|두|세|네|다섯|여섯|일곱|여덟|아홉)?\s*건/g, function (all, a, b) {
+      if (!a && !b) return all;
+      var tens = { 열: 10, 스물: 20, 스무: 20, 서른: 30, 마흔: 40 }[a] || 0, ones = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9 }[b] || 0;
+      return ' ' + (tens + ones) + '건';
+    });
+    // 토큰: 수량(숫자+건/원) 또는 낱말
+    var re = /([0-9일이삼사오육칠팔구십백천만영공.\s]*[0-9일이삼사오육칠팔구십백천만])\s*(건|원)/g;
+    var toks = [], last = 0, m;
+    function words(str) { str.split(/[,，、\s]+|그리고|하고|랑|이랑|\s와\s/).forEach(function (w) { if (w) toks.push({ w: w }); }); }
+    while ((m = re.exec(t))) {
+      // 수량 앞에 붙은 낱말("배민13건")은 따로 떼어 둔다
+      var head = t.slice(last, m.index), q = m[1], lead = '';
+      var mm = /^(.*?)([0-9일이삼사오육칠팔구십백천만영공.\s]*)$/.exec(q);
+      words(head);
+      var v = koNum(q);
+      if (isNaN(v)) { words(q + m[2]); last = re.lastIndex; continue; }
+      toks.push({ q: v, u: m[2] });
+      last = re.lastIndex;
+    }
+    words(t.slice(last));
+    // 단위 없는 큰 숫자: "배민 15000"
+    toks.forEach(function (k) { if (k.w && /^\d+$/.test(k.w)) { var n = +k.w; delete k.w; k.q = n; k.u = n >= 100 ? '원' : '건'; } });
+    var items = [], cur = null, promoFlag = false, day = todayKey, heard = [];
+    function flush() { if (cur && (cur.amt || cur.promo || cur.cnt)) items.push(cur); cur = null; }
+    function mk(cat, type) { flush(); cur = { type: type || 'inc', cat: cat || '', day: day, cnt: 0, amt: 0, promo: 0 }; return cur; }
+    toks.forEach(function (k) {
+      if (k.q != null) {
+        if (k.u === '건') { if (!cur) mk(''); else if (cur.cnt && cur.amt) mk(cur.cat, cur.type); cur.cnt = k.q; }
+        else {
+          if (!cur) mk('');
+          if (promoFlag && cur.type === 'inc') { if (cur.promo) mk(cur.cat); cur.promo = k.q; promoFlag = false; }
+          else if (cur.amt) { mk(cur.type === 'cost' ? cur.cat : '', cur.type); cur.amt = k.q; }
+          else cur.amt = k.q;
+        }
+        return;
+      }
+      var w = k.w, hit = false, i;
+      for (i = 0; i < V_DAY.length; i++) if (V_DAY[i][0].test(w)) { day = addDays(todayKey, V_DAY[i][1]); if (cur && !cur.amt && !cur.promo) cur.day = day; hit = true; break; }
+      if (hit) return;
+      for (i = 0; i < V_PLATS.length; i++) if (V_PLATS[i][1].test(w)) { if (cur && !cur.cat && cur.type === 'inc') cur.cat = V_PLATS[i][0]; else mk(V_PLATS[i][0]); promoFlag = false; hit = true; break; }
+      if (hit) return;
+      if (V_PROMO.test(w)) { promoFlag = true; if (!cur || cur.type === 'cost') mk(cur && cur.type === 'inc' ? cur.cat : ''); return; }
+      for (i = 0; i < V_COSTS.length; i++) if (V_COSTS[i][1].test(w)) { mk(V_COSTS[i][0], 'cost'); promoFlag = false; return; }
+    });
+    flush();
+    return items;
+  }
+
+  const api = { parseVoice: parseVoice, koNum: koNum, stairInfo: stairInfo, LAND: LAND, csv: csv, parseCsv: parseCsv, importRows: importRows, exportFiles: exportFiles, payDate: payDate, isBiz: isBiz, HOLI: HOLI };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   g.GolmokRules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -115,4 +115,13 @@ test('옛 앱 zip: 끝 시각이 숫자인 trips.csv 와 입구 노트(doors.csv
   assert.equal(r.doors[0].n, 2); assert.equal(r.doors[0].lost, 1); assert.equal(r.doors[0].path.length, 2); assert.deepEqual(r.doors[0].path[0], [37.550827, 126.916842]);
   assert.equal(r.doors[0].last - r.doors[0].first, 864e5);
   assert.deepEqual(r.inc, [{ day: '2026-12-06', kind: 'inc', plat: '쿠팡이츠', cnt: 1, amt: 3500, promo: 15000, memo: '' }]);
+test('음성 입력 나누기', () => {
+  const P = (t) => R.parseVoice(t, '2026-12-19');
+  assert.deepEqual(P('배민 13건 15,000원, 미션 15,000원'), [{ type: 'inc', cat: '배민', day: '2026-12-19', cnt: 13, amt: 15000, promo: 15000 }]);
+  assert.deepEqual(P('주유 2만 원'), [{ type: 'cost', cat: '기름값', day: '2026-12-19', cnt: 0, amt: 20000, promo: 0 }]);
+  const x = P('어제 쿠팡 8건 52000원 프로모션 1만원 보험 3만원');
+  assert.equal(x.length, 2); assert.equal(x[0].cat, '쿠팡이츠'); assert.equal(x[0].day, '2026-12-18'); assert.equal(x[0].promo, 10000); assert.equal(x[1].cat, '보험(유상운송 등)');
+  assert.equal(P('배달의민족 열 건 3만 5천원')[0].cnt, 10); assert.equal(P('배달의민족 열 건 3만 5천원')[0].amt, 35000);
+  assert.equal(P('12000원')[0].cat, ''); // 못 알아들은 줄은 확인 화면에서 고른다
+  assert.equal(R.koNum('만오천'), 15000); assert.equal(R.koNum('1만 5천'), 15000);
 });
