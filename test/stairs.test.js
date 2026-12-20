@@ -25,6 +25,7 @@ test('계단·높이는 합계 숫자만 저장하고 내보내기·서버 전�
   const rd = f => fs.readFileSync(path.join(tmp, J, f), 'utf8');
   assert.match(rd('RecService.java'), /new StairCounter\(this\)/);
   assert.match(rd('RecService.java'), /stairs\.fix\(l\.getSpeed\(\)\)/, '달리는 동안 세지 않으려면 GPS 속도를 넘겨야 해요');
+  assert.match(rd('StairCounter.java'), /MAX_DAY_M = 2500/);
   assert.match(rd('MainActivity.java'), /StairCounter\.meters\(/);
   const sc = rd('StairCounter.java');
   assert.ok(!/\b(Location|lat|lon|lng)\b/i.test(sc.replace(/\/\*[\s\S]*?\*\//g, '')), 'StairCounter 가 위치를 쓰면 안 돼요');
