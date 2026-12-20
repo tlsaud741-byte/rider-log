@@ -609,6 +609,10 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 #vMsg{white-space:pre-line}
 .holdBtn{width:100%;min-height:92px;margin:14px 0 6px;border-radius:999px;background:var(--surface2,#1c2030);color:var(--lime);border:2px solid rgba(200,254,60,.45);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:18px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .orbM{display:block;width:84px;height:84px;margin:-8px 0 -8px -10px;pointer-events:none}
+#addSheet .holdBtn.sm{min-height:72px;margin:10px 0 0;font-size:20px;background:var(--lime);color:#0b0c0e;border-color:var(--lime);box-shadow:0 0 0 4px rgba(190,255,60,.18)}
+#addSheet .holdBtn.sm .ic{width:30px;height:30px}
+#addSheet .holdBtn.sm:active{transform:scale(1.03);box-shadow:0 0 0 10px rgba(190,255,60,.28)}
+.holdEx{margin:8px 0 0;color:var(--mute,#9aa0b4);font-size:13px;text-align:center}
 .holdBtn.on{border-color:var(--lime);box-shadow:0 0 0 8px rgba(190,255,60,.22);color:#fff}
 #voiceSheet .vq{color:var(--sub,#999);font-size:13px}
 .fab{position:static}
@@ -1254,14 +1258,14 @@ body.is-paused .recHint{color:var(--mut)}
  <div class="sheet" id="addSheet"><div class="in">
   <div class="sheetHd"><h2>수입 넣기</h2><button type="button" id="addClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="blk" id="voiceCard">
-   <h3>말로 입력 <button type="button" class="qm" data-h="‘수입 넣기’ 단추를 한 번 누르면 직접 적어서 넣고, 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 폰에 있는 음성 인식을 쓰고 목소리는 밖으로 안 나가요.">?</button></h3>
-   <p class="sub">‘수입 넣기’ 단추를 꾹 누르고 있으면 말로 넣을 수 있어요. 손을 떼면 끝나요.</p>
+   <h3>말로 입력 <button type="button" class="qm" data-h="아래 ‘꾹 눌러 말하기’ 단추(또는 ‘수입 넣기’ 단추)를 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 폰에 있는 음성 인식을 쓰고 목소리는 밖으로 안 나가요.">?</button></h3>
+   <button type="button" id="aHold" class="holdBtn sm" aria-label="누르고 있는 동안 말하기"><svg class="ic"><use href="#i-mic"/></svg><span>꾹 눌러 말하기</span></button>
+   <p class="holdEx">예) 배민 13건 15000원</p>
   </div>
   <div class="blk" id="shotCard">
    <h3>스크린샷으로 입력 <button type="button" class="qm" data-h="배민·쿠팡 수입 화면을 캡처해서 올리면 금액을 읽어 와요. 쿠팡은 ‘내 수입’ 화면과 미션 보너스 화면을 같이 올리면 합계로 맞는지 확인해 줘요. 사진은 폰 밖으로 나가지 않아요. 캡처가 안 되는 앱은 다른 폰으로 찍어도 돼요.">?</button></h3>
-   <p class="sub">수입 화면을 올리면 금액을 읽어 와요.</p>
    <input type="file" id="shotFile" accept="image/*" multiple hidden>
-   <button class="pri full" id="shotBtn" type="button"><svg class="ic"><use href="#i-camera"/></svg>스크린샷 고르기</button>
+   <button class="full" id="shotBtn" type="button"><svg class="ic"><use href="#i-camera"/></svg>스크린샷 고르기</button>
    <p class="sub" id="shotMsg"></p>
    <div id="shotOut" hidden>
     <p class="readTag">화면에서 읽은 값 · 참고용이에요. 틀린 곳은 저장 뒤 고칠 수 있어요.</p>

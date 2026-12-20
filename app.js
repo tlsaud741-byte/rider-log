@@ -800,8 +800,8 @@ function holdEnd(e) {
   try { Android.voiceHold(false); } catch (x) { }
 }
 { const b = $('#vHold'); b.addEventListener('pointerdown', e => holdStart(e, b)); b.addEventListener('pointerup', holdEnd); b.addEventListener('pointercancel', holdEnd); b.addEventListener('contextmenu', e => e.preventDefault()); }
-function openVoice(listen) {
-  vItems = []; $('#vSave').disabled = true; $('#vText').value = ''; $('#vRows').innerHTML = ''; $('#addSheet').classList.remove('show'); $('#voiceSheet').classList.add('show');
+function openVoice(listen, keepAdd) {
+  vItems = []; $('#vSave').disabled = true; $('#vText').value = ''; $('#vRows').innerHTML = ''; if (!keepAdd) $('#addSheet').classList.remove('show'); $('#voiceSheet').classList.add('show');
   vMode(NATIVE ? 'idle' : 'done', NATIVE ? '아래 단추를 누른 채로 말하세요.\n예시) 배민 10건 15000원 미션 20000원' : '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.');
 }
 // '수입 넣기' 단추: 한 번 누르면 직접 입력, 꾹(0.45초) 누르고 있으면 말로 입력(손 떼면 끝)
@@ -811,6 +811,13 @@ for (const f of [$('#fab'), $('#hAdd')]) { let tm = 0, long = false;
   const up = e => { clearTimeout(tm); if (long) { holdEnd(e); } };
   f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up); f.addEventListener('contextmenu', e => e.preventDefault());
   f.addEventListener('click', e => { if (long) { e.stopImmediatePropagation(); e.preventDefault(); long = false; } }, true); }
+// '수입 넣기' 창 안의 말하기 단추: 누르고 있으면 말하기 창이 뜨고 바로 듣기 시작, 손을 떼면 끝
+{ const b = $('#aHold'); let tm = 0, long = false;
+  b.addEventListener('pointerdown', e => { long = false; clearTimeout(tm); e.preventDefault();
+    if (!(NATIVE && typeof Android.voiceHold === 'function')) return;
+    tm = setTimeout(() => { long = true; try { navigator.vibrate && navigator.vibrate(30); } catch (x) { } openVoice(false, true); holdStart(e, b); }, 250); });
+  const up = e => { clearTimeout(tm); if (long) { long = false; holdEnd(e); setTimeout(() => $('#addSheet').classList.remove('show'), 300); } else if (e.type === 'pointerup') toast(NATIVE ? '누른 채로 말하고, 다 하면 손을 떼세요.' : '이 기기는 말로 입력을 못 써요.'); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); }
 $('#vParse').onclick = parseVoiceText;
 $('#vText').onkeydown = e => { if (e.key === 'Enter') parseVoiceText(); };
 $('#vClose').onclick = $('#vNo').onclick = () => { $('#voiceSheet').classList.remove('show'); };
