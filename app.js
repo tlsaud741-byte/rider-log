@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 46, APP_BUILD = 0;
+const APP_VER = 47, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -751,7 +751,8 @@ function paintVoice() {
   $('#vMsg').textContent = !vItems.length ? '알아듣지 못했어요. 글을 고친 뒤 ‘다시 나누기’를 누르거나, 다시 말해 주세요.' : unk ? '어디에 넣을지 못 알아들은 줄이 ' + unk + '개 있어요. 골라 주세요.' : '맞는지 보고 저장하세요.';
 }
 function parseVoiceText() { vItems = (GolmokRules.parseVoice($('#vText').value, today()) || []).map(r => ({ ...r })); paintVoice(); }
-window.onVoice = txt => { // Android가 인식 결과를 넘겨 준다 (null=취소, ''=못 들음, '!…'=오류)
+window.onVoice = txt => {
+  if (txt != null && !txt.startsWith('!') && !txt.trim() && $('#vText').value.trim()) txt = $('#vText').value; // 최종이 비어 와도 화면에 나온 글자는 살린다 // Android가 인식 결과를 넘겨 준다 (null=취소, ''=못 들음, '!…'=오류)
   if (txt == null) { if (!$('#vText').value) { $('#vMsg').textContent = '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'; vMode('idle'); $('#vMsg').textContent = '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'; } else parseVoiceText(); return; }
   if (txt.startsWith('!')) { vMode('done'); $('#vTextBlk').hidden = false; $('#vMsg').textContent = txt.slice(1) + ' 아래 칸에 직접 적고 ‘다시 나누기’를 눌러도 돼요.'; return; }
   if (!txt.trim()) { vMode('idle', '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'); return; }

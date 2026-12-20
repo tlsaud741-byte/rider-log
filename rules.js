@@ -254,8 +254,20 @@
       last = re.lastIndex;
     }
     words(t.slice(last));
-    // 단위 없는 큰 숫자: "배민 15000"
-    toks.forEach(function (k) { if (k.w && /^\d+$/.test(k.w)) { var n = +k.w; delete k.w; k.q = n; k.u = n >= 100 ? '원' : '건'; } });
+    // 단위(원·건) 없이 말한 숫자: "배민 15000", "쿠팡 11만", "1만 5천" (붙어 있는 숫자말은 하나로 합친다). 100 이상이면 금액, 아니면 건수
+    var NUMW = /^(?:[0-9][0-9.]*|[0-9일이삼사오육칠팔구십백천만.]*[십백천만][0-9일이삼사오육칠팔구십백천만.]*)$/;
+    var merged = [];
+    for (var ti = 0; ti < toks.length; ti++) {
+      var tk = toks[ti];
+      if (tk.w && NUMW.test(tk.w)) {
+        var run = tk.w;
+        while (ti + 1 < toks.length && toks[ti + 1].w && NUMW.test(toks[ti + 1].w) && /[만천백십]/.test(toks[ti + 1].w) && /[만천백십]/.test(run)) { ti++; run += toks[ti].w; }
+        var nv = koNum(run);
+        if (!isNaN(nv)) { merged.push({ q: nv, u: nv >= 100 ? '원' : '건' }); continue; }
+      }
+      merged.push(tk);
+    }
+    toks = merged;
     var items = [], cur = null, promoFlag = false, day = todayKey, heard = [];
     function flush() { if (cur && (cur.amt || cur.promo || cur.cnt)) items.push(cur); cur = null; }
     function mk(cat, type) { flush(); cur = { type: type || 'inc', cat: cat || '', day: day, cnt: 0, amt: 0, promo: 0 }; return cur; }
