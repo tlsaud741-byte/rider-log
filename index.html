@@ -1203,10 +1203,7 @@ body.is-paused .recHint{color:var(--mut)}
     <p class="sub">정하면 운행 중에 알려 드려요. <button type="button" class="qm" data-h="배달 수입은 결국 달린 거리에 따라 정해져요. 하루에 달릴 거리를 정하면 기록 중에 중간중간 소리·진동으로 알려 드려요. 누를 필요 없어요.">?</button></p>
     <div class="row"><div><label for="gKm">하루 목표(km)</label><input type="number" inputmode="decimal" id="gKm" min="0" placeholder="예: 60"></div>
     <div><label for="gStep">언제 알려 줄까요</label><select id="gStep"><option value="p">25%마다 (4번)</option><option value="5">5km마다</option><option value="10">10km마다</option><option value="0">알리지 않기</option></select></div></div>
-    <label class="ckrow"><input type="checkbox" id="gVoice"><span>목소리로 읽어 주기</span></label>
-    <label class="ckrow"><input type="checkbox" id="gInc"><span>알림에 ‘지금까지 번 돈’도 말하기 <button type="button" class="qm" data-h="수입을 적어 둔 경우에만 말해요. 기본은 꺼져 있어요. 이어폰·헬멧 스피커를 쓰면 목소리 읽기를 추천해요.">?</button></span></label>
-    <label class="ckrow app-only"><input type="checkbox" id="ovOn"><span>운행 중 다른 앱 위에 시간·km 띄우기 <button type="button" class="qm" data-h="기록 중에 배민·쿠팡 같은 다른 앱을 쓰는 동안에도 화면 한쪽에 작게 운행 시간과 km가 떠요. 끌어서 옮기고, 누르면 앱이 열려요. 길게 누르면 투명도가 바뀌어요. 폰 설정에서 ‘다른 앱 위에 표시’를 한 번 허용해야 해요.">?</button></span></label>
-    <p class="sub app-only" id="ovNote" hidden></p>
+    <p class="sub app-only">목소리 읽기·떠 있는 창은 설정 탭 → 운행 설정에서 켜요.</p>
     <p class="sub" id="kgEst"></p>
     <button class="full" id="kgTest" type="button"><svg class="ic"><use href="#i-bell"/></svg>알림 미리 듣기</button>
     <p class="sub" id="kgNote"></p>
@@ -1299,7 +1296,7 @@ body.is-paused .recHint{color:var(--mut)}
 <section class="tab" id="t-all">
  <h2 class="pt">설정</h2>
  <div class="rows">
-  <button type="button" class="allRow" data-go="data" data-g="set"><svg class="ic"><use href="#i-sliders"/></svg><div><b>운행 설정</b><small>충격 감지, 거치 위치, 입구 노트</small></div></button>
+  <button type="button" class="allRow" data-go="data" data-g="set"><svg class="ic"><use href="#i-sliders"/></svg><div><b>운행 설정</b><small>충격 감지, 거치 위치, 알림, 떠 있는 창, 입구 노트</small></div></button>
   <button type="button" class="allRow app-only" data-go="data" data-g="bb"><svg class="ic"><use href="#i-box"/></svg><div><b>블랙박스</b><small>위험 순간 영상을 가져와요</small></div></button>
   <button type="button" class="allRow" data-go="data" data-g="ex"><svg class="ic"><use href="#i-download"/></svg><div><b>내보내기</b><small>파일로 저장하고 드라이브에 올려요</small></div></button>
   <button type="button" class="allRow" data-go="data" data-g="me"><svg class="ic"><use href="#i-user-lock"/></svg><div><b>내 정보 · 동의</b><small>위치 동의, 전송, 기기 번호</small></div></button>
@@ -1364,6 +1361,13 @@ body.is-paused .recHint{color:var(--mut)}
   <select id="hzAskSel"><option value="1">켜기</option><option value="0">끄기</option></select>
   <label for="bikeIn">오토바이 (선택)</label>
   <input id="bikeIn" type="text" maxlength="30" placeholder="예: PCX125">
+  <div class="blk" id="notiCard">
+   <h3>알림 · 떠 있는 창</h3>
+    <label class="ckrow"><input type="checkbox" id="gVoice"><span>목소리로 읽어 주기</span></label>
+    <label class="ckrow"><input type="checkbox" id="gInc"><span>알림에 ‘지금까지 번 돈’도 말하기 <button type="button" class="qm" data-h="수입을 적어 둔 경우에만 말해요. 기본은 꺼져 있어요. 이어폰·헬멧 스피커를 쓰면 목소리 읽기를 추천해요.">?</button></span></label>
+    <label class="ckrow app-only"><input type="checkbox" id="ovOn"><span>운행 중 다른 앱 위에 시간·km 띄우기 <button type="button" class="qm" data-h="기록 중에 배민·쿠팡 같은 다른 앱을 쓰는 동안에도 화면 한쪽에 작게 운행 시간과 km가 떠요. 끌어서 옮기고, 누르면 앱이 열려요. 길게 누르면 투명도가 바뀌어요. 폰 설정에서 ‘다른 앱 위에 표시’를 한 번 허용해야 해요.">?</button></span></label>
+    <p class="sub app-only" id="ovNote" hidden></p>
+  </div>
   <div class="blk" id="doorCard">
    <h3>입구 노트 <button type="button" class="qm" data-h="배달하며 걸어간 길을 저절로 모아요. 아무것도 누르지 않아도 돼요. 다시 그 집 근처에 서면 ‘지난번엔 이쪽으로 걸어갔어요’라고 알려 드려요. 고객 집 위치라서 이 폰 안에만 저장하고 어디에도 보내지 않아요.">?</button></h3>
    <p id="doorSum" class="sub"></p>

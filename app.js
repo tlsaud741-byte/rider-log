@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 50, APP_BUILD = 0;
+const APP_VER = 51, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -3103,10 +3103,14 @@ for (const id of ['gVoice', 'gInc', 'ovOn']) {
 function ovPaint() {
   const inp = $('#ovOn'), note = $('#ovNote'); if (!inp || !NATIVE || typeof Android.overlayState !== 'function') return;
   try {
+    // 스위치는 폰의 ‘다른 앱 위에 표시’ 허용과 늘 같게: 허용이 꺼져 있으면 꺼진 것으로 보인다
     const st = JSON.parse(Android.overlayState());
-    inp.checked = !!st.on;
-    note.hidden = !(st.on && !st.can);
-    note.textContent = st.on && !st.can ? '폰 설정 창에서 라이더월렛의 ‘다른 앱 위에 표시’를 켜 주세요. 켠 뒤 앱으로 돌아오면 돼요.' : '';
+    inp.checked = !!(st.on && st.can);
+    if (st.lost) {
+      note.hidden = false;
+      note.innerHTML = '폰의 ‘다른 앱 위에 표시’가 꺼져 있어서 떠 있는 창을 껐어요. 갤럭시가 오래 안 쓴 앱의 허용을 거두는 경우가 있어요. 스위치를 다시 켜면 허용 화면이 열려요.<br><small>폰 설정 → 앱 → 라이더월렛 → 권한에서 ‘앱을 사용하지 않는 경우 권한 제거’를 끄면 덜 꺼져요.</small>';
+    } else { note.hidden = true; note.textContent = ''; }
+    document.querySelectorAll('.swc').forEach(b => b.sync && b.sync());
   } catch (e) { }
 }
 if (NATIVE && $('#ovOn')) {

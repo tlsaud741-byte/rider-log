@@ -94,6 +94,17 @@ tapf 0.10 0.925 "홈" 2
 adb shell input keyevent KEYCODE_BACK; sleep 2
 if focus_ok; then bad "홈에서 뒤로가기를 눌러도 앱이 안 내려감"; else ok "홈에서 뒤로가기 = 앱이 내려감"; fi
 
+# 떠 있는 창 스위치(v51): 폰의 '다른 앱 위에 표시' 허용이 꺼져 있으면 앱 스위치도 저절로 꺼져야 한다
+adb root >/dev/null 2>&1; sleep 2
+UID_=$(adb shell stat -c %u /data/data/$PKG 2>/dev/null | tr -d '\r')
+printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <boolean name=\"on\" value=\"true\" />\n</map>\n" > "$OUT/.ov.xml"
+adb shell am force-stop $PKG; sleep 1
+adb push "$OUT/.ov.xml" /data/data/$PKG/shared_prefs/overlay.xml >/dev/null 2>&1
+adb shell chown $UID_:$UID_ /data/data/$PKG/shared_prefs/overlay.xml 2>/dev/null
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW deny 2>/dev/null
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 6
+if adb shell cat /data/data/$PKG/shared_prefs/overlay.xml 2>/dev/null | grep -q 'name="on" value="false"'; then ok "떠 있는 창: 폰 허용이 꺼지면 앱 스위치도 꺼짐"; else bad "떠 있는 창: 폰 허용이 꺼져도 앱 스위치가 켜진 채"; fi
+
 [ "${EMU_ONLY:-}" = "nowidget" ] || PKG=$PKG bash test/emulator/widget_sim.sh "$OUT"
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/crash.txt"
 [ -s "$OUT/crash.txt" ] && bad "앱 오류 로그 있음" || ok "앱 오류 없음"
