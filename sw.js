@@ -1,6 +1,6 @@
-const V = 'golmok-v142';
-// 앱 버전: 47
-// 화면 해시: ed4fa0b98895
+const V = 'golmok-v143';
+// 앱 버전: 48
+// 화면 해시: 2e2379011b8f
 const FILES = ['./', 'index.html', 'app.js', 'hazard.js', 'shot.js', 'rules.js', 'h3.js', 'orb.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'PretendardVariable.woff2'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
 async function putOk(cache, req, res) {
