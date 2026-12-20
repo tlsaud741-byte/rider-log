@@ -3115,7 +3115,7 @@ function ovPaint() {
     inp.checked = !!(st.on && st.can);
     if (st.lost) {
       note.hidden = false;
-      note.innerHTML = '폰의 ‘다른 앱 위에 표시’가 꺼져 있어서 떠 있는 창을 껐어요. 갤럭시가 오래 안 쓴 앱의 허용을 거두는 경우가 있어요. 스위치를 다시 켜면 허용 화면이 열려요.<br><small>폰 설정 → 앱 → 라이더월렛 → 권한에서 ‘앱을 사용하지 않는 경우 권한 제거’를 끄면 덜 꺼져요.</small>';
+      note.textContent = '폰 설정에서 ‘다른 앱 위에 표시’가 꺼져 있어요. 스위치를 켜면 허용 화면이 열려요.';
     } else { note.hidden = true; note.textContent = ''; }
     document.querySelectorAll('.swc').forEach(b => b.sync && b.sync());
   } catch (e) { }
@@ -3135,14 +3135,19 @@ function ibOpen() {
   for (const it of list) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ibItem' + (it.read ? '' : ' new'); b.dataset.go = it.go || 'home';
     const d = new Date(it.t), tm = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    const t = document.createElement('b'); t.textContent = it.title; const x = document.createElement('small'); x.textContent = it.text + ' · ' + tm;
-    b.append(t, x); box.append(b);
+    const t = document.createElement('b'); t.textContent = it.title; const x = document.createElement('small'); x.textContent = it.text; const tt = document.createElement('time'); tt.textContent = tm;
+    b.append(t, x, tt); box.append(b);
   }
   $('#inboxSheet').classList.add('show');
   try { Android.inboxRead(); } catch (e) { } bellPaint();
 }
 if (NATIVE && $('#bellBtn')) {
   $('#bellBtn').onclick = ibOpen;
+  { // 아래로 쓸어 닫기 (장갑 낀 한 손용)
+    const inn = $('#inboxSheet .in'); let y0 = null;
+    inn.addEventListener('touchstart', e => { y0 = inn.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    inn.addEventListener('touchend', e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 70) $('#inboxSheet').classList.remove('show'); y0 = null; }, { passive: true });
+  }
   $('#ibClose').onclick = () => $('#inboxSheet').classList.remove('show');
   $('#inboxSheet').onclick = e => { if (e.target === $('#inboxSheet')) $('#inboxSheet').classList.remove('show'); };
   $('#ibList').onclick = e => { const b = e.target.closest('.ibItem'); if (!b) return; $('#inboxSheet').classList.remove('show'); show(b.dataset.go); };
