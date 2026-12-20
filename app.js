@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 49, APP_BUILD = 0;
+const APP_VER = 50, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -3007,10 +3007,11 @@ $('#cgRevoke').onclick = async () => {
   if (S.rec) await stopRec().catch(() => { });
   consentSet(false, false); toast('동의를 철회했어요. 위치 수집이 멈췄어요.', 4000);
 };
-$('#cgRawBtn').onclick = () => {
+$('#cgRawBtn').onclick = async () => {
   if (rawUpOn()) { lsSet('rawUp', '0'); toast('껐어요. 앞으로 진동 원본을 올리지 않아요.', 3500); }
   else {
     if (!srvOn()) return toast('먼저 실시간 전송(서버 보내기)을 켜 주세요.', 4000);
+    if (!(await ask('진동 원본을 올릴까요?', '운행이 끝난 뒤 와이파이에서 휴대폰 흔들림 원본(시각·가속도 값, 위치 없음)을 압축해 라이더월렛 서버(일본 도쿄)로 올려요. 서버가 노면 흔들림을 계산하는 데 쓰고, 90일 뒤 지워져요(1초 요약만 2년 보관). 언제든 끄고, 서버에 올린 것도 지울 수 있어요.', '올리기 켜기', '취소'))) return;
     lsSet('rawUp', '1'); toast('켰어요. 운행이 끝난 뒤 와이파이에서 진동 원본을 올려요.', 4000);
   }
   paintConsent(); liveSend(false);
