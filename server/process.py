@@ -13,7 +13,7 @@
   - 그 기기가 올린 입구 노트의 문 위치
 안전한 쪽으로 넉넉히 빼는 거라, 실제보다 더 빠질 수 있다.
 """
-import csv, hashlib, io, json, math, os, shutil, sys, tempfile
+import csv, gzip, hashlib, io, json, math, os, shutil, statistics, sys, tempfile
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -113,7 +113,7 @@ def write_inputs(d, pts, bumps, doors):
     for la, lo, t0, t1, trip in stand_doors(pts):
         vis.append([iso(t0), iso(t1), trip, int((t1 - t0) / 1000), la, lo, la, lo, '', la, lo, '', 'false', 'stand', '', '', 'stood'])
     for i, dr in enumerate(doors):
-        vis.append(['door-%d' % i, 'door-%d' % i, '', 0, dr['lat'], dr['lon'], dr['lat'], dr['lon'], '', dr['lat'], dr['lon'], '', 'false', 'door', '', '', 'note'])
+        vis.append(['', '', '', 0, dr['lat'], dr['lon'], dr['lat'], dr['lon'], '', dr['lat'], dr['lon'], '', 'false', 'door', '', '', 'note'])
     w('visits.csv', VIS_COLS, vis)
     return len(vis)
 
@@ -127,6 +127,104 @@ def swap(src, dst):
     shutil.rmtree(old, ignore_errors=True)
 
 
+# ---------- 진동 원본(raw) → 1초 요약 ----------
+GRAV_S = 2.0     # 중력(아래) 방향을 이 시간 평균으로 잡는다 (tools/orient.py 와 같은 방식)
+
+
+def vib_seconds(fp):
+    """raw csv.gz (time_ms,trip,ax,ay,az,gx,gy,gz) → 1초마다 (초 시작 ms, 운행, 수직 rms, 수평 rms, 수직 최대). 폰을 어떻게 꽂았든 '땅에 수직'을 기준으로 가른다."""
+    out, win, gs = [], [], []   # win: 현재 1초 칸의 (수직, 수평), gs: 최근 중력 벡터
+    cur, trip = None, ''
+    gsum = [0.0, 0.0, 0.0]; gq = []
+    def flush():
+        if cur is not None and len(win) >= 5:
+            v = [w[0] for w in win]; h = [w[1] for w in win]
+            out.append((cur * 1000, trip, round(math.sqrt(sum(x * x for x in v) / len(v)), 3), round(math.sqrt(sum(x * x for x in h) / len(h)), 3), round(max(abs(x) for x in v), 2)))
+    with gzip.open(fp, 'rt', encoding='utf-8', errors='replace') as f:
+        next(f, None)
+        for line in f:
+            c = line.rstrip('\n').split(',')
+            if len(c) < 8: continue
+            try: t = int(c[0]); a = (float(c[2]), float(c[3]), float(c[4])); g = (float(c[5]), float(c[6]), float(c[7]))
+            except ValueError: continue
+            gq.append((t, g)); gsum = [gsum[i] + g[i] for i in range(3)]
+            while gq and gq[0][0] < t - GRAV_S * 1000:
+                o = gq.pop(0)[1]; gsum = [gsum[i] - o[i] for i in range(3)]
+            n = len(gq); gv = [x / n for x in gsum]; gl = math.sqrt(sum(x * x for x in gv))
+            if gl < 1: continue
+            u = [x / gl for x in gv]
+            vert = a[0] * u[0] + a[1] * u[1] + a[2] * u[2]
+            tot2 = a[0] ** 2 + a[1] ** 2 + a[2] ** 2
+            hor = math.sqrt(max(0.0, tot2 - vert * vert))
+            sec = t // 1000
+            if cur is None: cur, trip = sec, c[1]
+            if sec != cur or c[1] != trip:
+                flush(); win = []; cur, trip = sec, c[1]
+            win.append((vert, hor))
+        flush()
+    return out
+
+
+def raw_to_vib(root, dev, pts):
+    """새로 온 raw 파일만 1초 요약으로 바꿔 processed/vib/<기기>/ 에 둔다 (raw 는 90일 뒤 지워져도 요약은 남음). 위치는 같은 초의 점."""
+    rd, vd = os.path.join(root, 'raw', dev), os.path.join(root, 'processed', 'vib', dev)
+    if not os.path.isdir(rd): return 0
+    bysec = {}
+    for t, p in pts.items():
+        bysec.setdefault(t // 1000, p)
+    done = 0
+    for d, _, fs in os.walk(rd):
+        for f in sorted(fs):
+            if not f.endswith('.csv.gz'): continue
+            fp = os.path.join(d, f)
+            day = os.path.basename(d)
+            vp = os.path.join(vd, day + '_' + f[:-7] + '.csv')
+            if os.path.exists(vp) and os.path.getmtime(vp) >= os.path.getmtime(fp): continue
+            try: rows = vib_seconds(fp)
+            except (OSError, EOFError, ValueError) as e:
+                print('raw 건너뜀', f, e); continue
+            os.makedirs(vd, exist_ok=True)
+            tmp = vp + '.tmp'
+            with open(tmp, 'w', newline='') as o:
+                w = csv.writer(o); w.writerow(['t', 'trip', 'lat', 'lon', 'vrms', 'hrms', 'vmax'])
+                for t, trip, vr, hr, vm in rows:
+                    p = bysec.get(t // 1000) or bysec.get(t // 1000 + 1) or bysec.get(t // 1000 - 1)
+                    if p: w.writerow([t, trip, p['lat'], p['lon'], vr, hr, vm])
+            os.replace(tmp, vp); done += 1
+    return done
+
+
+def vib_cells(root, dev, out_shareable):
+    """1초 요약 → 15m 칸별 수직 흔들림(중앙값·상위 10%). 이번에 만든 shareable 의 도로 칸(처음·끝·문 앞은 이미 뺀 상태)에 있는 칸만 낸다."""
+    import avprep
+    keep = set()
+    try:
+        with open(os.path.join(out_shareable, 'road_cells_15m.csv'), encoding='utf-8-sig') as f:
+            for r in csv.DictReader(f): keep.add((round(float(r['la']), 6), round(float(r['lo']), 6)))
+    except OSError: return 0
+    cells = {}
+    vd = os.path.join(root, 'processed', 'vib', dev)
+    if not os.path.isdir(vd): return 0
+    for f in sorted(os.listdir(vd)):
+        if not f.endswith('.csv'): continue
+        with open(os.path.join(vd, f)) as fh:
+            for r in csv.DictReader(fh):
+                try: la, lo, v = float(r['lat']), float(r['lon']), float(r['vrms'])
+                except (ValueError, KeyError): continue
+                k, ctr = avprep.cell_key(la, lo)
+                key = (round(ctr[0], 6), round(ctr[1], 6))
+                if key in keep:
+                    l = cells.setdefault(key, []); 
+                    if len(l) < 5000: l.append(v)
+    rows = []
+    for (la, lo), v in sorted(cells.items()):
+        v.sort()
+        rows.append([la, lo, len(v), round(statistics.median(v), 3), round(v[min(len(v) - 1, int(len(v) * 0.9))], 3)])
+    with open(os.path.join(out_shareable, 'vib_cells.csv'), 'w', newline='', encoding='utf-8') as o:
+        w = csv.writer(o); w.writerow(['la', 'lo', 'n_sec', 'vert_rms_med', 'vert_rms_p90']); w.writerows(rows)
+    return len(rows)
+
+
 def main(root, dev):
     import avprep
     pts, bumps = read_chunks(root, dev)
@@ -137,11 +235,13 @@ def main(root, dev):
     except Exception: pass
     with tempfile.TemporaryDirectory(prefix='rp-in-') as inp, tempfile.TemporaryDirectory(prefix='rp-out-') as out:
         nv = write_inputs(inp, pts, bumps, doors)
+        nraw = raw_to_vib(root, dev, pts)
         try:
             avprep.build(out, [inp])
         except SystemExit as e:
             print('가공 건너뜀:', e); return 0
-        run = {'dev_points': len(pts), 'dev_bumps': len(bumps), 'doors_excluded_from': nv, 'at': datetime.now(KST).isoformat(timespec='seconds')}
+        ncell = vib_cells(root, dev, os.path.join(out, 'shareable'))
+        run = {'vib_files_new': nraw, 'vib_cells': ncell, 'dev_points': len(pts), 'dev_bumps': len(bumps), 'doors_excluded_from': nv, 'at': datetime.now(KST).isoformat(timespec='seconds')}
         with open(os.path.join(out, 'private', 'run.json'), 'w') as f: json.dump(run, f)
         swap(os.path.join(out, 'private'), os.path.join(root, 'processed', 'private', dev))
         swap(os.path.join(out, 'shareable'), os.path.join(root, 'processed', 'shareable', anon_id(root, dev)))

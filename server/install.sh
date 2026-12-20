@@ -77,11 +77,29 @@ systemctl restart roadpixel
 cat >/opt/roadpixel/retention.sh <<'SH'
 #!/bin/sh
 # 올린 지 730일 지난 기록·영상 삭제, 빈 폴더 정리, 자료 없는 2년 넘은 기기 키 삭제
+# 진동 원본(raw)은 올린 지 90일 뒤 삭제 (1초 요약은 processed/vib 에 남고 2년 규칙을 따름)
+[ -d /var/lib/roadpixel/raw ] && find /var/lib/roadpixel/raw -type f -mtime +90 -print -delete | wc -l | sed "s#^#deleted raw: #"; [ -d /var/lib/roadpixel/raw ] && find /var/lib/roadpixel/raw -mindepth 1 -type d -empty -delete
+[ -d /var/lib/roadpixel/processed/vib ] && find /var/lib/roadpixel/processed/vib -type f -mtime +730 -delete
 for d in /var/lib/roadpixel/live /var/lib/roadpixel/clips; do
   [ -d "$d" ] && find "$d" -type f -mtime +730 -print -delete | wc -l | sed "s#^#deleted in $d: #"; [ -d "$d" ] && find "$d" -mindepth 1 -type d -empty -delete; done
 for k in /var/lib/roadpixel/devices/*.key; do [ -e "$k" ] || continue; n=$(basename "$k" .key); if [ ! -d /var/lib/roadpixel/live/$n ] && [ ! -d /var/lib/roadpixel/clips/$n ] && [ -n "$(find "$k" -mtime +730)" ]; then rm -f "$k"; fi; done
 SH
 chmod 755 /opt/roadpixel/retention.sh
+
+# 읽기 전용 열쇠 도구: 익명 가공본(processed/shareable)만 읽을 수 있는 열쇠. 서버엔 해시만 저장, 해시 파일을 지우면 즉시 끊김
+mkdir -p /etc/roadpixel
+cat >/opt/roadpixel/reader-key.sh <<'SH'
+#!/bin/sh
+# 사용: sudo sh /opt/roadpixel/reader-key.sh new | revoke | status
+F=/etc/roadpixel/reader.sha256
+case "$1" in
+  new) K=$(head -c 36 /dev/urandom | base64 | tr "+/" "-_" | tr -d "=\n"); printf "%s" "$K" | sha256sum | cut -d" " -f1 > $F; chmod 644 $F
+       echo "새 읽기 열쇠 (지금 한 번만 보임, 어디에도 적어 두지 말고 환경 비밀 값에만 넣기):"; echo "$K";;
+  revoke) rm -f $F; echo "읽기 열쇠를 끊었어요";;
+  *) [ -f $F ] && echo "읽기 열쇠: 켜짐" || echo "읽기 열쇠: 없음(닫힘)";;
+esac
+SH
+chmod 755 /opt/roadpixel/reader-key.sh
 cat >/etc/systemd/system/roadpixel-retention.service <<'UNIT'
 [Unit]
 Description=RoadPixel delete data older than 2 years

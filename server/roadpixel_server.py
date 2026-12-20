@@ -33,6 +33,10 @@ CLOSED_FLAG = os.environ.get('RP_CLOSED', '/etc/roadpixel/closed')
 MAX_JSON = 2 * 1024 * 1024
 MAX_CLIP = 120 * 1024 * 1024
 DEV_QUOTA = 3 * 1024 ** 3
+MAX_RAW = 64 * 1024 * 1024               # 진동 원본(gzip) 한 파일
+RAW_QUOTA = 2 * 1024 ** 3                # 진동 원본 전용 칸 (영상·기록 3GB 와 따로)
+RAW_NEW_QUOTA = 150 * 1024 ** 2          # 새 기기 처음 3일
+READER_HASH = os.environ.get('RP_READER', '/etc/roadpixel/reader.sha256')  # 읽기 전용 열쇠의 해시 (파일이 없으면 읽기 길 닫힘)
 NEW_QUOTA = int(os.environ.get('RP_NEW_QUOTA', str(300 * 1024 ** 2)))
 NEW_DAYS = 3
 MIN_FREE = 5 * 1024 ** 3
@@ -118,6 +122,15 @@ def depth_ok(o, d=0):
     if isinstance(o, dict): return all(depth_ok(v, d + 1) for v in o.values())
     if isinstance(o, list): return all(depth_ok(v, d + 1) for v in o)
     return True
+
+
+def raw_bytes(dev):
+    n = 0
+    for d, _, fs in os.walk(os.path.join(ROOT, 'raw', dev)):
+        for f in fs:
+            try: n += os.path.getsize(os.path.join(d, f))
+            except OSError: pass
+    return n
 
 
 def dev_bytes(dev):
@@ -489,6 +502,7 @@ class H(BaseHTTPRequestHandler):
             return self.out(200, {'ok': True})
         parts = self.path.split('?')[0].strip('/').split('/')
         if len(parts) == 3 and parts[:2] == ['v1', 'doors']: return self.get_doors(parts[2])
+        if parts[:2] == ['v1', 'export']: return self.get_export(parts[2:])
         self.out(404, {'error': 'not found'})
 
     def do_PUT(self):
@@ -496,21 +510,22 @@ class H(BaseHTTPRequestHandler):
         parts = self.path.split('?')[0].strip('/').split('/')
         n = self.clen()
         if len(parts) == 3 and parts[:2] == ['v1', 'doors']: return self.put_doors(parts[2], n)
-        if len(parts) != 5 or parts[0] != 'v1' or parts[1] not in ('live', 'clips'):
+        if len(parts) != 5 or parts[0] != 'v1' or parts[1] not in ('live', 'clips', 'raw'):
             self.drain(n); return self.out(404, {'error': 'not found'})
         kind, dev, seg, name = parts[1], parts[2], parts[3], parts[4]
         if not (DEV_RE.match(dev) and SEG_RE.match(seg) and SEG_RE.match(name)):
             self.drain(n); return self.out(400, {'error': 'bad path'})
         is_clip = kind == 'clips'
-        if (is_clip and not name.endswith('.mp4')) or (not is_clip and not name.endswith('.json')):
+        is_raw = kind == 'raw'
+        if (is_clip and not name.endswith('.mp4')) or (is_raw and not name.endswith('.csv.gz')) or (kind == 'live' and not name.endswith('.json')):
             self.drain(n); return self.out(400, {'error': 'bad file type'})
-        limit = MAX_CLIP if is_clip else MAX_JSON
+        limit = MAX_CLIP if is_clip else MAX_RAW if is_raw else MAX_JSON
         if n <= 0 or n > limit:
             self.close_connection = True; return self.out(413, {'error': 'size'}, close=True)
         if not DEV_RATE.take(dev):
             self.drain(n); return self.out(429, {'error': 'slow down'})
         # 영상은 이미 등록한 기기만 (새 기기는 기록 조각부터)
-        a = self.auth(dev, may_register=not is_clip)
+        a = self.auth(dev, may_register=kind == 'live')
         if a == 'bad':
             note_fail(self.ip()); self.drain(n); return self.out(403, {'error': 'auth'})
         if a not in ('ok', 'new'):
@@ -519,8 +534,12 @@ class H(BaseHTTPRequestHandler):
             self.drain(n); return self.out(507, {'error': 'server full'})
         try: age = time.time() - os.stat(key_path(dev)).st_mtime
         except OSError: age = 0
-        quota = NEW_QUOTA if age < NEW_DAYS * 86400 else DEV_QUOTA
-        if dev_bytes(dev) + n > quota:
+        if is_raw:
+            have, quota = raw_bytes(dev), RAW_NEW_QUOTA if age < NEW_DAYS * 86400 else RAW_QUOTA
+            if os.path.exists(os.path.join(ROOT, 'raw', dev, seg, name)): have -= os.path.getsize(os.path.join(ROOT, 'raw', dev, seg, name))  # 같은 이름을 다시 올리면 바꿔치기
+        else:
+            have, quota = dev_bytes(dev), NEW_QUOTA if age < NEW_DAYS * 86400 else DEV_QUOTA
+        if have + n > quota:
             self.drain(n); return self.out(429, {'error': 'quota'})
         d = os.path.join(ROOT, kind, dev, seg)
         os.makedirs(d, exist_ok=True)
@@ -529,14 +548,16 @@ class H(BaseHTTPRequestHandler):
         info = {'ok': True}
         try:
             with os.fdopen(fd, 'wb') as f:
-                if is_clip:
+                if is_clip or is_raw:
                     left, first = n, True
                     while left > 0:
                         c = self.rfile.read(min(left, 65536))
                         if not c: raise IOError('cut')
                         if first:
                             # mp4 는 앞 8바이트 안에 'ftyp' 가 있다. 아니면 영상이 아님
-                            if len(c) < 12 or c[4:8] != b'ftyp': raise ValueError('not mp4')
+                            if is_raw:
+                                if c[:2] != b'\x1f\x8b': raise ValueError('not gzip')   # 진동 원본은 gzip 만
+                            elif len(c) < 12 or c[4:8] != b'ftyp': raise ValueError('not mp4')
                             first = False
                         f.write(c); left -= len(c)
                 else:
@@ -561,9 +582,10 @@ class H(BaseHTTPRequestHandler):
                         c.executemany('INSERT OR IGNORE INTO seen(k,dev) VALUES(?,?)', [(k, dev) for k in keys])
                         c.execute('COMMIT')
                         enqueue(dev)
-            if is_clip:
+            if is_clip or is_raw:
                 if os.path.exists(dest): os.unlink(dest)
                 os.replace(tmp, dest)
+                if is_raw: enqueue(dev)
         except Exception:
             try: os.unlink(tmp)
             except OSError: pass
@@ -621,6 +643,38 @@ class H(BaseHTTPRequestHandler):
             return self.out(400, {'error': 'bbox'})
         self.out(200, {'doors': merge_doors(dev, s_, w_, n_, e_, exclude_me=q.get('me') != '1')})
 
+    def reader_ok(self):
+        """읽기 전용 열쇠. 해시 파일(RP_READER)이 없으면 항상 거절 → 파일을 지우면 열쇠가 바로 끊긴다."""
+        k = self.key()
+        try: want = open(READER_HASH).read().strip()
+        except OSError: return False
+        return bool(k) and bool(re.fullmatch(r'[0-9a-f]{64}', want)) and hmac.compare_digest(want, hashlib.sha256(k.encode()).hexdigest())
+
+    def get_export(self, rest):
+        """익명 가공본(processed/shareable)만 읽게 한다. 원본·기기 번호·개인용 가공본은 이 길로 나갈 수 없다.
+        /v1/export/index.json  /v1/export/<익명12자리>/<파일.csv|json>"""
+        if not self.reader_ok():
+            note_fail(self.ip()); return self.out(403, {'error': 'auth'})
+        base = os.path.join(ROOT, 'processed', 'shareable')
+        if rest == ['index.json']:
+            out = {}
+            try: anons = sorted(os.listdir(base))
+            except OSError: anons = []
+            for a in anons:
+                if not re.fullmatch(r'[0-9a-f]{12}', a): continue
+                try: out[a] = {f: os.path.getsize(os.path.join(base, a, f)) for f in sorted(os.listdir(os.path.join(base, a))) if re.fullmatch(r'[a-z0-9_]+\.(csv|json)', f)}
+                except OSError: pass
+            return self.out(200, {'shareable': out})
+        if len(rest) == 2 and re.fullmatch(r'[0-9a-f]{12}', rest[0]) and re.fullmatch(r'[a-z0-9_]+\.(csv|json)', rest[1]):
+            fp = os.path.join(base, rest[0], rest[1])
+            try: b = open(fp, 'rb').read()
+            except OSError: return self.out(404, {'error': 'not found'})
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/csv; charset=utf-8' if fp.endswith('.csv') else 'application/json')
+            self.send_header('Content-Length', str(len(b))); self.send_header('Cache-Control', 'no-store'); self.send_header('X-Content-Type-Options', 'nosniff')
+            self.end_headers(); self.wfile.write(b); return
+        self.out(404, {'error': 'not found'})
+
     def do_DELETE(self):
         if not self.gate(): return
         parts = self.path.split('?')[0].strip('/').split('/')
@@ -635,7 +689,7 @@ class H(BaseHTTPRequestHandler):
         if self.auth(dev, may_register=False) != 'ok':
             note_fail(self.ip()); return self.out(403, {'error': 'auth'})
         cnt = 0
-        for sub in ('live', 'clips'):
+        for sub in ('live', 'clips', 'raw', os.path.join('processed', 'vib')):
             p = os.path.join(ROOT, sub, dev)
             for _, _, fs in os.walk(p): cnt += len(fs)
             shutil.rmtree(p, ignore_errors=True)
@@ -664,7 +718,7 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     os.umask(0o077)
-    for s in ('live', 'clips', 'devices', 'doors', 'processed'): os.makedirs(os.path.join(ROOT, s), exist_ok=True)
+    for s in ('live', 'clips', 'raw', 'devices', 'doors', 'processed'): os.makedirs(os.path.join(ROOT, s), exist_ok=True)
     seed_index(); load_doors()
     threading.Thread(target=worker, daemon=True).start()
     srv = Server(('127.0.0.1', PORT), H)

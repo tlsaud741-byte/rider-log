@@ -33,7 +33,7 @@ class T(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.root = tempfile.mkdtemp(prefix='rp-test-')
-        env = dict(os.environ, RP_DATA=cls.root, RP_PORT=str(PORT), RP_CLOSED=cls.root + '/closed', RP_QUEUE_QUIET='1', RP_QUEUE_MAX='1',
+        env = dict(os.environ, RP_DATA=cls.root, RP_PORT=str(PORT), RP_CLOSED=cls.root + '/closed', RP_QUEUE_QUIET='1', RP_READER=cls.root + '/reader.sha256', RP_QUEUE_MAX='1',
                    RP_PROCESS=os.path.join(HERE, 'process.py'), PYTHONPATH=HERE)
         # process.py 가 avprep 를 찾도록 tools 를 같은 폴더처럼 쓰게 복사
         cls.bin = tempfile.mkdtemp(prefix='rp-bin-')
@@ -156,6 +156,49 @@ class T(unittest.TestCase):
         self.assertEqual(j.get('dup'), 5)
         s, j = req('PUT', '/v1/live/%s/n1/0002.json' % DEV2, {'pts': pts(t0, 10, lat0=37.6)}, key=KEY2)
         self.assertEqual(j.get('new'), 10)
+
+    def test_8_raw_vib_and_reader(self):
+        import gzip, hashlib
+        t0 = 1766000000000
+        lines = ['time_ms,trip,ax,ay,az,gx,gy,gz']
+        for i in range(20 * 30):   # 30초, 폰이 옆으로 누워 있어도(중력이 x축) 수직 흔들림이 잡혀야 한다
+            lines.append('%d,1,%.3f,0.100,0.050,9.80,0.10,0.20' % (t0 + i * 50, (3.0 if i % 2 else -3.0)))
+        gz = gzip.compress(('\n'.join(lines) + '\n').encode())
+        s, j = req('PUT', '/v1/raw/%s/2026-12-20/sensor_raw_1.csv.gz' % DEV, raw=gz)
+        self.assertEqual(s, 200, j)
+        s, j = req('PUT', '/v1/raw/%s/2026-12-20/bad.csv.gz' % DEV, raw=b'hello not gzip')
+        self.assertEqual(s, 400)
+        s, j = req('PUT', '/v1/raw/%s/2026-12-20/x.csv' % DEV, raw=gz)   # 이름 형식이 틀림
+        self.assertEqual(s, 400)
+        s, j = req('PUT', '/v1/raw/fedcba9876543210/2026-12-20/y.csv.gz', raw=gz, key='z' * 40)  # 등록 안 된 기기는 raw 로 기기를 만들 수 없다
+        self.assertEqual(s, 403)
+        # 가공: 1초 요약이 persistent 폴더에 생기고, 원본을 지워도 요약은 남는다
+        r = subprocess.run([sys.executable, '-I', os.path.join(self.bin, 'process.py'), self.root, DEV], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        vd = os.path.join(self.root, 'processed', 'vib', DEV)
+        self.assertEqual(len(os.listdir(vd)), 1)
+        rows = open(os.path.join(vd, os.listdir(vd)[0])).read().strip().split('\n')
+        self.assertGreater(len(rows), 10)
+        v = float(rows[3].split(',')[4])   # x축이 아래 → 흔들림은 x 방향 ±3 → 수직 rms ≈ 3
+        self.assertAlmostEqual(v, 3.0, delta=0.6)
+        # 읽기 전용 열쇠: 해시 파일이 없으면 닫힘 → 만들면 열림 → 지우면 다시 닫힘. 익명 가공본만 보인다
+        s, j = req('GET', '/v1/export/index.json', key='r' * 40); self.assertEqual(s, 403)
+        hp = os.path.join(self.root, 'reader.sha256')
+        open(hp, 'w').write(hashlib.sha256(('r' * 40).encode()).hexdigest())
+        s, j = req('GET', '/v1/export/index.json', key='r' * 40); self.assertEqual(s, 200)
+        anons = list(j['shareable'])
+        self.assertTrue(all(len(a) == 12 for a in anons))
+        self.assertNotIn(DEV, json.dumps(j))      # 기기 번호는 어디에도 없다
+        self.assertTrue(any('vib_cells.csv' in v for v in j['shareable'].values()))  # 칸별 흔들림이 익명 가공본에 들어감
+        self.assertFalse(any('vib_1s.csv' in v for v in j['shareable'].values()))
+        for a in anons:
+            for f in j['shareable'][a]:
+                s, _ = req('GET', '/v1/export/%s/%s' % (a, f), key='r' * 40); self.assertEqual(s, 200)
+        s, _ = req('GET', '/v1/export/%s/vib_1s.csv' % (anons[0] if anons else 'a' * 12), key='r' * 40); self.assertEqual(s, 404)
+        s, _ = req('GET', '/v1/export/../live/x', key='r' * 40); self.assertEqual(s, 404)
+        s, _ = req('GET', '/v1/export/index.json', key=KEY); self.assertEqual(s, 403)   # 기기 키로는 못 읽는다
+        os.unlink(hp)                                                                    # 해시 파일을 지우면 바로 끊김
+        s, _ = req('GET', '/v1/export/index.json', key='r' * 40); self.assertEqual(s, 403)
 
 
 if __name__ == '__main__':
