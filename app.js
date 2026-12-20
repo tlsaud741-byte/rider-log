@@ -299,7 +299,7 @@ window.nativeMsg = m => toast(m, 7000);
 /* '기록 켤까요?' 알림을 눌러 열면 운행 화면으로 (시작은 REC 버튼으로) */
 window.nativeOpenRec = () => { if (!S.rec) { show('rec'); toast('움직이고 있어요. REC 를 누르면 기록이 시작돼요.', 5000); } };
 window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
-window.nativeResume = () => { try { ovPaint(); } catch (e) { } if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
+window.nativeResume = () => { try { ovPaint(); bellPaint(); } catch (e) { } if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
 async function restoreNative(st) {
   S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now(), !!st.paused); await syncNative(); kgArm().catch(() => { });
 }
@@ -3118,6 +3118,29 @@ if (NATIVE && $('#ovOn')) {
   ovPaint();
 }
 setInterval(() => document.querySelectorAll('.swc').forEach(b => b.sync && b.sync()), 700);
+/* 알림함: 앱 아이콘 숫자로 뜨던 알림(목표 알림·기록 켜기 알림)을 앱 안에서 보여 준다. 열면 아이콘 숫자가 사라진다 */
+function ibCount() { try { return NATIVE && Android.inboxUnread ? Android.inboxUnread() : 0; } catch (e) { return 0; } }
+function bellPaint() { const n = ibCount(), el = $('#bellN'); if (!el) return; el.hidden = !n; el.textContent = n > 9 ? '9+' : n; }
+function ibOpen() {
+  let list = []; try { list = JSON.parse(Android.inboxList()); } catch (e) { }
+  const box = $('#ibList'); box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<p class="sub">새 알림이 없어요.</p>'; }
+  for (const it of list) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ibItem' + (it.read ? '' : ' new'); b.dataset.go = it.go || 'home';
+    const d = new Date(it.t), tm = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const t = document.createElement('b'); t.textContent = it.title; const x = document.createElement('small'); x.textContent = it.text + ' · ' + tm;
+    b.append(t, x); box.append(b);
+  }
+  $('#inboxSheet').classList.add('show');
+  try { Android.inboxRead(); } catch (e) { } bellPaint();
+}
+if (NATIVE && $('#bellBtn')) {
+  $('#bellBtn').onclick = ibOpen;
+  $('#ibClose').onclick = () => $('#inboxSheet').classList.remove('show');
+  $('#inboxSheet').onclick = e => { if (e.target === $('#inboxSheet')) $('#inboxSheet').classList.remove('show'); };
+  $('#ibList').onclick = e => { const b = e.target.closest('.ibItem'); if (!b) return; $('#inboxSheet').classList.remove('show'); show(b.dataset.go); };
+  bellPaint(); setInterval(bellPaint, 5000);
+}
 $('#helpOk').onclick = () => $('#helpSheet').classList.remove('show');
 $('#helpSheet').onclick = e => { if (e.target === $('#helpSheet')) $('#helpSheet').classList.remove('show'); };
 document.addEventListener('click', e => { const q = e.target.closest('.qm'); if (!q) return; e.preventDefault(); e.stopPropagation(); openHelp(q.dataset.h, helpName(q)); }, true);

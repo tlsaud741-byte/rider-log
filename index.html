@@ -291,6 +291,11 @@ body.is-rec nav .recC span{color:var(--lime)}
 .hStats div{text-align:center}
 .hStats b{display:block;font-size:clamp(16px,4.8vw,20px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em;white-space:nowrap}
 .hStats span,.rGrid span{display:block;font-size:12px;color:var(--mut);font-weight:600;margin-top:2px}
+.bellBtn{position:absolute;right:0;top:12px;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:var(--surface2);color:var(--ink);display:grid;place-items:center}
+.bellBtn i{position:absolute;right:-2px;top:-2px;min-width:18px;height:18px;border-radius:9px;background:#ff4d4d;color:#fff;font:700 11px/18px system-ui;font-style:normal;text-align:center;padding:0 4px}
+.ibItem{display:block;width:100%;text-align:left;padding:12px 14px;margin:0 0 8px;border-radius:14px;background:var(--surface2);color:var(--ink);min-height:56px}
+.ibItem small{display:block;color:var(--mut);margin-top:2px}
+.ibItem.new{border:1px solid var(--lime)}
 .hQuick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
 .hQuick button{min-height:78px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:14px;padding:8px 4px}
 .hQuick button:not(.pri){background:linear-gradient(180deg,var(--card2),var(--card));color:var(--ink);border:1px solid var(--line)}
@@ -1105,7 +1110,8 @@ body.is-paused .recHint{color:var(--mut)}
 <main>
 
 <section class="tab" id="t-home">
- <div class="hHero">
+ <div class="hHero" style="position:relative">
+  <button type="button" id="bellBtn" class="bellBtn app-only" aria-label="알림함"><svg class="ic"><use href="#i-bell"/></svg><i id="bellN" hidden>0</i></button>
   <span class="lbl">오늘 실수령 <button type="button" class="qm" data-h="오늘 적은 수입에서 원천세·보험 같은 공제를 빼고, 오늘 쓴 비용도 뺀 금액이에요. 비율은 정산 탭 아래 ‘목표·공제 설정’에서 고칠 수 있어요.">?</button></span>
   <b id="hNet" class="hNet">0원</b>
   <span class="sub" id="hSub">수입을 적으면 세금·보험을 뺀 금액이 보여요</span>
@@ -1585,6 +1591,11 @@ body.is-paused .recHint{color:var(--mut)}
  <h2 id="askT"></h2><p id="askB" style="white-space:pre-line"></p>
  <input id="askIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
  <div class="row" style="margin-top:12px"><button id="askNo" type="button">취소</button><button class="pri" id="askYes" type="button">확인</button></div>
+</div></div>
+
+<div class="sheet" id="inboxSheet"><div class="in">
+ <div class="sheetHd"><h2>알림함</h2><button type="button" id="ibClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+ <div id="ibList"></div>
 </div></div>
 
 <div class="sheet" id="helpSheet"><div class="in">
