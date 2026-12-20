@@ -96,7 +96,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 48, APP_BUILD = 0;
+const APP_VER = 49, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2774,12 +2774,13 @@ const srvKey = () => {
   return k;
 };
 const SRV = 'https://api.roadpixel.co.kr';
+const rawUpOn = () => localStorage.getItem('rawUp') === '1' && srvOn(); // 진동 원본 올리기: 따로 동의(기본 꺼짐) + 서버 전송이 켜져 있을 때만
 const liveOn = () => srvOn() || (!!(localStorage.getItem('liveRepo') && localStorage.getItem('liveTok')) && consentLive()); // 전송 동의가 있어야만 보낸다 (동의 철회·미동의면 꺼짐)
 const liveSet = m => { const e = $('#liveSt'); if (e) e.textContent = m; };
 const liveR = v => typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v;
 async function liveSend(force) {
   if (NATIVE && typeof Android.setLive === 'function') {
-    try { if (typeof Android.setDevId === 'function') Android.setDevId(devId()); if (typeof Android.setSrv === 'function') Android.setSrv(srvOn(), srvOn() ? srvKey() : ''); Android.setLive(localStorage.getItem('liveRepo') || '', localStorage.getItem('liveTok') || ''); } catch (e) { }
+    try { if (typeof Android.setDevId === 'function') Android.setDevId(devId()); if (typeof Android.setSrv === 'function') Android.setSrv(srvOn(), srvOn() ? srvKey() : ''); if (typeof Android.setRawUp === 'function') Android.setRawUp(rawUpOn()); Android.setLive(localStorage.getItem('liveRepo') || '', localStorage.getItem('liveTok') || ''); } catch (e) { }
     if (liveOn()) liveSet('앱 서비스가 화면 꺼져도 1분마다 보냄 · ' + Android.liveStatus());
     return;
   }
@@ -2931,6 +2932,9 @@ function paintConsent() {
   $('#cgLive').textContent = c.loc && c.live ? '켜짐' : '꺼짐';
   $('#cgAt').textContent = c.loc ? fmtKST(c.t) : (c.wt ? '철회 ' + fmtKST(c.wt) : '–');
   $('#cgLiveBtn').innerHTML = IC('signal') + (c.live && c.loc ? '실시간 전송 끄기' : '실시간 전송 켜기');
+  $('#cgRaw').textContent = rawUpOn() ? '켜짐' : '꺼짐';
+  $('#cgRawBtn').innerHTML = IC('signal') + (rawUpOn() ? '진동 원본 올리기 끄기' : '진동 원본 올리기 켜기');
+  $('#cgRawBtn').disabled = !c.loc;
   $('#cgLiveBtn').disabled = !c.loc; $('#cgStop').disabled = !S.rec && !c.loc; $('#cgRevoke').disabled = !c.loc;
 }
 const ONB = { page: 0, from: 'first', timer: null, start: 0 };
@@ -3002,6 +3006,14 @@ $('#cgRevoke').onclick = async () => {
   if (!(await ask('동의를 철회할까요?', '하는 중인 기록은 끝내고, 실시간 전송을 끄고, 위치 수집을 멈춰요. 다시 동의하기 전에는 운행 기록을 못 켜요. 이미 저장된 기록은 그대로 있어요.', '철회', '취소'))) return;
   if (S.rec) await stopRec().catch(() => { });
   consentSet(false, false); toast('동의를 철회했어요. 위치 수집이 멈췄어요.', 4000);
+};
+$('#cgRawBtn').onclick = () => {
+  if (rawUpOn()) { lsSet('rawUp', '0'); toast('껐어요. 앞으로 진동 원본을 올리지 않아요.', 3500); }
+  else {
+    if (!srvOn()) return toast('먼저 실시간 전송(서버 보내기)을 켜 주세요.', 4000);
+    lsSet('rawUp', '1'); toast('켰어요. 운행이 끝난 뒤 와이파이에서 진동 원본을 올려요.', 4000);
+  }
+  paintConsent(); liveSend(false);
 };
 $('#cgAgain').onclick = () => onbOpen(0, 'again');
 paintConsent();
@@ -3165,7 +3177,7 @@ setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNo
 
 /* 설정 안쪽 화면의 줄 버튼에 왼쪽 그림 붙이기 */
 {
-  const RI = { exMake: 'download', exDrive: 'cloud-up', exShare: 'share', bbTest: 'signal', bbFast: 'minus', bbSlow: 'plus', bbRetry: 'check', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', cgErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash', brag2: 'image' };
+  const RI = { exMake: 'download', exDrive: 'cloud-up', exShare: 'share', bbTest: 'signal', bbFast: 'minus', bbSlow: 'plus', bbRetry: 'check', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgRawBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', cgErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash', brag2: 'image' };
   for (const [id, n] of Object.entries(RI)) { const b = document.getElementById(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', IC(n)); }
 }
 /* ---------- 시작 ---------- */
