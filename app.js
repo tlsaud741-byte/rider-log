@@ -3,15 +3,16 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const pad = n => String(n).padStart(2, '0');
-const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const DAY_OFF = 6 * 36e5; // 정산 하루 = 새벽 6시 ~ 다음날 5시 59분
+const dayKey = t => { const d = new Date(t - DAY_OFF); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 const today = () => dayKey(Date.now());
-const dayStart = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+const dayStart = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime() + DAY_OFF; };
 const hms = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h + ':' + pad(m); };
 const hmsLive = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
 const won = n => Math.round(n).toLocaleString('ko-KR');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tstr = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-const iso = t => { const d = new Date(t), o = -d.getTimezoneOffset(); return dayKey(t) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + String(d.getMilliseconds()).padStart(3, '0') + (o >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(o) / 60)) + ':' + pad(Math.abs(o) % 60); };
+const iso = t => { const d = new Date(t), o = -d.getTimezoneOffset(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + String(d.getMilliseconds()).padStart(3, '0') + (o >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(o) / 60)) + ':' + pad(Math.abs(o) % 60); };
 function hav(a, b) { const R = 6371000, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
 /* 화면 모양: 'uiMode' 가 '1' 이면 예전 화면, 없거나 '2' 면 새 화면(홈·가운데 운행·전체). 자료는 똑같고 보이는 틀만 바뀐다 */
 const UI2 = () => true;
@@ -96,7 +97,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 51, APP_BUILD = 0;
+const APP_VER = 52, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -890,7 +891,7 @@ function perRange(p) {
   const s = dayStart(today()), d = new Date(s);
   if (p === 'day') return [s, s + 864e5 - 1, mdTxt(today())];
   if (p === 'week') { const w = (d.getDay() + 6) % 7, f = s - w * 864e5; return [f, f + 7 * 864e5 - 1, '이번 주 ' + mdTxt(dayKey(f)) + ' ~ ' + mdTxt(dayKey(f + 6 * 864e5))]; }
-  const f = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), t = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() - 1; return [f, t, (d.getMonth() + 1) + '월 전체'];
+  const f = new Date(d.getFullYear(), d.getMonth(), 1).getTime() + DAY_OFF, t = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() + DAY_OFF - 1; return [f, t, (d.getMonth() + 1) + '월 전체'];
 }
 async function renderIncome() {
   const [from, to, lbl] = perRange(per), d = D();
@@ -934,7 +935,7 @@ function widgetPush() {
 }
 async function widgetPushNow() {
   try {
-    const k = today(), [df, dt] = perRange('day'), [wf] = perRange('week'), d = D(), now = new Date();
+    const k = today(), [df, dt] = perRange('day'), [wf] = perRange('week'), d = D(), now = new Date(Date.now() - DAY_OFF);
     const [dRows, dTrips, wRows] = await Promise.all([range('income', df, dt), range('trips', df, dt), range('income', wf, wf + 7 * 864e5 - 1)]);
     const inc = dRows.filter(r => r.kind !== 'cost');
     let ms = 0, distM = 0;
@@ -982,7 +983,7 @@ async function renderDash() {
     delta.classList.toggle('down', pct < 0);
   } else delta.hidden = true;
   const max = Math.max(...byDay, 0), labels = ['월', '화', '수', '목', '금', '토', '일'];
-  const todayIdx = (new Date().getDay() + 6) % 7, peak = byDay.indexOf(max);
+  const todayIdx = (new Date(Date.now() - DAY_OFF).getDay() + 6) % 7, peak = byDay.indexOf(max);
   $('#weekBars').innerHTML = byDay.map((v, i) => {
     const ht = max > 0 ? Math.max(v ? 14 : 6, Math.round(v / max * 92)) : 6;
     const badge = i === peak && v > 0 ? (v >= 10000 ? (v / 10000).toFixed(v % 10000 ? 1 : 0) + '만' : won(v)) : '';
@@ -998,7 +999,7 @@ const pcol = p => ({ '배민': '#C6FF3D', '쿠팡이츠': '#E4E7EC' }[p] || '#9A
 const kOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const brk = (x, y) => y ? '일반 ' + won(x) + ' + <span class="mc">미션</span> ' + won(y) : '';
 function stlSpan() {
-  const t = new Date(), base = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  const t = new Date(Date.now() - DAY_OFF), base = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   let a, b, label;
   if (stlP === 'day') { a = new Date(base); a.setDate(a.getDate() + stlOff); b = new Date(a); label = (a.getMonth() + 1) + '월 ' + a.getDate() + '일 (' + DOW[a.getDay()] + ')'; }
   else if (stlP === 'week') { a = new Date(base); a.setDate(a.getDate() - ((base.getDay() + 6) % 7) + stlOff * 7); b = new Date(a); b.setDate(b.getDate() + 6); label = (a.getMonth() + 1) + '.' + pad(a.getDate()) + ' ~ ' + (b.getMonth() + 1) + '.' + pad(b.getDate()) + ' (월~일)'; }
@@ -1045,7 +1046,7 @@ async function renderStl() {
   const { a, b, label, base } = stlSpan();
   $('#stlLbl').textContent = label; $('#stl').classList.toggle('off', stlOff !== 0);
   $('#stlNext').disabled = stlOff >= 0;
-  const [rows, trips] = await Promise.all([range('income'), range('trips', a.getTime(), b.getTime() + 864e5 - 1)]);
+  const [rows, trips] = await Promise.all([range('income'), range('trips', a.getTime() + DAY_OFF, b.getTime() + DAY_OFF + 864e5 - 1)]);
   const map = {};
   for (const r of rows) {
     if (r.kind === 'cost' || (stlF !== 'all' && r.plat !== stlF)) continue;
@@ -1327,7 +1328,7 @@ async function bragData(k) {
   let ms = 0; for (const t of trips) ms += (t.end || Date.now()) - t.t;
   const ins = inc.filter(x => x.kind !== 'cost');
   const typed = ins.reduce((a, b) => a + (b.cnt || 0), 0);
-  const d0 = new Date(dayStart(k)), mf = new Date(d0.getFullYear(), d0.getMonth(), 1).getTime();
+  const d0 = new Date(dayStart(k)), mf = new Date(d0.getFullYear(), d0.getMonth(), 1).getTime() + DAY_OFF;
   const mt = await range('trips', mf, dayStart(k) + 864e5 - 1);
   const segs = {}; for (const p of good) (segs[p.trip] ||= []).push(p);
   const tdist = trips.reduce((a, t) => a + (t.dist || 0), 0);
@@ -2125,7 +2126,7 @@ function wxFromNcst(items) {
 async function wxHourly(lat, lon, t) {
   const key = wxKey(); if (!key) return null;
   const gr = wxGrid(lat, lon), b = new Date(t - 45 * 60000); // 실황은 매시 40분쯤 올라온다
-  const ymd = dayKey(b.getTime()).replace(/-/g, ''), hh = pad(b.getHours()) + '00', ck = gr.nx + ',' + gr.ny + ',' + ymd + hh;
+  const ymd = b.getFullYear() + pad(b.getMonth() + 1) + pad(b.getDate()), hh = pad(b.getHours()) + '00', ck = gr.nx + ',' + gr.ny + ',' + ymd + hh;
   if (WX.grid[ck]) return WX.grid[ck];
   const u = WX_API + 'VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=' + encodeURIComponent(key) + '&pageNo=1&numOfRows=20&dataType=JSON&base_date=' + ymd + '&base_time=' + hh + '&nx=' + gr.nx + '&ny=' + gr.ny;
   const r = await fetch(u); if (!r.ok) throw new Error('wx ' + r.status);
