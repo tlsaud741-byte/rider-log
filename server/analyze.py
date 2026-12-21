@@ -72,6 +72,8 @@ def analyze(det, path):
     if fps <= 1 or fps > 240: fps = 30.0
     step = max(1, int(round(fps / FPS)))
     frames, counts, n, k = [], {}, 0, 0
+    best, mid = (-1, None), None   # 가장 많이 잡힌 장면 1장 + 가운데 장면 1장은 영상이 지워진 뒤에도 남긴다
+    total = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
     t0 = time.time()
     while len(frames) < MAX_FRAMES:
         if not cap.grab(): break
@@ -80,6 +82,8 @@ def analyze(det, path):
             if not ok: n += 1; continue
             d = det(fr)
             frames.append({'t': round(n / fps, 2), 'd': d})
+            if len(d) > best[0]: best = (len(d), fr.copy())
+            if mid is None and total and n >= total / 2: mid = fr.copy()
             seen = set()
             for x in d:
                 counts[x['c']] = counts.get(x['c'], 0) + 1
@@ -90,8 +94,42 @@ def analyze(det, path):
         c = {}
         for x in f['d']: c[x['c']] = c.get(x['c'], 0) + 1
         for k_, v in c.items(): peak[k_] = max(peak.get(k_, 0), v)
-    return {'v': 1, 'model': 'YOLOX (Apache-2.0)', 'fps': FPS, 'frames': frames, 'peak': peak,
+    snaps = [x for x in (best[1], mid) if x is not None]
+    return {'snaps': snaps, 'v': 1, 'model': 'YOLOX (Apache-2.0)', 'fps': FPS, 'frames': frames, 'peak': peak,
             'secs': round(time.time() - t0, 1), 'analyzed': len(frames)}
+
+
+KEEP_DAYS = 7                  # 분석이 끝난 영상 원본은 이 기간 뒤 지운다 (분석 결과 JSON·대표 장면 사진은 남김)
+FAIL_KEEP_DAYS = 14            # 분석에 실패한 영상은 이 기간 뒤 지운다
+DEV_CAP = int(2.4 * 1024 ** 3) # 기기 한 대의 영상 원본이 이 크기를 넘으면 분석이 끝난 것 중 오래된 순으로 지운다
+
+
+def cleanup(root, now=None):
+    """분석이 끝난 영상 원본 정리. 반환: 지운 영상 수. 아직 분석 안 된 영상은 지우지 않는다(실패 표시가 14일 넘은 것만 예외)."""
+    now = now or time.time(); gone = 0
+    base = os.path.join(root, 'clips')
+    if not os.path.isdir(base): return 0
+    for dev in os.listdir(base):
+        dd = os.path.join(base, dev)
+        if not os.path.isdir(dd): continue
+        vids = []
+        for dp, _, fs in os.walk(dd):
+            for f in fs:
+                if not f.endswith('.mp4'): continue
+                p = os.path.join(dp, f); b = p[:-4]
+                try: size = os.path.getsize(p)
+                except OSError: continue
+                if os.path.exists(b + '.det.json'): done = os.path.getmtime(b + '.det.json'); lim = KEEP_DAYS
+                elif os.path.exists(b + '.det.fail'): done = os.path.getmtime(b + '.det.fail'); lim = FAIL_KEEP_DAYS
+                else: continue
+                vids.append([done, p, size, lim])
+        vids.sort()
+        total = sum(v[2] for v in vids)   # 분석 안 된 영상 크기는 빼고 센다 (지울 수 있는 것만 본다)
+        for done, p, size, lim in vids:
+            if now - done > lim * 86400 or total > DEV_CAP:
+                try: os.unlink(p); gone += 1; total -= size
+                except OSError: pass
+    return gone
 
 
 def todo(root):
@@ -122,6 +160,8 @@ def main():
     for p in todo(a.root):
         try:
             r = analyze(det, p)
+            for i, im in enumerate(r.pop('snaps', [])[:2], 1):
+                cv2.imwrite(p[:-4] + '.snap%d.jpg' % i, im, [cv2.IMWRITE_JPEG_QUALITY, 70])
             tmp = p[:-4] + '.det.json.tmp'
             with open(tmp, 'w') as f: json.dump(r, f, ensure_ascii=False, separators=(',', ':'))
             os.replace(tmp, p[:-4] + '.det.json')
@@ -129,6 +169,7 @@ def main():
         except Exception as e:
             open(p[:-4] + '.det.fail', 'w').write(str(e)[:200])
             print('fail', os.path.basename(p), e, flush=True)
+    print('정리:', cleanup(a.root), flush=True)
 
 
 if __name__ == '__main__':
