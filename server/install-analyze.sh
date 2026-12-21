@@ -3,7 +3,7 @@
 # 올라온 모자이크 영상에서 차·사람·신호등 등을 찾는 프로그램. 모델 YOLOX(Apache-2.0, 상업 이용 가능) + OpenCV(Apache-2.0).
 # 서버 보안 설정(SSH·Caddy·fail2ban 등)은 건드리지 않아요.
 set -euo pipefail
-BASE="${RP_BASE:-https://raw.githubusercontent.com/tlsaud741-byte/rider-log/server-analyze/server}"
+BASE="${RP_BASE:-https://raw.githubusercontent.com/tlsaud741-byte/rider-log/clip-retention/server}"
 MODEL_URL="https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx"
 MODEL_SHA="c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
 export DEBIAN_FRONTEND=noninteractive

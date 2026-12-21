@@ -3,7 +3,7 @@
 - 모델: YOLOX (Apache-2.0, 상업 이용 가능). 실행: OpenCV(Apache-2.0) dnn. 인터넷 안 씀, 한 번에 영상 1개, 낮은 우선순위.
 - 사용: python3 analyze.py [--root /var/lib/roadpixel] [--model /opt/roadpixel/models/yolox_s.onnx] [--once]
 """
-import argparse, json, os, sys, time
+import argparse, json, os, shutil, sys, time
 import numpy as np
 import cv2
 
@@ -132,6 +132,20 @@ def cleanup(root, now=None):
     return gone
 
 
+def disk_warn(root, limit=0.8):
+    """디스크가 80% 넘게 차면 root/DISK_WARN 파일을 만들고 로그에 크게 남긴다 (분석기가 멈춰 영상이 쌓이는 경우 대비). 내려가면 파일을 지운다. 반환: 사용 비율."""
+    try: u = shutil.disk_usage(root)
+    except OSError: return None
+    r = u.used / u.total; f = os.path.join(root, 'DISK_WARN')
+    try:
+        if r >= limit:
+            open(f, 'w').write('디스크 %d%% 사용 중 (%s)\n' % (round(r * 100), time.strftime('%Y-%m-%d %H:%M')))
+            print('!!! 디스크 %d%% — 확인 필요' % round(r * 100), flush=True)
+        elif os.path.exists(f): os.unlink(f)
+    except OSError: pass
+    return round(r, 3)
+
+
 def todo(root):
     base = os.path.join(root, 'clips')
     out = []
@@ -169,7 +183,7 @@ def main():
         except Exception as e:
             open(p[:-4] + '.det.fail', 'w').write(str(e)[:200])
             print('fail', os.path.basename(p), e, flush=True)
-    print('정리:', cleanup(a.root), flush=True)
+    print('정리:', cleanup(a.root), disk_warn(a.root), flush=True)
 
 
 if __name__ == '__main__':
