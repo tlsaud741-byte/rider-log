@@ -16,7 +16,9 @@ def connect():
     sh('forward', 'tcp:9333', 'localabstract:webview_devtools_remote_' + pid[0])
     pages = json.load(urllib.request.urlopen('http://127.0.0.1:9333/json', timeout=10))
     pages = [p for p in pages if p.get('type') == 'page']
-    page = next((p for p in pages if 'golmok.app' in p['url']), pages[0])
+    page = next((p for p in pages if p['url'].endswith('/index.html')), None)
+    if page is None:
+        raise SystemExit('NOPAGE ' + ' '.join(p['url'][:60] for p in pages))
     return websocket.create_connection(page['webSocketDebuggerUrl'], suppress_origin=True, timeout=40)
 
 

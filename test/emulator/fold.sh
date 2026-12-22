@@ -7,7 +7,7 @@ say(){ echo "$*" | tee -a "$L"; }
 shot(){ adb exec-out screencap -p > "$OUT/$1.png"; }
 js(){ python3 test/emulator/cdp.py eval "$1" 2>&1 | tail -1; }
 state(){ say "[$1] pid=$(adb shell pidof $PKG | tr -d '\r') $(js "JSON.stringify({w:innerWidth,h:innerHeight,tab:curTab,rec:S.rec,cls:document.body.className,sheet:[...document.querySelectorAll('.sheet.show')].map(e=>e.id),typed:(document.querySelector('.sheet.show input')||{}).value,age:Math.round(performance.now()/1000),adh:getComputedStyle(document.documentElement).getPropertyValue('--adh'),st:JSON.parse(Android.status()).rec})")"
-  say "[$1] activity events: $(adb logcat -b events -d | grep -E 'wm_(destroy_activity|relaunch[_a-z]*|on_create_called)' | grep -c -i golmok)"
+  say "[$1] activity events: $(adb logcat -b events -d | grep -E 'wm_(destroy_activity|relaunch[_a-z]*|on_create_called)' | grep -i golmok | grep -oE 'wm_[a-z_]+' | tr '\n' ' ')"
   say "[$1] service: $(adb shell dumpsys activity services $PKG | grep -c 'ServiceRecord.*RecService')"; }
 sz(){ adb logcat -b events -c; adb shell wm size "$1"; sleep "${2:-8}"; }
 adb wait-for-device
@@ -20,7 +20,7 @@ for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY
 adb shell dumpsys deviceidle whitelist +$PKG >/dev/null 2>&1
 adb emu geo fix 126.9019 37.5663
 adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 15
-js "localStorage.setItem('onbDone','1');localStorage.setItem('tourDone','1');localStorage.setItem('consent',JSON.stringify({loc:true}));localStorage.setItem('battAsked','1')"
+say "setup: $(js "localStorage.setItem('onbDone','1');localStorage.setItem('tourDone','1');localStorage.setItem('consent',JSON.stringify({loc:true}));localStorage.setItem('battAsked','1'); location.href")"
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 25
 # 1) 광고: 접은 화면에서 켠 뒤 펼치기, 펼친 채로 켠 뒤 접기
