@@ -62,6 +62,31 @@ nat(){ adb shell iptables -t nat -F BBSIM
   else
     adb shell iptables -t nat -A BBSIM -d ${IP[$1]} -p tcp --dport 80 -j DNAT --to-destination 10.0.2.2:${PORT[$1]}
   fi; }
+# 처음 쓰는 라이더인데 폰이 이미 블랙박스 와이파이에 붙어 있는 경우 (12/21 MotoDV_D7 에서 45초 멈춤):
+# 기억한 블랙박스가 없고, 비밀번호 칸도 비었고, 묻는 창 하나 없이 바로 목록까지 가야 한다.
+# 가상 폰 와이파이 이름(AndroidWifi)을 블랙박스 이름으로 치게 설정 파일에 넣고, 서버 설정이 덮어쓰지 못하게 인터넷(443)을 막는다.
+D=/data/data/$PKG/shared_prefs; U=$(adb shell stat -c %u /data/data/$PKG 2>/dev/null | tr -d '\r')
+adb shell iptables -I OUTPUT -p tcp --dport 443 -j REJECT; adb shell ip6tables -I OUTPUT -p tcp --dport 443 -j REJECT
+adb shell am force-stop $PKG; sleep 1
+printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n    <string name="bbHints">[&quot;AndroidWifi&quot;]</string>\n</map>\n' > "$OUT/.rcfg.xml"
+adb push "$OUT/.rcfg.xml" $D/rcfg.xml >/dev/null 2>&1; adb shell chown $U:$U $D/rcfg.xml; adb shell chmod 660 $D/rcfg.xml; adb shell restorecon $D/rcfg.xml; adb shell rm -f $D/bb.xml
+nat ait; adb logcat -c
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 12
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity --ez bbTest true >/dev/null
+f=""; for i in $(seq 1 25); do sleep 2; f=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'gw=.*' | tail -1); [ -n "$f" ] && break; done
+J=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'joined=[a-z]*' | tail -1)
+sleep 4; shot 18-bb-first-joined; adb shell input swipe 540 1700 540 1100 600; sleep 1; shot 18-bb-first-joined2
+echo "first: $J ($((i*2))초) $f" >> "$R"
+[ "$J" = "joined=true" ] && echo "$f" | grep -q "picked=ait files=21" && ok "처음 연결 + 이미 붙은 와이파이: 비밀번호·허락 창 없이 $((i*2))초 만에 목록 21개" || bad "처음 연결 + 이미 붙은 와이파이: $J $f"
+adb shell iptables -D OUTPUT -p tcp --dport 443 -j REJECT; adb shell ip6tables -D OUTPUT -p tcp --dport 443 -j REJECT
+if [ "${EMU_ONLY:-}" = bbfirst ]; then
+  adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/bb-crash.txt"
+  [ -s "$OUT/bb-crash.txt" ] && bad "블랙박스 시험 중 앱 오류" || ok "블랙박스 시험 중 앱 오류 없음"
+  exit 0
+fi
+# 다음은 새 연결을 청하는 길부터 보도록 기억을 지운다
+adb shell am force-stop $PKG; adb shell rm -f $D/bb.xml $D/rcfg.xml; adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 12
+
 n=0; reuse=""
 for fam in ait novatek hisi yizhi amba blackvue amba7878; do
   n=$((n+1))

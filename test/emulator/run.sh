@@ -84,8 +84,13 @@ sleep 8; shot 08-rec-on
 if adb shell dumpsys activity services $PKG 2>/dev/null | grep -q "RecService"; then ok "REC 누르면 기록 서비스가 뜸"; else bad "REC 눌러도 기록 서비스가 안 뜸 (시작 실패?)"; fi
 if adb logcat -d 2>/dev/null | grep -iE "before initialization|시작 실패|is not defined" | grep -qiE "chromium|console"; then bad "앱 화면 코드 오류(초기화 전 접근 등)"; else ok "앱 화면 코드 오류 없음"; fi
 # 블랙박스 칩별 연결만 볼 때 (수동 실행 only=bb). 기록 중에는 블랙박스에 안 붙으니 깨끗한 앱으로 다시 시작
-if [ "${EMU_ONLY:-}" = "bb" ]; then
+if [ "${EMU_ONLY:-}" = "bb" ] || [ "${EMU_ONLY:-}" = "bbfirst" ]; then
   adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null 2>&1
+  # 시작 안내를 끝내 둔다 (안내가 화면을 덮으면 결과를 사진으로 볼 수 없음)
+  for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION RECORD_AUDIO; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
+  adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 15
+  tapf 0.5 0.92 "다음(1쪽)"; tapf 0.09 0.655 "필수 동의 체크" 5; tapf 0.5 0.92 "다음(2쪽)"; tapf 0.5 0.92 "다음(3쪽)"; tapf 0.5 0.92 "시작하기" 3
+  adb shell input keyevent KEYCODE_BACK; sleep 2; shot 19-bb-home
   bash test/emulator/bb_sim.sh "$OUT"; exit 0
 fi
 tapf 0.10 0.925 "홈(기록 중)" 3; shot 09-home-rec
