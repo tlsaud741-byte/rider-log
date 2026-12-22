@@ -176,6 +176,24 @@ class T(unittest.TestCase):
         self.assertEqual([x[:2] for x in r[0]], [x[:2] for x in r[1]]); self.assertEqual(len(r[0]), 20)
         for x, y in zip(r[0][2:], r[1][2:]): self.assertLess(abs(x[2] - y[2]) / x[2], 0.12)
 
+    def test_7c_raw_after_kill_and_pause(self):
+        """강제 종료로 줄이 잘린 뒤 새 머리줄이 붙어도, 일시정지로 한 줄의 시간 차가 커도 시각과 세기가 맞다."""
+        import gzip, math, sys, tempfile
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import process
+        t0 = 1797759197000; z = lambda i: round((3 * math.sin(2 * math.pi * 12 * i / 100) + 9.81) * 100)
+        run = lambda t, n: '# raw2 trip=5 t0=%d unit=0.01 total=1\nd,x,y,z\n' % t + ''.join('%d,0,0,%d\n' % (10 if i else 0, z(i)) for i in range(n))
+        killed = run(t0, 1000) + '10,0,0,9' + run(t0 + 60000, 1000)                       # 981 이 9 로 잘린 채 다음 머리줄이 붙음
+        paused = run(t0, 1000) + '600010,981,0,0\n' + ''.join('10,%d,0,0\n' % z(i) for i in range(1, 990))   # 10분 쉬고 폰 방향도 바뀜
+        with tempfile.TemporaryDirectory() as d:
+            for name, text, back in (('k', killed, 60000), ('p', paused, 610000)):
+                fp = os.path.join(d, name + '.csv.gz')
+                with gzip.open(fp, 'wt', encoding='utf-8') as f: f.write(text)
+                r = process.vib_seconds(fp)
+                self.assertEqual([x[0] for x in r], [t0 + s * 1000 for s in range(10)] + [t0 + back + s * 1000 for s in range(10)], name)
+                self.assertEqual({x[1] for x in r}, {'5'}, name)
+                for x in r: self.assertLess(x[4], 4.0, (name, x))                       # 잘린 값이나 방향이 바뀐 것이 가짜 충격이 되지 않는다
+
     def test_8_raw_vib_and_reader(self):
         import gzip, hashlib
         t0 = 1766000000000

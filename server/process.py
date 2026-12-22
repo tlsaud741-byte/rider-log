@@ -139,7 +139,9 @@ def raw_rows(lines):
     예전: time_ms,trip,ax,ay,az,gx,gy,gz (1초 약 18줄) / 새 모양(앱 v54부터): '# raw2 trip= t0= unit=' 다음에 d,x,y,z (1초 약 100줄, 중력이 든 가속도)"""
     v2, t, trip, k, g = False, 0, '', 0.01, None
     for line in lines:
-        if line.startswith('# raw2'):
+        h = line.find('# raw2')                      # 앱이 강제로 꺼지면 잘린 줄 뒤에 다음 머리줄이 붙는다. 앞의 잘린 값은 버린다
+        if h >= 0:
+            line = line[h:]
             m = dict(x.split('=', 1) for x in line.split() if '=' in x)
             try: t, trip, k, g, v2 = int(m['t0']), m.get('trip', ''), float(m.get('unit', 0.01)), None, True
             except (KeyError, ValueError): v2 = False
