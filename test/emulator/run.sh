@@ -88,8 +88,8 @@ if [ "${EMU_ONLY:-}" = "bb" ] || [ "${EMU_ONLY:-}" = "bbfirst" ]; then
   adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null 2>&1
   # 시작 안내를 끝내 둔다 (안내가 화면을 덮으면 결과를 사진으로 볼 수 없음)
   for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION RECORD_AUDIO; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
-  adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 15
-  tapf 0.5 0.92 "다음(1쪽)"; tapf 0.09 0.655 "필수 동의 체크" 5; tapf 0.5 0.92 "다음(2쪽)"; tapf 0.5 0.92 "다음(3쪽)"; tapf 0.5 0.92 "시작하기" 3
+  adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 30
+  tapf 0.5 0.92 "다음(1쪽)" 4; shot 19-bb-onb2; tapf 0.09 0.655 "필수 동의 체크" 5; tapf 0.5 0.92 "다음(2쪽)"; tapf 0.5 0.92 "다음(3쪽)"; tapf 0.5 0.92 "시작하기" 3
   adb shell input keyevent KEYCODE_BACK; sleep 2; shot 19-bb-home
   bash test/emulator/bb_sim.sh "$OUT"; exit 0
 fi

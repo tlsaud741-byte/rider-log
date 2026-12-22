@@ -143,8 +143,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build-src/android/app/build/outputs/apk/release/app-release.apk golmok-test.apk
-          gh release delete test --yes --cleanup-tag || true
-          gh release create test golmok-test.apk --prerelease --title "라이더월렛 시험판 (${{ github.ref_name }})" --notes "아직 정식이 아닌 시험판이에요. 지금 앱 위에 설치되고 기록은 그대로 남아요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
+          # 가지마다 따로 (여러 작업이 동시에 돌 때 서로 시험판을 덮어쓰지 않게): releases/download/test-<가지>/golmok-test.apk
+          T="test-$(echo "${{ github.ref_name }}" | tr / -)"
+          gh release delete "$T" --yes --cleanup-tag || true
+          gh release create "$T" golmok-test.apk --prerelease --title "라이더월렛 시험판 (${{ github.ref_name }})" --notes "아직 정식이 아닌 시험판이에요. 지금 앱 위에 설치되고 기록은 그대로 남아요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
 
   emulator:
     name: 가상 폰 화면 확인
