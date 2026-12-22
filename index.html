@@ -1057,6 +1057,33 @@ body.is-paused .recHint{color:var(--mut)}
 /* 아래 숫자 줄도 위와 같게: 글씨 위, 숫자 아래 */
 .num{display:flex;flex-direction:column-reverse;align-items:center}
 .num span{margin-bottom:4px}
+/* v61: 낮은 창(위아래 분할·팝업 화면): 머리글·아래 메뉴를 줄이고, 운행 탭은 REC 가 바로 보이게 */
+@media (max-height:520px){
+header{padding:calc(env(safe-area-inset-top) + 4px) 16px 4px;min-height:0}
+nav button{min-height:52px;padding:4px 2px 12px;gap:1px;font-size:11px}
+nav button svg{width:20px;height:20px}
+.orbT{width:36px;height:36px;margin-top:-6px}
+#navDot{bottom:calc(env(safe-area-inset-bottom) + 5px)}
+/* 거리·시간·속도를 한 줄에 */
+#t-rec .hud{grid-template-columns:1fr 1.25fr 1fr;gap:0;margin:0;padding:0}
+#t-rec .hud .cell,#t-rec .hud .time{grid-column:auto;margin:0;padding:0 0 4px;border-top:0}
+#t-rec .hud .cell:first-child{order:3;border-left:1px solid var(--line)}
+#t-rec .hud .cell span{margin-bottom:0}
+#t-rec .hud .cell b,#t-rec .hud .cell:first-child b,#t-rec .hud .time b{font-size:clamp(20px,6.6vw,28px)}
+#t-rec .recStage{padding:4px 0 0}
+#recBtn{width:max(96px,min(calc(300*var(--u)),calc(100dvh - 240px)));margin:0}
+#recBtn::after{inset:14%}
+#t-rec .pauseBtn{margin-top:4px}
+}
+@media (max-height:520px) and (min-width:560px){
+#t-rec.show{display:grid;grid-template-columns:1.2fr 1fr;column-gap:16px;align-content:start;align-items:center}
+#t-rec>*{grid-column:1/-1}
+#t-rec>#gapWarn,#t-rec>#doorHint{order:-2}
+#t-rec>.hud{grid-column:1;order:-1}
+#t-rec>.recStage{grid-column:2;order:-1}
+#t-rec .hud .cell b,#t-rec .hud .cell:first-child b,#t-rec .hud .time b{font-size:clamp(22px,3.6vw,28px)}
+#recBtn{width:max(88px,min(calc(300*var(--u)),calc(100dvh - 200px)))}
+}
 </style>
 </head>
 <body>
