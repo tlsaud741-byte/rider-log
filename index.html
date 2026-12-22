@@ -425,7 +425,7 @@ body.dock main{padding-bottom:calc(172px + env(safe-area-inset-bottom))}
 .stlStats div{background:#101216;border:1px solid var(--line);border-radius:14px;padding:10px 4px}
 .stlStats span{font-size:11.5px}.stlStats b{font-size:16px;margin-top:2px}
 .stlBar{margin-top:16px}
-.stlSeg{background:#0F1115;border-radius:12px}.stlSeg button{min-height:40px;padding:0 13px;font-size:14px}
+.stlSeg{background:#0F1115;border-radius:12px}.stlSeg button{min-height:44px;padding:0 13px;font-size:14px}
 .stlChk{font-size:13px;color:var(--mut)}.stlChk input{width:22px;min-height:22px}
 .stlCal{gap:4px;margin-top:8px}
 .stlCal .w{font-size:12px;padding:4px 0}
@@ -763,7 +763,7 @@ nav .recC.sel .recDot{background:var(--lime)}
 .stlCal .c{background:rgba(255,255,255,.04);border-radius:10px}
 .stlPop{padding:14px 0 0;border-top:1px solid var(--line);margin-top:14px}
 .stlSeg{background:var(--surface);border-radius:999px;padding:3px}
-.stlSeg button{border-radius:999px;min-height:36px;background:none;color:var(--mut)}
+.stlSeg button{border-radius:999px;min-height:44px;background:none;color:var(--mut)}
 .stlSeg button.sel{background:var(--lime);color:var(--ink-on)}
 .stlDet{padding:4px 0}
 .eRow,.monRow,button.wkRow{background:none;border-radius:0}
@@ -780,7 +780,7 @@ nav .recC.sel .recDot{background:var(--lime)}
 /* 아래에서 올라오는 창 */
 .sheet{background:rgba(0,0,0,.66)}
 .sheet .in{background:var(--surface);border:0;border-radius:28px 28px 0 0;padding:26px 22px calc(22px + env(safe-area-inset-bottom));max-width:640px;position:relative}
-.sheet .in::before{content:"";position:absolute;top:9px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:99px;background:rgba(255,255,255,.18)}
+.sheet .in::before{content:"";position:absolute;top:9px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:99px;background:rgba(255,255,255,.3)}
 .sheet.show .in{animation:sheetSpring .42s var(--spring)}
 @keyframes sheetSpring{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 .sheet .in input,.sheet .in select,.sheet .in textarea{background:var(--surface2)}
@@ -905,7 +905,7 @@ body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 84px)}
 /* 디자인 v4 */
 #onb .mark.sm{background:none;width:auto;height:auto;border-radius:0;margin:8px 0 14px;justify-content:start}
 #onb .mark.sm .ic{width:40px;height:40px}
-.seg3 button,.seg4 button,.stlM button,.stlMode button{min-height:40px}
+.seg3 button,.seg4 button,.stlM button,.stlMode button{min-height:44px}
 #onb .oi{background:none;border:0;width:30px;height:30px;border-radius:0}
 #onb .oi .ic,#onb .oi svg{width:24px;height:24px}
 #onb .pchip,#onb .pchip.ok{background:none;padding:0;font-size:14px;font-weight:700;color:#E6D48A}
@@ -923,7 +923,8 @@ body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 84px)}
 #map.inv .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.45) brightness(.88) contrast(1.08)}
 .meIco i{background:var(--lime)!important;border-color:#fff!important;box-shadow:0 0 0 0 rgba(198,255,61,.6)!important}
 main{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}
-.stlSeg button{min-height:40px}
+.stlSeg button{min-height:44px}
+#hGoalGo{display:inline-block;padding:15px 14px;margin:-15px -14px}
 span.thumb{display:none}
 .note.warn{background:none;border-radius:0;border-bottom:1px solid var(--line);padding:10px 0}
 #t-data .dg a.full::after,#t-rec button.arrival::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg);flex:none}
