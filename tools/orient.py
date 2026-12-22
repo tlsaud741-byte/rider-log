@@ -35,7 +35,9 @@ def read_raw(path):
     with open(path, encoding='utf-8-sig') as f:
         for line in f:
             line = line.strip()
-            if line.startswith('# raw2'):
+            h = line.find('# raw2')                  # 앱이 강제로 꺼지면 잘린 줄 뒤에 다음 머리줄이 붙는다. 앞의 잘린 값은 버린다
+            if h >= 0:
+                line = line[h:]
                 m = dict(x.split('=', 1) for x in line.split() if '=' in x)
                 t, trip, k, g, v2 = int(m['t0']), m.get('trip', ''), float(m.get('unit', 0.01)), None, True
                 continue
