@@ -528,7 +528,7 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
    모양은 모두 여기서 덮어쓴다: 박스 없음 · 선과 여백 · 프리텐다드 하나 · 선 아이콘 · 스프링
    ====================================================================== */
 @font-face{font-family:Pretendard;src:url(PretendardVariable.woff2) format("woff2");font-weight:45 920;font-style:normal;font-display:swap}
-:root{--bg:#090B13;--surface:#16181C;--surface2:#1E2126;--card:#16181C;--card2:#16181C;--ink:#F4F5F7;--mut:#8E949C;--dim:#5E646C;
+:root{--bg:#090B13;--surface:#16181C;--surface2:#1E2126;--card:#16181C;--card2:#16181C;--ink:#F4F5F7;--mut:#8E949C;--dim:#7E858E;
  --line:rgba(255,255,255,.08);--lime:#C6FF3D;--ink-on:#14180A;--stop:#FF5D63;--warn:#1B1D12;--shadow:none;
  --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.2,.8,.2,1);
  --font:Pretendard,sans-serif}
@@ -641,6 +641,7 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .hNet{font-size:44px;font-weight:800;letter-spacing:-.045em;line-height:1.1;margin:6px 0 6px}
 .hHero .sub{margin:0}
 .hStats{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0;margin:18px 0 18px;gap:4px}
+.hStats.two{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}.stlCal.tight .c strong{font-size:9.5px;letter-spacing:-.06em}
 .hStats b{font-size:20px;font-weight:800}.hStats span{font-size:12px;color:var(--mut);margin-top:2px}
 .hQuick{gap:8px;margin:0 0 6px}
 .hQuick button{min-height:52px;flex-direction:row;gap:8px;border-radius:999px;font-size:14px;font-weight:700;padding:0 8px;background:var(--surface);color:var(--ink);border:0}
@@ -1117,7 +1118,7 @@ body.is-paused .recHint{color:var(--mut)}
  <div class="brand">
   <span class="bl"><img src="icon-192.png" alt=""></span>
   <h1 id="hdTitle">라이더월렛</h1>
-  <button type="button" id="hdQ" class="qm" hidden aria-label="수입 넣기 사용법" data-h="‘수입 넣기’ 단추를 한 번 누르면 직접 적어서 넣고, 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 폰에 있는 음성 인식을 쓰고 목소리는 밖으로 안 나가요.">?</button>
+  <button type="button" id="hdQ" class="qm" hidden aria-label="수입 넣기 사용법" data-h="‘수입 넣기’ 단추를 한 번 누르면 직접 적어서 넣고, 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 목소리는 라이더월렛 서버로 보내지 않아요. 폰에 있는 음성 인식을 쓰는데, 기종에 따라 구글이나 삼성이 글자로 바꿔 줄 수 있어요.">?</button>
  </div>
  <div id="recBadge" class="recBadge" hidden><i></i>기록 중</div>
  <div id="stat"><span class="pill" id="pGps">GPS 대기</span><span class="pill" id="pSen">센서 꺼짐</span></div>
@@ -1270,7 +1271,7 @@ body.is-paused .recHint{color:var(--mut)}
  <div class="sheet" id="addSheet"><div class="in">
   <div class="sheetHd"><h2>수입 넣기</h2><button type="button" id="addClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="blk" id="voiceCard">
-   <h3>말로 입력 <button type="button" class="qm" data-h="아래 ‘꾹 눌러 말하기’ 단추(또는 ‘수입 넣기’ 단추)를 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 폰에 있는 음성 인식을 쓰고 목소리는 밖으로 안 나가요.">?</button></h3>
+   <h3>말로 입력 <button type="button" class="qm" data-h="아래 ‘꾹 눌러 말하기’ 단추(또는 ‘수입 넣기’ 단추)를 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 목소리는 라이더월렛 서버로 보내지 않아요. 폰에 있는 음성 인식을 쓰는데, 기종에 따라 구글이나 삼성이 글자로 바꿔 줄 수 있어요.">?</button></h3>
    <button type="button" id="aHold" class="holdBtn sm" aria-label="누르고 있는 동안 말하기"><svg class="ic"><use href="#i-mic"/></svg><span>꾹 눌러 말하기</span></button>
    <p class="holdEx">예) 배민 13건 15000원</p>
   </div>
@@ -1391,7 +1392,7 @@ body.is-paused .recHint{color:var(--mut)}
     <p class="sub app-only" id="ovNote" hidden></p>
   </div>
   <div class="blk" id="doorCard">
-   <h3>입구 노트 <button type="button" class="qm" data-h="배달하며 걸어간 길을 저절로 모아요. 아무것도 누르지 않아도 돼요. 다시 그 집 근처에 서면 ‘지난번엔 이쪽으로 걸어갔어요’라고 알려 드려요. 고객 집 위치라서 이 폰 안에만 저장하고 어디에도 보내지 않아요.">?</button></h3>
+   <h3>입구 노트 <button type="button" class="qm" data-h="배달하며 걸어간 길을 저절로 모아요. 아무것도 누르지 않아도 돼요. 다시 그 집 근처에 서면 ‘지난번엔 이쪽으로 걸어갔어요’라고 알려 드려요. ‘실시간 전송’을 켜 두면 입구 위치와 방향이 서버로도 올라가고, 다른 라이더 지도에도 입구 표시로 보여요. 전송을 끄면 그때부터는 이 폰 안에만 저장해요.">?</button></h3>
    <p id="doorSum" class="sub"></p>
    <label for="doorOnSel">입구 노트 모으기</label>
    <select id="doorOnSel"><option value="1">켜기</option><option value="0">끄기</option></select>
