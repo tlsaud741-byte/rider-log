@@ -3453,7 +3453,7 @@ function drawOrb(o, now, dt, reduce) {
   if (resized) { cv.width = px; cv.height = px; }
   const c = orbParams(o, now), ctx = o.ctx, S0 = 300, k = px / S0;
   // 모양이 안 바뀌는 공은 다시 그리지 않는다 (멈춘 공을 1초에 33번 그리던 것 → 0번)
-  const go = reduce ? 0 : c.sp * (o.key === 'idle' ? orbAwake(now) : 1);
+  const go = reduce ? 0 : c.sp * (o.cfg.kind === 'mic' ? 1 : orbPace(o, now));
   const still = !(o.speed * go > 0) && now - o.t0 > o.dur && !(o.cfg.kind === 'mic' && vHolding);
   if (still && o.still && !resized) return;
   o.still = still;
@@ -3489,23 +3489,31 @@ function drawOrb(o, now, dt, reduce) {
   }
 }
 let orbLast = 0, orbRaf = 0;
-// 도는 공만 그린다: 말하는 중·바뀌는 중·막 만졌을 때의 기록 중에는 1초 30번, 30초 넘게 안 만진 기록 중에는 1초 15번,
-// 아주 천천히 도는 쉬는 공은 1초 12번쯤이고 30초 넘게 안 만지면 멈춘다 (화면을 한 번 그릴 때마다 배터리를 쓴다).
+// 도는 공만 그린다: 말하는 중·바뀌는 중·막 만졌을 때의 기록 중에는 1초 30번, 아주 천천히 도는 쉬는 공은 1초 12번쯤.
+// 30초 넘게 안 만지면 쉬는 공은 멈추고, 기록 중 공은 5초마다 한 번씩만 돌아서 기록 중임을 알린다 (화면을 한 번 그릴 때마다 배터리를 쓴다).
 // 보이는 공이 모두 멈춰 있으면 아예 그리지 않고, 화면을 만지거나 상태가 바뀌면 다시 시작한다.
 const ORB_AWAKE = 30000;
 let orbTouched = performance.now();
 const orbAwake = now => Math.max(0, Math.min(1, (orbTouched + ORB_AWAKE + 1000 - now) / 1000)); // 1 = 돎, 마지막 1초 동안 서서히 0
+const ORB_BEAT = 5000, ORB_TURN = 1300;
+const orbBeat = now => (now - orbTouched - ORB_AWAKE - 1000) % ORB_BEAT; // 안 만지는 동안 지금이 몇 번째 ms 인지 (0~ORB_TURN 이면 도는 때)
+function orbPace(o, now) { // 지금 도는 빠르기 (0 = 멈춤)
+  const a = orbAwake(now); if (a > 0 || o.key !== 'on') return o.key === 'paused' ? 1 : a;
+  const b = orbBeat(now); return b < ORB_TURN ? 1.5 * Math.sin(Math.PI * b / ORB_TURN) : 0;
+}
 const orbTurning = now => vHolding || ORBS.some(o => o.key && now - o.t0 <= o.dur);
-const orbGap = now => orbTurning(now) ? 26 : S.rec && !S.paused ? (orbAwake(now) ? 26 : 56) : 70;
+const orbGap = now => orbTurning(now) ? 26 : S.rec && !S.paused ? (orbAwake(now) ? 26 : 40) : 70;
 const orbReduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
 const orbKey = o => o.cfg.kind === 'mic' ? (vHolding ? 'on' : 'idle') : !S.rec ? 'idle' : S.paused ? 'paused' : 'on';
-const orbMoves = o => o.cv.clientWidth > 0 && (!o.still || o.key !== orbKey(o) || o.key === 'idle' && ORB_ST[o.cfg.kind].idle.sp > 0 && !orbReduce() && orbAwake(performance.now()) > 0 || o.cv.width !== Math.round(o.cv.clientWidth * Math.min(3, window.devicePixelRatio || 1)));
+const orbMoves = o => o.cv.clientWidth > 0 && (!o.still || o.key !== orbKey(o) || o.cfg.kind !== 'mic' && ORB_ST[o.cfg.kind][o.key].sp > 0 && !orbReduce() && orbPace(o, performance.now()) > 0 || o.cv.width !== Math.round(o.cv.clientWidth * Math.min(3, window.devicePixelRatio || 1)));
 let orbT = 0;
-function orbNext(ms) { orbRaf = 1; clearTimeout(orbT); orbT = setTimeout(() => { if (document.hidden) return; if (ORBS.some(orbMoves)) orbRaf = requestAnimationFrame(orbLoop); else orbNext(400); }, ms); }
+function orbNext(ms) { orbRaf = 1; clearTimeout(orbT); orbT = setTimeout(() => { if (document.hidden) return; if (ORBS.some(orbMoves)) orbRaf = requestAnimationFrame(orbLoop); else orbNext(orbRest()); }, ms); }
+// 다음에 볼 때까지 쉬는 시간: 도는 공이 있으면 그리는 간격, 모두 멈췄으면 0.4초(기록 중이면 다음에 돌 때가 먼저 오면 그때)
+function orbRest() { const now = performance.now(); if (ORBS.some(orbMoves)) return orbGap(now); return S.rec && !S.paused && !orbAwake(now) ? Math.max(16, Math.min(400, ORB_BEAT - orbBeat(now) + 8)) : 400; }
 function orbLoop(now) {
   const dt = Math.min(.1, Math.max(0, now - orbLast) / 1000), reduce = orbReduce(); orbLast = now;
   for (const o of ORBS) drawOrb(o, now, dt, reduce);
-  orbNext(!ORBS.some(orbMoves) ? 400 : orbGap(now));
+  orbNext(orbRest());
 }
 function orbStart() { if (!orbRaf && ORBS.length) { orbTouched = orbLast = performance.now(); orbRaf = requestAnimationFrame(orbLoop); } }
 function orbStop() { if (orbRaf > 1) cancelAnimationFrame(orbRaf); clearTimeout(orbT); orbRaf = 0; }
