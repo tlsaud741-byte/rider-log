@@ -1122,7 +1122,7 @@ async function renderStl() {
     for (let i = 0; i < first; i++) h += '<span></span>';
     for (let i = 1; i <= n; i++) {
       const k = kOf(new Date(a.getFullYear(), a.getMonth(), i)), v = vals[i - 1], dw = (first + i - 1) % 7;
-      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em>' + (map[k] && map[k].p > 0 ? '<span class="bolt">' + IC('bolt') + '</span>' : '') + (wxDays[k] ? '<span class="wxi">' + wxDays[k] + '</span>' : '') + '<strong>' + stlFmt(v) + '</strong></button>';
+      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em>' + (wxDays[k] || map[k] && map[k].p > 0 ? '<span class="ci">' + (wxDays[k] ? '<span class="wxi">' + wxDays[k] + '</span>' : '') + (map[k] && map[k].p > 0 ? '<span class="bolt">' + IC('bolt') + '</span>' : '') + '</span>' : '') + '<strong>' + stlFmt(v) + '</strong></button>';
     }
     h += '</div>';
     if (stlSel && stlSel >= kOf(a) && stlSel <= kOf(b)) h += stlDayBox(stlSel, map[stlSel], tdays[stlSel]);
@@ -3391,7 +3391,9 @@ $('#vwKeyDel').onclick = () => { localStorage.removeItem('vwKey'); sessionStorag
     if (rs.every(r => r.type !== 'attributes' && textEls.has(r.target.nodeType === 3 ? r.target.parentElement : r.target))) return; // 숫자만 바뀐 것(1초 시계 등)은 다시 찾지 않는다
     clearTimeout(mt); mt = setTimeout(() => { scanText(); draw(performance.now()); }, 350);
   }).observe(document.querySelector('main'), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-  setInterval(() => { if (!document.hidden && stars.some(s => s.tw)) draw(performance.now()); }, 500); // 주기가 8~16초라 1초 2번이면 충분하다
+  // 주기가 8~16초라 1초 2번이면 충분하다. 기록 중이거나 30초 넘게 안 만졌으면 반짝임을 쉰다 (켜 두기만 해도 배터리를 쓰지 않게)
+  let touched = performance.now(); addEventListener('pointerdown', () => { touched = performance.now(); }, { passive: true, capture: true });
+  setInterval(() => { if (!document.hidden && !S.rec && performance.now() - touched < 30000 && stars.some(s => s.tw)) draw(performance.now()); }, 500);
   window.__stars = { redraw: () => { scanText(); draw(performance.now()); } };
 }
 
@@ -3411,7 +3413,7 @@ function addOrb(sel, cfg) {
 }
 const ssm = x => x * x * (3 - 2 * x);
 function orbParams(o, now) {
-  const k = o.cfg.kind === 'mic' ? (vHolding ? 'on' : 'idle') : !S.rec ? 'idle' : S.paused ? 'paused' : 'on';
+  const k = orbKey(o);
   if (k !== o.key) { o.from = { ...o.cur }; o.to = ORB_ST[o.cfg.kind][k]; o.t0 = now; o.dur = k === 'paused' ? 1600 : 600; o.key = k; }
   const e = ssm(Math.min(1, (now - o.t0) / o.dur));
   for (const p in o.to) o.cur[p] = o.from[p] + (o.to[p] - o.from[p]) * e;
@@ -3455,19 +3457,23 @@ function drawOrb(o, now, dt, reduce) {
   }
 }
 let orbLast = 0, orbRaf = 0;
-// 기록 중(공이 빠르게 돎)·말하는 중·바뀌는 중에는 1초 33번, 쉬는 중(아주 천천히 돎)에는 1초 12번쯤만 그린다
+// 도는 공만 그린다: 기록 중·말하는 중·바뀌는 중에는 1초 30번, 아주 천천히 도는 쉬는 공은 1초 12번쯤.
+// 보이는 공이 모두 멈춰 있으면 아예 그리지 않고, 화면을 만지거나 상태가 바뀌면 다시 시작한다.
 const orbBusy = now => S.rec && !S.paused || vHolding || ORBS.some(o => o.key && now - o.t0 <= o.dur);
+const orbReduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+const orbKey = o => o.cfg.kind === 'mic' ? (vHolding ? 'on' : 'idle') : !S.rec ? 'idle' : S.paused ? 'paused' : 'on';
+const orbMoves = o => o.cv.clientWidth > 0 && (!o.still || o.key !== orbKey(o) || o.cv.width !== Math.round(o.cv.clientWidth * Math.min(3, window.devicePixelRatio || 1)));
 let orbT = 0;
+function orbNext(ms) { orbRaf = 1; clearTimeout(orbT); orbT = setTimeout(() => { if (document.hidden) return; if (ORBS.some(orbMoves)) orbRaf = requestAnimationFrame(orbLoop); else orbNext(400); }, ms); }
 function orbLoop(now) {
-  if (orbBusy(now)) orbRaf = requestAnimationFrame(orbLoop);
-  else { orbRaf = 1; clearTimeout(orbT); orbT = setTimeout(() => { if (!document.hidden) orbRaf = requestAnimationFrame(orbLoop); }, 70); }
-  if (now - orbLast < 30) return;
-  const dt = Math.min(.1, (now - orbLast) / 1000); orbLast = now;
-  const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+  const dt = Math.min(.1, Math.max(0, now - orbLast) / 1000), reduce = orbReduce(); orbLast = now;
   for (const o of ORBS) drawOrb(o, now, dt, reduce);
+  orbNext(!ORBS.some(orbMoves) ? 400 : orbBusy(now) ? 26 : 70);
 }
 function orbStart() { if (!orbRaf && ORBS.length) { orbLast = performance.now(); orbRaf = requestAnimationFrame(orbLoop); } }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(orbRaf); clearTimeout(orbT); orbRaf = 0; } else orbStart(); });
+function orbStop() { if (orbRaf > 1) cancelAnimationFrame(orbRaf); clearTimeout(orbT); orbRaf = 0; }
+addEventListener('click', () => { if (orbRaf === 1 && !document.hidden) orbNext(30); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) orbStop(); else orbStart(); });
 function navDotMove() {
   const d = $('#navDot'), b = $('nav button.sel'), n = $('#nav'); if (!d || !b) return;
   const r = b.getBoundingClientRect(), nr = n.getBoundingClientRect();
