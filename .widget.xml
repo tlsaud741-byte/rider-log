@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="d">{&quot;day&quot;:&quot;2026-12-22&quot;,&quot;gross&quot;:48600,&quot;cnt&quot;:12,&quot;distM&quot;:18300,&quot;ms&quot;:9000000,&quot;goalKm&quot;:30,&quot;goalWon&quot;:0,&quot;week&quot;:[52000,61000,38000,70500,44000,48600,0],&quot;list&quot;:[{&quot;p&quot;:&quot;쿠팡&quot;,&quot;c&quot;:7,&quot;a&quot;:29400},{&quot;p&quot;:&quot;배민&quot;,&quot;c&quot;:5,&quot;a&quot;:19200}]}</string>
+</map>
