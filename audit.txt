@@ -1,0 +1,21 @@
+안드로이드 13 · 화면 Physical size: 1080x2400
+이 가상 폰 부품 종류 x86_64
+배포판 설치: adb: failed to install /tmp/old.apk: Failure [INSTALL_FAILED_NO_MATCHING_ABIS: INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries, res=-113]  
+설치 new (versionName=56.403)
+CPU [옛 1] 운행 탭 켜 둠: 40.3%
+CPU [새 1] 운행 탭 켜 둠: 0.9%
+CPU [옛 2] 운행 탭 켜 둠: 50.7%
+CPU [새 2] 운행 탭 켜 둠: 1.5%
+[옛 1] 기록 중 true
+CPU [옛 1] 기록 + 운행 화면: 74.1%
+[새 1] 기록 중 true
+CPU [새 1] 기록 + 운행 화면: 27.3%
+[옛 2] 기록 중 true
+CPU [옛 2] 기록 + 운행 화면: 71.9%
+[새 2] 기록 중 true
+CPU [새 2] 기록 + 운행 화면: 29.0%
+[옛 3] 기록 중 true
+CPU [옛 3] 기록 + 운행 화면: 67.8%
+[새 3] 기록 중 true
+CPU [새 3] 기록 + 운행 화면: 27.2%
+끝
