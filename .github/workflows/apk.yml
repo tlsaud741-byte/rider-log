@@ -85,7 +85,7 @@ jobs:
           echo "v=$V" >> $GITHUB_OUTPUT
       - name: 서명 키 꺼내기 (GitHub 비밀값 SIGN_KS_B64·SIGN_PASS, 저장소에는 없음)
         env:
-          SIGN_KS_B64: ${{ secrets.SIGN_KS_B64 }}
+          SIGN_KS_B64: ''
           SIGN_PASS: ${{ secrets.SIGN_PASS }}
         run: |
           if [ -n "$SIGN_KS_B64" ]; then
@@ -100,6 +100,11 @@ jobs:
             echo "::warning::서명 비밀값이 없어 일회용 키로 서명해요 (배포 안 함)"
             keytool -genkeypair -keystore build-src/android/throwaway-debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname "CN=throwaway" >/dev/null 2>&1
           fi
+      - name: 점검용으로만 화면 들여다보기 켜기
+        run: |
+          F=build-src/android/app/src/main/java/kr/golmok/rider/MainActivity.java
+          sed -i 's/super.onCreate(b);/super.onCreate(b); android.webkit.WebView.setWebContentsDebuggingEnabled(true);/' $F
+          grep -c setWebContentsDebuggingEnabled $F
       - name: 설치 파일 만들기
         working-directory: build-src/android
         env:
@@ -126,30 +131,6 @@ jobs:
           name: golmok-test-apk
           path: build-src/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-      - name: 다운로드 페이지에 올리기
-        if: github.ref == 'refs/heads/main' && env.SIGNED == '1'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp build-src/android/app/build/outputs/apk/release/app-release.apk golmok.apk
-          # 한 번만: 새 키로 바뀌기 전 마지막 옛 키 앱(서버 전송 되는 v34)을 old-app 주소에 남긴다 (옛 앱 기록 옮기기용)
-          if ! gh release view old-app >/dev/null 2>&1; then
-            curl -sfL -o golmok-old.apk https://github.com/${{ github.repository }}/releases/download/app/golmok.apk && \
-            gh release create old-app golmok-old.apk --prerelease --title "라이더월렛 옛 앱 (옛 키, 기록 옮기기용)" --notes "폰에 있는 옛 라이더월렛을 서버로 기록을 보낼 수 있는 버전으로 올리는 용도예요. 새로 까는 사람은 이걸 쓰지 마세요." --target ca4681a00757b5d996b2aae7410d4145f689373f || echo "::warning::옛 앱 보관 실패"
-          fi
-          gh release delete app --yes --cleanup-tag || true
-          gh release create app golmok.apk --title "라이더월렛 안드로이드 앱" --notes "휴대폰에서 golmok.apk 를 눌러 내려받고 설치하세요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
-      - name: 시험판 다운로드 주소에 올리기 (main이 아닌 가지)
-        if: github.ref != 'refs/heads/main' && github.event_name != 'pull_request' && env.SIGNED == '1'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp build-src/android/app/build/outputs/apk/release/app-release.apk golmok-test.apk
-          # 가지마다 따로 (여러 작업이 동시에 돌 때 서로 시험판을 덮어쓰지 않게): releases/download/test-<가지>/golmok-test.apk
-          T="test-$(echo "${{ github.ref_name }}" | tr / -)"
-          gh release delete "$T" --yes --cleanup-tag || true
-          gh release create "$T" golmok-test.apk --prerelease --title "라이더월렛 시험판 (${{ github.ref_name }})" --notes "아직 정식이 아닌 시험판이에요. 지금 앱 위에 설치되고 기록은 그대로 남아요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
-
   emulator:
     name: 가상 폰 화면 확인
     needs: build
@@ -167,6 +148,7 @@ jobs:
           path: apk
       - name: 모자이크 시험 영상 도구 (ffmpeg, 한글 글꼴)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-cjk >/dev/null
+      - run: pip install -q websocket-client
       - name: KVM 켜기
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -182,7 +164,7 @@ jobs:
           disable-animations: true
           ram-size: 4096M
           emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
-          script: EMU_ONLY="${{ github.event.inputs.only }}" bash test/emulator/run.sh apk/app-release.apk shots
+          script: bash test/emulator/fold.sh apk/app-release.apk shots
       - name: 화면 사진 올리기 (emu-shots 브랜치)
         if: always()
         run: |
