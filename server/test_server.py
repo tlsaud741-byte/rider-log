@@ -159,6 +159,32 @@ class T(unittest.TestCase):
         s, j = req('PUT', '/v1/live/%s/n1/0002.json' % DEV2, {'pts': pts(t0, 10, lat0=37.6)}, key=KEY2)
         self.assertEqual(j.get('new'), 10)
 
+    def test_9_same_person(self):
+        """앱을 새로 깔아 번호가 바뀐 사람: 합치기 명령, 라이더 수, 옛 번호에서 지우기, 지금 번호에서 지우기, 되돌리기."""
+        me, old, mate = '%016x' % 0xb7e1, 'c0de' + '0' * 12, 'aaaa' + '1' * 12; me = 'b7e1' + me[4:]; keys = {me: 'm' * 40, old: 'o' * 40, mate: 'f' * 40}
+        for x in keys:                                       # 이 시험은 새 기기 등록 한도와 상관없게 등록부에 직접 적는다
+            with open(os.path.join(self.root, 'devices', x + '.key'), 'w') as f: f.write(__import__('hashlib').sha256(keys[x].encode()).hexdigest())
+        def go(*a): return subprocess.run([sys.executable, '-I', os.path.join(self.bin, 'roadpixel_server.py'), *a], env=dict(os.environ, RP_DATA=self.root), capture_output=True, text=True, timeout=30)
+        def fill(x, i): return req('PUT', '/v1/live/%s/n1/0001.json' % x, {'pts': pts(1767000000000 + i * 1000000, 40, lat0=37.58)}, key=keys[x])[1].get('new')
+        d = {'v': 1, 'lat': 37.58123, 'lon': 126.92345, 'dir': '', 'walkM': 40, 'lost': 0, 'n': 1, 'lostMin': 0, 'month': '2026-12'}
+        for i, x in enumerate(keys):
+            self.assertEqual(fill(x, i), 40); self.assertEqual(req('PUT', '/v1/doors/%s' % x, {'doors': [d]}, key=keys[x])[0], 200)
+        riders = lambda who, extra='': [x['riders'] for x in req('GET', '/v1/doors/%s?bbox=37.58,126.92,37.59,126.93%s' % (who, extra), key=keys[who])[1]['doors']]
+        self.assertEqual((riders(me), riders(me, '&me=1')), ([2], [3]))
+        self.assertNotEqual(go('--same', 'c9', 'b7e1').returncode, 0); self.assertNotEqual(go('--same', 'c0de', 'ffff').returncode, 0); self.assertFalse(os.path.exists(os.path.join(self.root, 'same.json')))
+        r = go('--same', 'c0de', 'b7e1'); self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotEqual(go('--same', 'b7e1', 'c0de').returncode, 0)          # 거꾸로 또 적어 돌고 도는 일은 막는다
+        self.assertEqual((riders(me), riders(me, '&me=1'), riders(mate)), ([1], [2], [1]))
+        self.assertEqual(go('--same-undo', 'c0de').returncode, 0); self.assertEqual(riders(me), [2]); self.assertEqual(go('--same', 'c0de', 'b7e1').returncode, 0)
+        at = lambda *p: os.path.exists(os.path.join(self.root, *p))
+        os.makedirs(os.path.join(self.root, 'processed', 'private', me), exist_ok=True); open(os.path.join(self.root, 'processed', 'private', me, 'visits.csv'), 'w').close()
+        self.assertEqual(req('DELETE', '/v1/me/%s' % old, key=keys[old])[0], 200)      # 옛 번호에서 지우면: 옛 기록과 그게 섞인 가공본만
+        self.assertEqual((at('live', old), at('live', me), at('processed', 'private', me, 'visits.csv')), (False, True, False)); self.assertEqual(json.load(open(os.path.join(self.root, 'same.json'))), {})
+        with open(os.path.join(self.root, 'devices', old + '.key'), 'w') as f: f.write(__import__('hashlib').sha256(keys[old].encode()).hexdigest())
+        self.assertEqual(fill(old, 1), 40); self.assertEqual(go('--same', 'c0de', 'b7e1').returncode, 0)
+        self.assertEqual(req('DELETE', '/v1/me/%s' % me, key=keys[me])[0], 200)        # 지금 번호에서 지우면: 그 사람 것 전부, 다른 사람 것은 그대로
+        self.assertEqual((at('live', old), at('live', me), at('doors', old + '.json'), at('devices', old + '.key'), at('live', mate)), (False, False, False, False, True))
+
     def test_7b_raw_two_formats_give_same_vib(self):
         """앱 v54 의 새 원본 모양(# raw2, 1초 100줄)도 예전 모양과 같은 1초 요약이 나온다."""
         import gzip, math, sys, tempfile

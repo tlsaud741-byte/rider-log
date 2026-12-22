@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(1, os.path.join(HERE, '..', 'tools'))
 import avprep, process as P
 DEV = '0123456789abcdef'
+OLD = 'fedcba9876543210'     # 같은 사람이 앱을 새로 깔기 전에 쓰던 번호
 T0 = 1797606000000      # 2026-12-19 00:00 (한국)
 LA, LO = 1 / 111320, 1 / (111320 * math.cos(math.radians(37.55)))
 
@@ -30,8 +31,8 @@ def ride(t, n, trip, R):
     return pts, bumps
 
 
-def put(root, ses, pts, bumps, step=60):
-    d = os.path.join(root, 'live', DEV, ses); os.makedirs(d, exist_ok=True)
+def put(root, ses, pts, bumps, step=60, dev=DEV):
+    d = os.path.join(root, 'live', dev, ses); os.makedirs(d, exist_ok=True)
     for k in range(0, len(pts), step):
         a, b = pts[k]['t'], pts[min(len(pts), k + step) - 1]['t']
         with open(os.path.join(d, '%04d.json' % (k // step + 1)), 'w') as f: json.dump(dict(pts=pts[k:k + step], bumps=[x for x in bumps if a <= x['t'] <= b]), f)
@@ -132,6 +133,49 @@ class T(unittest.TestCase):
         queue(); r = due(os.path.join(b, 'process.py')); self.assertEqual(r.returncode, 0, r.stderr); self.assertFalse(os.path.exists(mark)); self.assertTrue(os.path.exists(shareable(self.root)))
         queue(); due(slow); self.assertGreater(float(open(mark).read()), time.time() - 60)
         open(slow, 'w').write('raise SystemExit(3)'); queue(); self.assertEqual(due(slow).returncode, 1); self.assertGreater(float(open(mark).read()), time.time() - 60)
+
+    def test_one_person_two_numbers(self):
+        """앱을 새로 깔아 번호가 바뀐 사람: 합치면 처음부터 한 번호로 기록한 것과 똑같은 가공본이 나온다."""
+        R = random.Random(10); day = 86400000; whole = tempfile.mkdtemp(prefix='rp-one-'); self.addCleanup(shutil.rmtree, whole, True)
+        rides = [ride(T0 + d * day + h * 3600000, 1500, 1, R) for d, h in ((0, 9), (1, 9), (1, 15), (2, 9))]
+        for i, (pts, bumps) in enumerate(rides):                      # 한 번호로 다 기록했다면: 운행 번호가 1, 2, 3, 4
+            put(whole, 'n%d' % i, [dict(p, trip=i + 1) for p in pts], [dict(b, trip=i + 1) for b in bumps])
+        a, b, c, d = rides
+        put(self.root, 'n0', *a, dev=OLD); put(self.root, 'n1', *b, dev=OLD)      # 실제로는: 앞 이틀은 옛 번호, 같은 날 오후부터 새 번호. 운행 번호가 다시 1 이다
+        put(self.root, 'n0', *c)
+        t = lambda x: x['t'] // 60000 % 7 < 3                         # 마지막 운행은 조각이 두 번호에 나뉘어 올라왔다 (운행 번호도 다름)
+        put(self.root, 'n2', [dict(p, trip=3) for p in d[0] if t(p)], [dict(x, trip=3) for x in d[1] if t(x)], dev=OLD)
+        put(self.root, 'n1', [dict(p, trip=2) for p in d[0] if not t(p)], [dict(x, trip=2) for x in d[1] if not t(x)])
+        json.dump({OLD: DEV}, open(os.path.join(self.root, 'same.json'), 'w'))
+        os.makedirs(os.path.join(self.root, 'processed', 'private', OLD))
+        r = run(self.root); run(whole); one, two = layers(shareable(whole)), layers(shareable(self.root))
+        self.assertEqual((r['devices_joined'], r['dev_points'], r['days']), (2, 6000, 3)); self.assertGreater(len(one['road_cells_15m.csv'].split('\n')), 100)
+        for f in one: self.assertEqual(one[f], two[f], f)
+        self.assertEqual((os.listdir(os.path.join(self.root, 'processed', 'private')), len(os.listdir(os.path.join(self.root, 'processed', 'shareable')))), ([DEV], 1))
+
+    def test_two_numbers_at_the_same_time(self):
+        """두 번호가 같은 운행을 동시에 적었어도 지나간 횟수가 두 배가 되지 않는다."""
+        pts, bumps = ride(T0, 1500, 1, random.Random(11)); put(self.root, 'n0', pts, bumps); alone = run(self.root); a = layers(shareable(self.root))
+        put(self.root, 'n0', [dict(p, t=p['t'] + 137, trip=9) for p in pts], [dict(b, t=b['t'] + 137, trip=9) for b in bumps], dev=OLD)
+        json.dump({OLD: DEV}, open(os.path.join(self.root, 'same.json'), 'w')); r = run(self.root)
+        self.assertEqual((r['dev_points'], r['dev_bumps']), (alone['dev_points'], alone['dev_bumps'])); self.assertEqual(a, layers(shareable(self.root)))
+
+    def test_unclear_pairs_stay_apart(self):
+        """새 번호의 운행 하나에 옛 번호의 운행 둘이 걸치면 붙이지 않는다 (붙이면 가운데의 처음·끝이 안 빠진다)."""
+        pts, _ = ride(T0, 1500, 1, random.Random(12)); put(self.root, 'n0', pts[::50], [])
+        put(self.root, 'n0', [dict(p, trip=1) for p in pts[100:600]], [], dev=OLD); put(self.root, 'n1', [dict(p, trip=2) for p in pts[900:1400]], [], dev=OLD)
+        who = P.Person([P.Chunks(self.root, d) for d in (DEV, OLD)]); self.assertEqual({p['trip'] for p in who.points(who.days[0])}, {'1', '1:1', '1:2'})
+        self.assertEqual(len(who.points(who.days[0])), 1010)
+
+    def test_vib_is_compared_within_each_number(self):
+        """폰이 바뀌어 한쪽이 두 배로 흔들려 적혔어도, 상대 점수는 번호마다 자기 평소 값으로 나눈다."""
+        out = os.path.join(self.root, 'out'); os.makedirs(out); la, lo = avprep.cell_key(37.55, 126.92)[1]
+        open(os.path.join(out, 'road_cells_15m.csv'), 'w').write('la,lo\n%.6f,%.6f\n' % (la, lo))
+        for dev, v in ((DEV, 1.0), (OLD, 2.0)):
+            d = os.path.join(self.root, 'processed', 'vib', dev); os.makedirs(d)
+            with open(os.path.join(d, 'a.csv'), 'w') as f: f.write('t,trip,lat,lon,vrms,hrms,vmax,spd_kmh\n' + '%d,1,37.55,126.92,%.1f,0,0,20\n' % (T0, v) * 200)
+        self.assertEqual(P.vib_cells(self.root, [DEV, OLD], out), 1)
+        r = list(csv.DictReader(open(os.path.join(out, 'vib_cells.csv'))))[0]; self.assertEqual((r['n_sec'], float(r['rel_med']), float(r['rel_p90']), r['n_files']), ('400', 1.0, 1.0, '2'))
 
     def test_median_by_counting(self):
         import statistics

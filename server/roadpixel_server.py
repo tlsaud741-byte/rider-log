@@ -22,6 +22,7 @@ Caddy(https) 뒤에서 127.0.0.1:8080 으로 듣는다.
   이미 받은 기록이면(같은 기기든 다른 기기든) 저장하지 않는다. 새 기록이 하나도 없는 조각은 파일을 안 만든다.
 - 원본은 live/ clips/ (삭제 요청·2년 뒤 지움). 새 원본이 오면 그 기기를 가공 대기열(processed/queue)에 넣고,
   10분 조용하거나 1시간이 지나면 process.py(avprep) 가 돌아 processed/private/<기기>, processed/shareable/<익명> 을 만든다.
+- 같은 사람의 여러 번호: 앱을 새로 깔아 번호가 바뀌면 '--same <옛 번호> <지금 번호>' 로 적어 둔다(same.json). 가공, 입구 노트의 라이더 수, 삭제가 사람 단위로 된다.
 - 입구 노트: PUT/GET /v1/doors/<기기> (건물 입구 위치까지만, 정해진 숫자 칸만 저장 → 글자 칸이 없어 비밀번호가 들어갈 수 없다).
 """
 import hashlib, hmac, json, os, re, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time
@@ -230,6 +231,56 @@ def seed_index():
     sys.stderr.write('index seeded: %d 기록, 파일 %d개\n' % (n, len(files)))
 
 
+# ---------- 같은 사람의 여러 번호 ----------
+SAME_PATH = os.path.join(ROOT, 'same.json')      # {옛 번호: 지금 번호}
+
+
+def same_map():
+    try:
+        with open(SAME_PATH) as f: return {a: b for a, b in json.load(f).items() if DEV_RE.match(a) and DEV_RE.match(b)}
+    except (OSError, ValueError, AttributeError, TypeError): return {}
+
+
+def save_same(m):
+    with open(SAME_PATH + '.tmp', 'w') as f: json.dump(m, f)
+    os.replace(SAME_PATH + '.tmp', SAME_PATH)
+
+
+def owner(same, dev):
+    """이 번호를 쓰던 사람의 지금 번호"""
+    for _ in range(len(same)): dev = same.get(dev, dev)
+    return dev
+
+
+def older(same, dev):
+    """이 번호로 합쳐진 옛 번호 전부"""
+    out, todo = [], [dev]
+    while todo:
+        todo = [a for a, b in same.items() if b in todo and a != dev and a not in out]; out += todo
+    return out
+
+
+def same_command(args):
+    """--same <옛 번호> <지금 번호> : 한 사람으로 합치기 / --same-undo <옛 번호> : 되돌리기. 번호는 앞 네 글자만 적어도 된다. 원본은 옮기지 않아 언제든 되돌릴 수 있다."""
+    def find(x):
+        hit = [d for d in sorted(set(os.listdir(os.path.join(ROOT, 'live'))) | set(same_map())) if DEV_RE.match(d) and d.startswith(x)]
+        if len(x) < 4 or len(hit) != 1: sys.exit('%s 로 시작하는 번호가 %d개라서 아무것도 바꾸지 않았어요.' % (x, len(hit)))
+        return hit[0]
+    m = same_map()
+    if len(args) == 3 and args[0] == '--same':
+        old, cur = find(args[1]), find(args[2])
+        if old == owner(m, cur) or cur in older(m, old): sys.exit('%s 쪽이 이미 지금 번호로 되어 있어서 아무것도 바꾸지 않았어요.' % args[1])
+        m[old] = cur; save_same(m); again = [cur]; print('합침: %s… 의 기록을 %s… 와 한 사람으로 가공합니다.' % (old[:4], cur[:4]))
+    elif len(args) == 2 and args[0] == '--same-undo':
+        old = find(args[1])
+        if old not in m: sys.exit('%s 는 합쳐져 있지 않아요.' % args[1])
+        again = [old, owner(m, old)]; del m[old]; save_same(m); print('되돌림: %s… 를 다시 따로 가공합니다.' % old[:4])
+    else: sys.exit(same_command.__doc__)
+    for d in again:
+        enqueue(owner(m, d))
+        with open(os.path.join(queue_dir(), owner(m, d)), 'w') as f: f.write('1')      # 기다리지 않고 다음 차례(1분 안)에 가공
+
+
 # ---------- 원본 → 가공본 대기열 ----------
 def queue_dir():
     return os.path.join(ROOT, 'processed', 'queue')
@@ -266,7 +317,8 @@ def run_process(dev):
     try:
         r = subprocess.run([sys.executable, '-I', PROC_SCRIPT, ROOT, dev], capture_output=True, timeout=7200,
                            preexec_fn=lambda: os.nice(10))
-        sys.stderr.write('process %s: rc=%d %s\n' % (dev[:4] + '…', r.returncode, (r.stdout or r.stderr)[-200:].decode('utf-8', 'replace').replace('\n', ' ')))
+        said = ((r.stderr if r.returncode else b'') or r.stdout or r.stderr).decode('utf-8', 'replace').strip().split('\n')
+        sys.stderr.write('process %s: rc=%d %s\n' % (dev[:4] + '…', r.returncode, said[-1][-300:]))       # 마지막 줄만: '가공 끝: …' 또는 오류 이유
         return r.returncode == 0
     except Exception as e:
         sys.stderr.write('process %s: 실패 %s\n' % (dev[:4] + '…', e)); return False
@@ -339,8 +391,9 @@ def merge_doors(me, s, w, n, e, exclude_me=True):
     """다른 기기들의 노트를 약 6m 안끼리 한 입구로 합쳐 돌려준다."""
     G = 0.00006
     cells = {}
+    same = same_map(); me = owner(same, me)              # 라이더 수는 기기 수가 아니라 사람 수. 내 옛 번호의 노트도 내 것
     with DOORS_LK:
-        items = [(dv, d) for dv, ds in DOORS.items() if not (exclude_me and dv == me) for d in ds]
+        items = [(owner(same, dv), d) for dv, ds in DOORS.items() if not (exclude_me and owner(same, dv) == me) for d in ds]
     for dv, d in items:
         if s <= d['lat'] <= n and w <= d['lon'] <= e:
             cells.setdefault((int(d['lat'] / G), int(d['lon'] / G)), []).append((dv, d))
@@ -696,6 +749,17 @@ class H(BaseHTTPRequestHandler):
             return self.out(200, {'ok': True, 'deleted': 0})
         if self.auth(dev, may_register=False) != 'ok':
             note_fail(self.ip()); return self.out(403, {'error': 'auth'})
+        same = same_map(); mine, now = [dev] + older(same, dev), owner(same, dev)
+        cnt = sum(self.wipe(d) for d in mine)             # 같은 사람의 옛 번호 기록도 함께 지운다
+        if any(d in same for d in mine): save_same({a: b for a, b in same.items() if a not in mine})
+        if now not in mine:                               # 옛 번호에서 지웠으면, 그 기록이 섞인 지금 번호의 가공본도 지우고 남은 것으로 다시 만든다
+            shutil.rmtree(os.path.join(ROOT, 'processed', 'private', now), ignore_errors=True)
+            if not KEEP_SHAREABLE: shutil.rmtree(os.path.join(ROOT, 'processed', 'shareable', anon_id(now)), ignore_errors=True)
+            enqueue(now)
+        self.out(200, {'ok': True, 'deleted': cnt})
+
+    def wipe(self, dev):
+        """한 번호의 기록 전부 지우기 → 지운 파일 수"""
         cnt = 0
         for sub in ('live', 'clips', 'raw', os.path.join('processed', 'vib'), os.path.join('processed', 'cache')):
             p = os.path.join(ROOT, sub, dev)
@@ -717,7 +781,7 @@ class H(BaseHTTPRequestHandler):
             except sqlite3.Error: pass
         try: os.unlink(key_path(dev))
         except OSError: pass
-        self.out(200, {'ok': True, 'deleted': cnt})
+        return cnt
 
     def do_POST(self):
         if not self.gate(): return
@@ -728,6 +792,7 @@ if __name__ == '__main__':
     os.umask(0o077)
     if sys.argv[1:] == ['--process-due']:      # 따로 된 서비스가 1분마다 부른다
         sys.exit(0 if process_due() else 1)
+    if sys.argv[1:2] in (['--same'], ['--same-undo']): sys.exit(same_command(sys.argv[1:]))
     for s in ('live', 'clips', 'raw', 'devices', 'doors', 'processed'): os.makedirs(os.path.join(ROOT, s), exist_ok=True)
     seed_index(); load_doors()
     if WORKER: threading.Thread(target=worker, daemon=True).start()

@@ -15,6 +15,9 @@
 
 메모리: 원본 조각(json)은 새로 온 묶음만 읽어 작은 파일(processed/cache/<기기>/)로 바꿔 두고, 가공은 하루 치씩 읽는다.
 그래서 기록이 몇 달 쌓여도 한 번에 하루 치 점과 칸별 값만 메모리에 올라간다. 작은 파일은 언제든 지워도 원본에서 다시 만든다.
+
+같은 사람의 여러 번호: 앱을 새로 깔면 기기 번호가 바뀐다. same.json({"옛 번호": "지금 번호"})에 적힌 옛 번호의 기록은 지금 번호와 합쳐 한 사람으로
+가공한다 (roadpixel_server.py --same). 원본은 번호별로 그대로 둔다.
 """
 import csv, gzip, hashlib, json, math, os, resource, shutil, statistics, sys, tempfile, time
 from array import array
@@ -39,6 +42,20 @@ def anon_id(root, dev):
         fd = os.open(sp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'w') as f: f.write(os.urandom(16).hex())
     return hashlib.sha256((open(sp).read().strip() + ':' + dev).encode()).hexdigest()[:12]
+
+
+def same_map(root):
+    """{옛 번호: 지금 번호}. 파일이 없거나 깨졌으면 아무도 합치지 않는다."""
+    try:
+        with open(os.path.join(root, 'same.json')) as f: m = json.load(f)
+        return {str(a): str(b) for a, b in m.items()}
+    except (OSError, ValueError, AttributeError): return {}
+
+
+def owner(same, dev):
+    """이 번호를 쓰던 사람의 지금 번호 (여러 번 새로 깔았으면 끝까지 따라간다)"""
+    for _ in range(len(same)): dev = same.get(dev, dev)
+    return dev
 
 
 def num(v):
@@ -156,6 +173,47 @@ class Chunks:
     def bump_rows(self):
         """avprep 이 읽는 bumps.csv 한 줄과 같은 모양"""
         return [dict(zip(BUMP_COLS, [iso(t)] + self.bumps[(t, k)])) for t, k in sorted(self.bumps)]
+
+
+class Person:
+    """한 사람이 쓴 여러 번호의 Chunks 를 한 기기처럼 읽는다. parts 의 맨 앞이 지금 번호, 뒤는 옛 번호들.
+    - 운행 번호는 앱을 새로 깔면 1부터 다시 시작한다. 그대로 합치면 다른 운행 둘이 하나로 붙어 처음·끝 200m 가 덜 빠지므로, 옛 번호의 운행에는 앞에 '1:' 을 붙여 가른다.
+    - 한 운행의 조각이 두 번호에 나뉘어 있으면(옛 기록을 새 앱에서 이어 올린 경우: 시간이 겹치고 짝이 하나뿐) 한 운행으로 본다. 짝이 애매하면 가른다(더 많이 빠지는 쪽).
+    - 두 번호가 같은 때를 함께 적었으면 앞 번호의 것만 쓴다."""
+    def __init__(self, parts):
+        self.parts, self.days = parts, sorted({n for c in parts for n in c.days})
+        self.names, self.remade = {day_name(n): n for n in self.days}, sum(c.remade for c in parts)
+        self.label = [{} for _ in parts]                    # 번호마다 {(날, 운행): 합친 뒤 운행 이름}
+        for n in self.days:
+            known = {}                                      # 합친 뒤 운행 이름 → [처음, 끝]
+            for i, c in enumerate(parts):
+                if sum(n in x.days for x in parts) < 2: break
+                spans = {}
+                for p in c.points(n): spans.setdefault(p['trip'], [p['t'], p['t']])[1] = p['t']
+                pairs = [(tr, lb) for tr, (a, b) in spans.items() for lb, (x, y) in known.items() if a <= y and x <= b]
+                for tr, (a, b) in spans.items():
+                    mine = [lb for t, lb in pairs if t == tr]
+                    if len(mine) == 1 and sum(lb == mine[0] for _, lb in pairs) == 1:
+                        self.label[i][n, tr] = mine[0]; known[mine[0]] = [min(a, known[mine[0]][0]), max(b, known[mine[0]][1])]
+                    else: known[self.trip(i, n, tr)] = [a, b]
+        self.bumps = {}
+        for i, c in enumerate(parts):
+            had = {(t // 1000 + d, k) for t, k in self.bumps for d in (-1, 0, 1)}
+            for (t, k), row in c.bumps.items():
+                if (t // 1000, k) not in had: self.bumps[t, k] = [self.trip(i, day_of(t), row[0])] + row[1:]
+
+    def trip(self, i, n, tr):
+        return self.label[i].get((n, tr), '%d:%s' % (i, tr) if i else tr)
+
+    def points(self, day):
+        n, out, had = self.names.get(day) if isinstance(day, str) else day, [], set()
+        for i, c in enumerate(self.parts):
+            if n not in c.days: continue
+            new = [dict(p, trip=self.trip(i, n, p['trip'])) for p in c.points(n) if p['t'] // 1000 not in had]
+            had.update(p['t'] // 1000 for p in new); out += new
+        return sorted(out, key=lambda p: p['t'])
+
+    bump_rows = Chunks.bump_rows
 
 
 class Stands:
@@ -336,18 +394,18 @@ def vib_rel(v, kmh, base):
     return None if not ref else v / ref
 
 
-def vib_cells(root, dev, out_shareable):
-    """1초 요약 → 15m 칸별 수직 흔들림. 원래 값(중앙값·상위 10%)에 더해, 이 기기의 평소 흔들림(속도 구간별)으로 나눈 상대 점수를 같이 낸다. 핸들 거치 폰이 많이 지난 길이 거짓으로 나쁘게 나오지 않게 하려는 것. 이번에 만든 shareable 의 도로 칸(처음·끝·문 앞은 이미 뺀 상태)에 있는 칸만 낸다."""
+def vib_cells(root, devs, out_shareable):
+    """1초 요약 → 15m 칸별 수직 흔들림. 원래 값(중앙값·상위 10%)에 더해, 그 기기의 평소 흔들림(속도 구간별, 번호마다 따로)으로 나눈 상대 점수를 같이 낸다. 핸들 거치 폰이 많이 지난 길이 거짓으로 나쁘게 나오지 않게 하려는 것. 이번에 만든 shareable 의 도로 칸(처음·끝·문 앞은 이미 뺀 상태)에 있는 칸만 낸다."""
     import avprep
     keep = set()
     try:
         with open(os.path.join(out_shareable, 'road_cells_15m.csv'), encoding='utf-8-sig') as f:
             for r in csv.DictReader(f): keep.add((round(float(r['la']), 6), round(float(r['lo']), 6)))
     except OSError: return 0
-    cells = {}                                           # 칸 → [흔들림들, km/h들, 파일 수, 마지막 파일]
-    vd = os.path.join(root, 'processed', 'vib', dev)
-    if not os.path.isdir(vd): return 0
-    def seconds():
+    cells = {}                                           # 칸 → [흔들림들, km/h들, 파일 수, 마지막 파일, 몇 번째 번호의 값인지]
+    dirs = [d for d in (os.path.join(root, 'processed', 'vib', x) for x in devs) if os.path.isdir(d)]
+    if not dirs: return 0
+    def seconds(i, vd):
         for f in sorted(os.listdir(vd)):
             if not f.endswith('.csv'): continue
             with open(os.path.join(vd, f)) as fh:
@@ -359,16 +417,16 @@ def vib_cells(root, dev, out_shareable):
                     ctr = avprep.cell_key(la, lo)[1]
                     key = (round(ctr[0], 6), round(ctr[1], 6))
                     if key in keep:
-                        c = cells.setdefault(key, [array('d'), array('d'), 0, None])
+                        c = cells.setdefault(key, [array('d'), array('d'), 0, None, array('B')])
                         if len(c[0]) < 5000:
-                            c[0].append(v); c[1].append(math.nan if kmh is None else kmh)
-                            if c[3] != f: c[2] += 1; c[3] = f
+                            c[0].append(v); c[1].append(math.nan if kmh is None else kmh); c[4].append(i)
+                            if c[3] != (i, f): c[2] += 1; c[3] = (i, f)
                     if kmh is not None: yield v, kmh
-    base = vib_baseline(seconds())
+    base = [vib_baseline(seconds(i, d)) for i, d in enumerate(dirs)]
     rows = []
-    for (la, lo), (vs, ks, nf, _) in sorted(cells.items()):
+    for (la, lo), (vs, ks, nf, _, who) in sorted(cells.items()):
         v = sorted(vs)
-        rel = sorted(r for r in (vib_rel(x, k, base) for x, k in zip(vs, ks) if k == k) if r is not None)
+        rel = sorted(r for r in (vib_rel(x, k, base[i]) for x, k, i in zip(vs, ks, who) if k == k) if r is not None)
         rows.append([la, lo, len(v), round(statistics.median(v), 3), round(v[min(len(v) - 1, int(len(v) * 0.9))], 3),
                      round(statistics.median(rel), 3) if rel else '', round(rel[min(len(rel) - 1, int(len(rel) * 0.9))], 3) if rel else '', nf])
     with open(os.path.join(out_shareable, 'vib_cells.csv'), 'w', newline='', encoding='utf-8') as o:
@@ -378,13 +436,17 @@ def vib_cells(root, dev, out_shareable):
 
 def main(root, dev):
     import avprep
-    began = time.time()
-    src = Chunks(root, dev)
+    began, same = time.time(), same_map(root)
+    dev = owner(same, dev)                                  # 옛 번호로 불러도 그 사람의 지금 번호로 가공한다
+    olds = sorted(d for d in same if d != dev and owner(same, d) == dev)
+    parts = [Chunks(root, d) for d in [dev] + olds if os.path.isdir(os.path.join(root, 'live', d))] or [Chunks(root, dev)]
+    src = parts[0] if len(parts) == 1 else Person(parts)
     if not src.days:
         print('점이 없어서 가공 안 함'); return 0
     doors = []
-    try: doors = json.load(open(os.path.join(root, 'doors', dev + '.json')))
-    except Exception: pass
+    for d in [dev] + olds:
+        try: doors += json.load(open(os.path.join(root, 'doors', d + '.json')))
+        except Exception: pass
     st, n_pts = Stands(), 0
     for day in src.names:
         P = src.points(day); n_pts += len(P)
@@ -392,22 +454,25 @@ def main(root, dev):
     P = None
     with tempfile.TemporaryDirectory(prefix='rp-out-') as out:
         V, B, _ = avprep.once(visit_rows(st.done(), doors), src.bump_rows(), [])
-        nraw = raw_to_vib(root, dev, src)
+        nraw = sum(raw_to_vib(root, d, src) for d in [dev] + olds)
         try:
             avprep.build_days(out, list(src.names), src.points, V, B, [], {}, {})
         except SystemExit as e:
             print('가공 건너뜀:', e); return 0
-        ncell = vib_cells(root, dev, os.path.join(out, 'shareable'))
-        if not os.path.isdir(src.base):                     # 가공하는 사이 삭제 요청이 왔으면 아무것도 남기지 않는다
-            shutil.rmtree(src.dir, ignore_errors=True); shutil.rmtree(os.path.join(root, 'processed', 'vib', dev), ignore_errors=True)
+        ncell = vib_cells(root, [dev] + olds, os.path.join(out, 'shareable'))
+        gone = [c for c in parts if not os.path.isdir(c.base)]
+        if gone:                                            # 가공하는 사이 삭제 요청이 왔으면 아무것도 남기지 않는다
+            for c in gone: shutil.rmtree(c.dir, ignore_errors=True); shutil.rmtree(os.path.join(root, 'processed', 'vib', os.path.basename(c.base)), ignore_errors=True)
             print('원본이 지워져서 가공본을 만들지 않음'); return 0
-        run = {'vib_files_new': nraw, 'vib_cells': ncell, 'dev_points': n_pts, 'dev_bumps': len(src.bumps), 'doors_excluded_from': len(V), 'days': len(src.days),
+        run = {'vib_files_new': nraw, 'vib_cells': ncell, 'dev_points': n_pts, 'dev_bumps': len(src.bumps), 'doors_excluded_from': len(V), 'days': len(src.days), 'devices_joined': len(parts),
                'groups_reread': src.remade, 'seconds': round(time.time() - began, 1), 'peak_mb': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
                'at': datetime.now(KST).isoformat(timespec='seconds')}
         with open(os.path.join(out, 'private', 'run.json'), 'w') as f: json.dump(run, f)
         swap(os.path.join(out, 'private'), os.path.join(root, 'processed', 'private', dev))
         swap(os.path.join(out, 'shareable'), os.path.join(root, 'processed', 'shareable', anon_id(root, dev)))
-    print('가공 끝: 점 %d, 충격 %d, 문 후보 %d, 새로 읽은 묶음 %d, %.0f초, 최대 %dMB' % (n_pts, len(src.bumps), len(V), src.remade, run['seconds'], run['peak_mb']))
+        for d in olds:                                      # 합쳐졌으니 옛 번호 이름으로 따로 있던 가공본은 치운다 (원본은 그대로)
+            shutil.rmtree(os.path.join(root, 'processed', 'private', d), ignore_errors=True); shutil.rmtree(os.path.join(root, 'processed', 'shareable', anon_id(root, d)), ignore_errors=True)
+    print('가공 끝: 점 %d, 충격 %d, 문 후보 %d, 새로 읽은 묶음 %d, %.0f초, 최대 %dMB' % (n_pts, len(src.bumps), len(V), src.remade, run['seconds'], run['peak_mb']) + (', 번호 %d개를 한 사람으로 합침' % len(parts) if len(parts) > 1 else ''))
     return 0
 
 
