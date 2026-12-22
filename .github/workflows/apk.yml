@@ -105,6 +105,8 @@ jobs:
         env:
           APP_VER: ${{ steps.ver.outputs.v }}.${{ github.run_number }}
           RP_KS_PASS: ${{ secrets.SIGN_PASS }}
+          # 출시용은 실제 폰 부품만(용량 절반), 가상 폰에서 시험하는 판은 모두 넣음
+          RP_ABIS: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && 'arm64-v8a,armeabi-v7a' || '' }}
         run: gradle --no-daemon assembleRelease
       - name: 서명 키 파일 지우기
         if: always()

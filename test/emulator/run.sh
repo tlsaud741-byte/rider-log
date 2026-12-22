@@ -99,6 +99,16 @@ adb root >/dev/null 2>&1; sleep 2
 UID_=$(adb shell stat -c %u /data/data/$PKG 2>/dev/null | tr -d '\r')
 printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <boolean name=\"on\" value=\"true\" />\n</map>\n" > "$OUT/.ov.xml"
 adb shell am force-stop $PKG; sleep 1
+# 흔들림 원본(v54): 방금 기록한 파일이 새 모양이고 1초에 80줄 넘게 빠짐없이 적혔는지
+RAWF=$(adb shell "ls -t /sdcard/Android/data/$PKG/files/raw/sensor_raw_*.csv /data/media/0/Android/data/$PKG/files/raw/sensor_raw_*.csv 2>/dev/null" | head -1 | tr -d '\r')
+if [ -n "$RAWF" ]; then
+  adb exec-out cat "$RAWF" > "$OUT/.raw.csv"
+  RAWR=$(python3 -c "
+import sys; sys.path.insert(0, 'tools'); import orient
+r = orient.read_raw(sys.argv[1]); s = (r[-1][0] - r[0][0]) / 1000 if r else 0; g = max((b[0] - a[0] for a, b in zip(r, r[1:])), default=0)
+print(open(sys.argv[1]).read(6) == '# raw2' and s > 5 and len(r) / s > 80, '%d줄 %.0f초 1초 %.0f줄, 가장 긴 틈 %dms' % (len(r), s, len(r) / s if s else 0, g))" "$OUT/.raw.csv" 2>&1 | tail -1)
+  case "$RAWR" in True*) ok "흔들림 원본이 촘촘히 적힘 (${RAWR#True })";; *) bad "흔들림 원본 (${RAWR#False })";; esac; rm -f "$OUT/.raw.csv"
+else bad "흔들림 원본 파일이 없음"; fi
 adb push "$OUT/.ov.xml" /data/data/$PKG/shared_prefs/overlay.xml >/dev/null 2>&1
 adb shell chown $UID_:$UID_ /data/data/$PKG/shared_prefs/overlay.xml 2>/dev/null
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW deny 2>/dev/null
