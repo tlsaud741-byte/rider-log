@@ -210,23 +210,55 @@ def raw_to_vib(root, dev, pts):
             os.makedirs(vd, exist_ok=True)
             tmp = vp + '.tmp'
             with open(tmp, 'w', newline='') as o:
-                w = csv.writer(o); w.writerow(['t', 'trip', 'lat', 'lon', 'vrms', 'hrms', 'vmax'])
+                w = csv.writer(o); w.writerow(['t', 'trip', 'lat', 'lon', 'vrms', 'hrms', 'vmax', 'spd_kmh'])
                 for t, trip, vr, hr, vm in rows:
                     p = bysec.get(t // 1000) or bysec.get(t // 1000 + 1) or bysec.get(t // 1000 - 1)
-                    if p: w.writerow([t, trip, p['lat'], p['lon'], vr, hr, vm])
+                    if p:
+                        sp = num(p.get('spd'))
+                        w.writerow([t, trip, p['lat'], p['lon'], vr, hr, vm, '' if sp is None else round(sp * 3.6, 1)])
             os.replace(tmp, vp); done += 1
     return done
 
 
+VIB_BINS = [(5, 15), (15, 25), (25, 35), (35, 999)]   # 속도 구간(km/h). 같은 길도 빨리 가면 더 흔들리니 구간별로 따로 비교한다
+VIB_MIN_BASE = 150                                    # 기준값을 내려면 한 구간에 최소 이만큼의 초(秒)가 있어야 한다
+
+
+def vib_bin(kmh):
+    for i, (a, b) in enumerate(VIB_BINS):
+        if a <= kmh < b: return i
+    return None
+
+
+def vib_baseline(samples):
+    """samples: [(vrms, km/h)] → {구간번호: 중앙값, 'all': 전체 중앙값}. 이 기기·거치에서 '평소' 흔들림. 자료가 모자라면 None."""
+    by = {}
+    for v, k in samples:
+        b = vib_bin(k)
+        if b is not None: by.setdefault(b, []).append(v)
+    allv = [v for l in by.values() for v in l]
+    base = {'all': statistics.median(allv) if len(allv) >= VIB_MIN_BASE else None}
+    for b, l in by.items():
+        base[b] = statistics.median(l) if len(l) >= VIB_MIN_BASE else None
+    return base
+
+
+def vib_rel(v, kmh, base):
+    """흔들림을 평소 값으로 나눈 상대 점수(1.0 = 이 기기의 평소). 기준 없으면 None."""
+    b = vib_bin(kmh)
+    ref = base.get(b) or base.get('all')
+    return None if not ref else v / ref
+
+
 def vib_cells(root, dev, out_shareable):
-    """1초 요약 → 15m 칸별 수직 흔들림(중앙값·상위 10%). 이번에 만든 shareable 의 도로 칸(처음·끝·문 앞은 이미 뺀 상태)에 있는 칸만 낸다."""
+    """1초 요약 → 15m 칸별 수직 흔들림. 원래 값(중앙값·상위 10%)에 더해, 이 기기의 평소 흔들림(속도 구간별)으로 나눈 상대 점수를 같이 낸다. 핸들 거치 폰이 많이 지난 길이 거짓으로 나쁘게 나오지 않게 하려는 것. 이번에 만든 shareable 의 도로 칸(처음·끝·문 앞은 이미 뺀 상태)에 있는 칸만 낸다."""
     import avprep
     keep = set()
     try:
         with open(os.path.join(out_shareable, 'road_cells_15m.csv'), encoding='utf-8-sig') as f:
             for r in csv.DictReader(f): keep.add((round(float(r['la']), 6), round(float(r['lo']), 6)))
     except OSError: return 0
-    cells = {}
+    cells, allmov = {}, []
     vd = os.path.join(root, 'processed', 'vib', dev)
     if not os.path.isdir(vd): return 0
     for f in sorted(os.listdir(vd)):
@@ -235,17 +267,24 @@ def vib_cells(root, dev, out_shareable):
             for r in csv.DictReader(fh):
                 try: la, lo, v = float(r['lat']), float(r['lon']), float(r['vrms'])
                 except (ValueError, KeyError): continue
+                try: kmh = float(r.get('spd_kmh') or '')
+                except ValueError: kmh = None
+                if kmh is not None: allmov.append((v, kmh))
                 k, ctr = avprep.cell_key(la, lo)
                 key = (round(ctr[0], 6), round(ctr[1], 6))
                 if key in keep:
-                    l = cells.setdefault(key, []); 
-                    if len(l) < 5000: l.append(v)
+                    l = cells.setdefault(key, [])
+                    if len(l) < 5000: l.append((v, kmh, f))
+    base = vib_baseline(allmov)
     rows = []
-    for (la, lo), v in sorted(cells.items()):
-        v.sort()
-        rows.append([la, lo, len(v), round(statistics.median(v), 3), round(v[min(len(v) - 1, int(len(v) * 0.9))], 3)])
+    for (la, lo), items in sorted(cells.items()):
+        v = sorted(x[0] for x in items)
+        rel = sorted(r for r in (vib_rel(x[0], x[1], base) for x in items if x[1] is not None) if r is not None)
+        nf = len(set(x[2] for x in items))
+        rows.append([la, lo, len(v), round(statistics.median(v), 3), round(v[min(len(v) - 1, int(len(v) * 0.9))], 3),
+                     round(statistics.median(rel), 3) if rel else '', round(rel[min(len(rel) - 1, int(len(rel) * 0.9))], 3) if rel else '', nf])
     with open(os.path.join(out_shareable, 'vib_cells.csv'), 'w', newline='', encoding='utf-8') as o:
-        w = csv.writer(o); w.writerow(['la', 'lo', 'n_sec', 'vert_rms_med', 'vert_rms_p90']); w.writerows(rows)
+        w = csv.writer(o); w.writerow(['la', 'lo', 'n_sec', 'vert_rms_med', 'vert_rms_p90', 'rel_med', 'rel_p90', 'n_files']); w.writerows(rows)
     return len(rows)
 
 
