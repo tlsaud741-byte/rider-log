@@ -3492,7 +3492,7 @@ let orbLast = 0, orbRaf = 0;
 // 도는 공만 그린다: 말하는 중·바뀌는 중·막 만졌을 때의 기록 중에는 1초 30번, 아주 천천히 도는 쉬는 공은 1초 12번쯤.
 // 30초 넘게 안 만지면 쉬는 공은 멈추고, 기록 중 공은 5초마다 한 번씩만 돌아서 기록 중임을 알린다 (화면을 한 번 그릴 때마다 배터리를 쓴다).
 // 보이는 공이 모두 멈춰 있으면 아예 그리지 않고, 화면을 만지거나 상태가 바뀌면 다시 시작한다.
-const ORB_AWAKE = 30000;
+const ORB_AWAKE = localStorage.getItem('__awake') === '1' ? 1e12 : 30000;
 let orbTouched = performance.now();
 const orbAwake = now => Math.max(0, Math.min(1, (orbTouched + ORB_AWAKE + 1000 - now) / 1000)); // 1 = 돎, 마지막 1초 동안 서서히 0
 const ORB_BEAT = 5000, ORB_TURN = 1300;
