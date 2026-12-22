@@ -156,3 +156,15 @@ test('음성: 건수를 개·콜·번·회로 말해도 건으로 읽는다', ()
   assert.deepEqual(P('쿠팡 5번 5만원'), [['쿠팡이츠', 5, 50000, 0]]);
   assert.deepEqual(P('배민 열 개 1만 5천원'), [['배민', 10, 15000, 0]]);
 });
+
+test('급핸들의 축별 회전 값이 bumps.csv 로 나가고 다시 불러와도 남는다', () => {
+  const ev = { t: 1797940000000, trip: 1, kind: 'swerve', dps: 130.5, rra: 12.3, rrb: -45.6, rrg: 121.4, lat: 37.5, lon: 126.9, spd: 8 };
+  const base = { trips: [], pts: [], bumps: [ev], gaps: [], halts: [], decels: [], vmax: 0, visits: [], doors: null, raw: [], wl: [], wd: {}, inc: [], stops: [], drive: false, now: 0 };
+  const h = { iso: t => new Date(t + 9 * 3600e3).toISOString().replace('Z', '+09:00'), hzKind: b => b.kind, wxName: () => '' };
+  const files = R.exportFiles(base, h);
+  const [head, row] = files.find(f => f[0] === 'bumps.csv')[1].replace(/^\uFEFF/, '').trim().split(/\r?\n/).map(l => l.split(','));
+  const got = k => Number(row[head.indexOf(k)]);
+  assert.deepEqual([got('rra'), got('rrb'), got('rrg')], [12.3, -45.6, 121.4]);
+  const back = R.importRows(Object.fromEntries(files)).bumps[0];
+  assert.deepEqual([back.rra, back.rrb, back.rrg, back.dps], [12.3, -45.6, 121.4, 130.5]);
+});
