@@ -119,7 +119,8 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 58, APP_BUILD = 0;
+let bbAutoSkew = null, bbBusy = false; // bbAutoSkew: 블랙박스 시계를 직접 읽어 잰 차이(ms, 블랙박스 − 휴대폰). 못 읽었으면 null
+const APP_VER = 59, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -540,9 +541,22 @@ async function persistSkew() {
   const tr = trips.reduce((a, b) => a.t >= b.t ? a : b);
   await put('trips', { ...tr, bbSkewMs: bbSkewMem });
 }
+// 시차를 사람 말로: 67 → '1분 7초 빨라요'
+function skewText(sec) {
+  const a = Math.abs(sec), d = Math.floor(a / 86400), h = Math.floor(a / 3600) % 24, m = Math.floor(a / 60) % 60, x = a % 60;
+  const t = d ? d + '일' + (h ? ' ' + h + '시간' : '') : h ? h + '시간' + (m ? ' ' + m + '분' : '') : m ? m + '분' + (x ? ' ' + x + '초' : '') : x + '초';
+  return t + (sec > 0 ? ' 빨라요' : ' 느려요');
+}
+function bbSkew() { return bbAutoSkew != null ? bbAutoSkew : bbSkewMem; }
 function paintSkew() {
   const el = $('#bbSkewTxt');
   if (!el) return;
+  for (const b of ['#bbFast', '#bbSlow']) if ($(b)) $(b).hidden = bbAutoSkew != null; // 직접 읽었으면 손으로 맞출 일이 없다
+  if (bbAutoSkew != null) {
+    const sec = Math.round(bbAutoSkew / 1000);
+    el.textContent = Math.abs(sec) <= 2 ? '블랙박스 시계를 읽었어요. 휴대폰과 같아요.' : '블랙박스 시계를 읽어 맞췄어요. 휴대폰보다 ' + skewText(sec) + '.';
+    return;
+  }
   const min = Math.round(bbSkewMem / 60000);
   el.textContent = min === 0 ? '두 시계를 같은 시각으로 봐요.' : min > 0 ? '블랙박스 시계가 휴대폰보다 ' + min + '분 빨라요.' : '블랙박스 시계가 휴대폰보다 ' + Math.abs(min) + '분 느려요.';
 }
@@ -567,7 +581,7 @@ async function linkClips(events, saved, catalog) {
     // 잘라 받은 영상은 어느 위험 순간 것인지(ev) 알고 있다
     let clips = saved.filter(x => x.ev === ev.id).map(s => ({ name: s.name, folder: s.folder || 'Normal', path: s.path || '', bytes: s.bytes || 0, from: s.from, to: s.to }));
     if (!clips.length) {
-      const hit = GolmokHazard.clipsForEvents(catalog && catalog.length ? catalog : saved, [ev], bbSkewMem);
+      const hit = GolmokHazard.clipsForEvents(catalog && catalog.length ? catalog : saved, [ev], bbSkew());
       for (const h of hit) {
         const s = saved.find(x => x.name === h.name && (x.folder || 'Normal') === h.folder);
         if (s) clips.push({ name: h.name, folder: h.folder, path: s.path || '', bytes: s.bytes || 0 });
@@ -586,13 +600,14 @@ function showBbSteps(p) {
     const parsed = GolmokHazard.clipRanges(files);
     steps.push({ id: 'parse', title: '해석', ok: parsed.length > 0 || (p.ok && !files.length), detail: parsed.length ? '시각을 읽은 영상 ' + parsed.length + '개' : (p.ok && !files.length ? '블랙박스에 영상이 없어요' : '영상 이름에서 시각을 못 읽었어요') });
     steps.push({ id: 'sample', title: '파일 이름 예시', ok: parsed.length > 0, detail: parsed.slice(0, 5).map(f => f.folder + '/' + f.name).join('\n') || '없음' });
-    const clock = p.cameraXml ? { camera: p.cameraXml, source: '목록의 시각' } : GolmokHazard.cameraClock(p.raw || '', files);
-    const phone = typeof p.phone === 'number' ? p.phone : Date.now();
-    const cam = clock.camera == null ? '없음' : seoulClock(clock.camera);
-    let diff = '';
-    if (clock.camera != null) diff = '\n차이 약 ' + Math.round((clock.camera - phone) / 1000) + '초 (블랙박스 − 휴대폰)';
-    const nameNote = clock.source && clock.source.indexOf('파일 이름') === 0 ? '\n파일 이름은 그 조각의 시작 시각이에요.' : '';
-    steps.push({ id: 'clock', title: '시계', ok: clock.camera != null, detail: '휴대폰 ' + seoulClock(phone) + '\n블랙박스 ' + cam + ' · ' + clock.source + diff + nameNote });
+    if (typeof p.camNow === 'number' && typeof p.camSkewMs === 'number') {
+      const sec = Math.round(p.camSkewMs / 1000);
+      steps.push({ id: 'clock', title: '시계', ok: true, detail: '휴대폰 ' + seoulClock(p.phone) + '\n블랙박스 ' + seoulClock(p.camNow) + '\n' + (Math.abs(sec) <= 2 ? '두 시계가 같아요' : '블랙박스가 ' + skewText(sec) + '. 영상을 고를 때 알아서 맞춰요') });
+    } else {
+      // 목록의 시각은 파일이 시작한 때라 시계로 쓰지 않는다 (12/23: 방금 시작한 파일을 '67초 차이'로 잘못 보여 줌)
+      const newest = parsed.reduce((a, f) => !a || f.start > a.start ? f : a, null);
+      steps.push({ id: 'clock', title: '시계', ok: true, detail: '블랙박스 시계는 못 읽었어요. 휴대폰과 같다고 봐요.' + (newest ? '\n가장 최근 영상 시작 ' + seoulClock(newest.start) : '') + (p.clockLog ? '\n' + p.clockLog : '') });
+    }
   }
   const bad = steps.find(s => !s.ok);
   const head = bad ? '<p class="bbStep"><span class="bad">여기서 멈췄어요</span> ' + esc(bad.title) + '</p>' : '';
@@ -600,33 +615,61 @@ function showBbSteps(p) {
     + (p.raw ? '<pre class="bbRaw">' + esc(p.raw) + '</pre>' : '')
     + '<p class="mut">블랙박스 칩 회사별 연결 방식을 차례로 시도해 맞는 것을 써요. 이 테스트는 파일을 받거나 지우지 않아요.</p>';
 }
+/* 연결·받기를 뒤에서 돌리고 끝날 때까지 물어본다 (받는 몇 분 동안 화면이 멈추지 않게). 옛 앱이면 예전처럼 그 자리에서 */
+async function bbJob(kind, arg, onStep) {
+  if (!Android.blackboxJob) return JSON.parse(kind === 'pull' ? Android.blackboxPull(arg) : Android.blackboxBeginP ? Android.blackboxBeginP(arg) : Android.blackboxBegin());
+  if (!Android.blackboxJob(kind, arg)) throw new Error('busy');
+  for (let miss = 0; miss < 5;) {
+    await new Promise(r => setTimeout(r, 400));
+    const t = Android.blackboxJobState();
+    if (!t) { miss++; continue; }
+    const j = JSON.parse(t);
+    if (!j.run) return j;
+    if (onStep) onStep(j);
+  }
+  throw new Error('no result');
+}
+const BB_MAX_EVENTS = 3; // 하루에 영상을 가져올 위험 순간 (사고 의심 → 급제동 → 급핸들, 센 것부터)
+// download: 위험 순간 영상까지 받기. test: true = 가상 폰 시험, 'try' = '30초만 받아 보기'
 async function withBlackbox(download, events, day, test) {
+  if (bbBusy) { toast('블랙박스 일을 하고 있어요. 끝나면 다시 눌러 주세요.', 4000); return null; }
+  bbBusy = true;
+  try { return await withBlackbox1(download, events, day, test); } finally { bbBusy = false; }
+}
+async function withBlackbox1(download, events, day, test) {
+  if (download && !test) {
+    events = GolmokHazard.topEvents(events, BB_MAX_EVENTS);
+    if (!events.length) { toast('영상으로 받을 위험 순간이 없어요.', 4000); return null; }
+  }
   if (S.rec || nstat().rec) { toast('기록 중에는 블랙박스에 연결하지 않아요.', 5000); return null; }
-  show('data');
+  show('data', 'bb');
   const box = $('#bbSteps');
   if (box) box.textContent = '확인하는 중… 휴대폰 안내가 뜨면 허용해 주세요.';
   toast('블랙박스 연결을 확인해요. 안내가 뜨면 허용해 주세요.', 6000);
   await new Promise(r => setTimeout(r, 40));
   let begun;
-  try { const bp = ($('#bbPass') && $('#bbPass').value || '').trim(); begun = JSON.parse(Android.blackboxBeginP ? Android.blackboxBeginP(bp) : Android.blackboxBegin()); }
+  try { const bp = ($('#bbPass') && $('#bbPass').value || '').trim(); begun = await bbJob('begin', bp); }
   catch (e) { begun = { ok: false, steps: [{ id: 'connect', title: '연결', ok: false, detail: '연결을 시작하지 못했어요.' }], files: [], raw: '' }; }
+  if (begun.ok) bbAutoSkew = typeof begun.camSkewMs === 'number' ? begun.camSkewMs : null;
   showBbSteps(begun);
+  if ($('#bbTry')) $('#bbTry').hidden = !(begun.ok && (begun.files || []).length);
   // 결과 카드가 자료 탭 아래쪽에 있어서, 끝나면 바로 보이게 내려 준다
   try { const c = $('#bbCard'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); } catch (e) { }
   try {
     const failDay = day || today();
     if (!begun.ok) {
-      if (download) await patchTrip({ bbFail: true, bbDone: false, bbFailDay: failDay });
+      if (download && !test) await patchTrip({ bbFail: true, bbDone: false, bbFailDay: failDay });
       return begun;
     }
     if (!download) return begun;
+    if (test === 'try') return await bbTryOne(begun);
     if (test) {
       // 가상 폰 시험: 목록의 첫 영상 시작 20초 뒤를 위험 순간으로 친다 (기록은 건드리지 않음)
       const r = GolmokHazard.clipRanges(begun.files || [])[0];
-      events = r ? [{ id: null, t: r.start + 20000 - (bbSkewMem || 0) }] : [];
+      events = r ? [{ id: null, t: r.start + 20000 - (bbSkew() || 0) }] : [];
     }
     // 위험 순간 앞뒤 15초가 걸치는 파일만 (경계면 앞뒤 두 파일), 자르기는 폰에서
-    const files = GolmokHazard.clipCutsForEvents(begun.files || [], events || [], bbSkewMem, 15000);
+    const files = GolmokHazard.clipCutsForEvents(begun.files || [], events, bbSkew(), 15000);
     if (!files.length) {
       toast('그 시각의 영상 파일이 목록에 없어요.', 5000);
       if (!test) await patchTrip({ bbFail: true, bbDone: false, bbFailDay: failDay });
@@ -634,8 +677,9 @@ async function withBlackbox(download, events, day, test) {
     }
     await new Promise(r => setTimeout(r, 30));
     let pulled;
-    try { pulled = JSON.parse(Android.blackboxPull(JSON.stringify(files.map(f => ({ name: f.name, folder: f.folder, src: f.src || '', ev: f.ev, from: f.from, to: f.to }))))); }
+    try { pulled = await bbJob('pull', JSON.stringify(files.map(f => ({ name: f.name, folder: f.folder, src: f.src || '', ev: f.ev, from: f.from, to: f.to }))), bbProgress); }
     catch (e) { pulled = { ok: false, saved: [], error: '받기 실패' }; }
+    bbProgress(null);
     if (test) { toast('시험: ' + (pulled.saved || []).length + '개 잘라 받음', 6000); return begun; }
     if (pulled.saved && pulled.saved.length) await linkClips(events, pulled.saved, begun.files || []);
     if (!pulled.ok) {
@@ -657,26 +701,51 @@ async function withBlackbox(download, events, day, test) {
     }
   }
 }
+function bbProgress(j) {
+  const el = $('#bbProg');
+  if (!el) return;
+  el.hidden = !j;
+  if (j) el.textContent = '영상 받는 중 ' + (j.total ? Math.min(j.done + 1, j.total) + '/' + j.total + ' · ' : '') + Math.round((j.bytes || 0) / 1e6) + 'MB\n끝날 때까지 블랙박스를 켜 두고 폰을 가까이 두세요.';
+}
+/* '30초만 받아 보기': 운행 없이 받기·자르기가 되는지 본다. 다 찍힌 가장 최근 파일의 가운데 30초를 받아 확인만 하고 지운다 */
+async function bbTryOne(begun) {
+  const c = GolmokHazard.tryCut(begun.files || []);
+  const box = $('#bbSteps');
+  const line = (ok, detail, shot) => { if (box) box.insertAdjacentHTML('afterbegin', '<div class="bbStep"><span class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? '됨' : '실패') + '</span> 30초 받아 보기<div class="mut">' + esc(detail).replace(/\n/g, '<br>') + '</div>' + (shot && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(shot) ? '<img class="bbShot" alt="받은 영상의 한 장면" src="' + shot + '">' : '') + '</div>'); };
+  if (!c) { line(false, '받아 볼 영상이 없어요.'); return begun; }
+  let p;
+  try { p = await bbJob('pull', JSON.stringify([{ name: c.name, folder: c.folder, src: c.src || '', from: c.from, to: c.to, test: true }]), bbProgress); }
+  catch (e) { p = { ok: false, saved: [], error: '받기 실패' }; }
+  bbProgress(null);
+  const s = (p.saved || [])[0], mb = n => Math.round((n || 0) / 1e5) / 10 + 'MB';
+  const good = !!(s && s.durMs > 5000 && s.shot);
+  const sec = s && s.ms ? s.ms / 1000 : 0;
+  line(good, (s ? c.name + '\n' + Math.round((s.durMs || 0) / 1000) + '초 영상 · ' + (s.w || '?') + '×' + (s.h || '?') + '\n' + mb(s.got) + ' 받음 · ' + Math.round(sec) + '초 걸림' + (sec > 0 ? ' (1초에 ' + mb(s.got / sec) + ')' : '') + '\n' + (s.part ? '필요한 부분만 받았어요' : '파일을 통째로 받았어요') : (p.error || '못 받았어요') + '\n' + c.name)
+    + ((p.log || []).length ? '\n' + p.log.join('\n') : ''), s && s.shot);
+  return begun;
+}
 async function maybeOfferBlackbox(day) {
   if (!NATIVE || !window.Android || !Android.blackboxBegin) return;
   if (S.rec) return;
   const k = day || today();
   const [bumps, trips] = await Promise.all([dayRange('bumps', k), range('trips')]);
-  if (!GolmokHazard.shouldOfferClips(true, S.rec, bumps.length, GolmokHazard.askedOnDay(trips, k))) return;
   const known = bbKnown();
+  // 노면 충격은 세지 않는다. 기억한 블랙박스면 두 번째 운행 뒤에도, 아직 영상이 없는 순간이 있을 때만 다시 붙는다
+  const top = GolmokHazard.topEvents(bumps, BB_MAX_EVENTS).filter(b => !(b.clips && b.clips.length));
+  if (!GolmokHazard.shouldOfferClips(true, S.rec, top.length, !known && GolmokHazard.askedOnDay(trips, k))) return;
   if (known) {
     // 전에 한 번 붙었던 내 블랙박스: 묻지 않고 알아서 붙어 위험 순간 영상만 가져온다
     await patchTrip({ bbAsked: k });
-    toast('블랙박스(' + known + ')에 알아서 붙어 위험 순간 영상을 가져와요.', 6000);
+    toast('블랙박스(' + known + ')에 알아서 붙어 위험했던 순간 ' + top.length + '개 영상을 가져와요.', 6000);
   } else {
     // 처음 한 번만: 비밀번호를 받고 붙는다. 성공하면 다음부터는 묻지 않는다.
-    const pass = await askText('블랙박스 처음 연결', GolmokHazard.offerLine(k, bumps.length, today()) + '\n\n[블랙박스 영상 동의] 운행을 끝낸 뒤 블랙박스 와이파이에 잠깐 붙어 위험 순간 앞뒤 약 15초 영상만 받아요. 읽는 동안 블랙박스 녹화가 잠깐 멈출 수 있고, 끝나면 다시 켜요. 영상은 이 폰에서 얼굴·번호판을 모자이크하고 원본은 이 폰에만 남아요 (개인정보 처리방침 9번).\n\n동의하면 블랙박스 와이파이 비밀번호를 한 번만 넣어 주세요. 다음 화면에서 블랙박스 와이파이를 고르면, 다음부터는 기록을 끝내면 알아서 붙어요.', '동의하고 연결', '다음에', '비밀번호 (없으면 비워 두세요)');
+    const pass = await askText('블랙박스 처음 연결', GolmokHazard.offerLine(k, top.length, today()) + '\n\n앞뒤 15초씩만 받아요. 얼굴·번호판은 가리고, 원본은 이 폰에만 남아요. 받는 동안 블랙박스 녹화가 잠깐 멈출 수 있어요. (개인정보 처리방침 9번)', '동의하고 연결', '다음에', '블랙박스 와이파이 비밀번호');
     await patchTrip({ bbAsked: k });
     if (pass == null) return;
     if ($('#bbPass')) $('#bbPass').value = pass;
   }
   if (S.rec || nstat().rec) { toast('기록 중에는 블랙박스에 연결하지 않아요.', 5000); return; }
-  await withBlackbox(true, bumps, k);
+  await withBlackbox(true, top, k);
 }
 function bbKnown() { try { return NATIVE && Android.blackboxKnown ? (Android.blackboxKnown() || '') : ''; } catch (e) { return ''; } }
 async function paintBbExtra() {
@@ -2493,14 +2562,20 @@ if ($('#bbTest')) $('#bbTest').onclick = async () => {
   $('#bbSteps').textContent = '확인하는 중… 휴대폰 안내가 뜨면 허용해 주세요.';
   try { await withBlackbox(false); } finally { $('#bbTest').disabled = false; }
 };
+window.bbTryFromIntent = () => { show('data', 'bb'); const b = $('#bbTry'); if (b && !b.disabled) b.click(); };
+if ($('#bbTry')) $('#bbTry').onclick = async () => {
+  $('#bbTry').disabled = true;
+  try { await withBlackbox(true, [], null, 'try'); } finally { $('#bbTry').disabled = false; }
+};
 if ($('#bbRetry')) $('#bbRetry').onclick = async () => {
   const days = GolmokHazard.failedRetryDays(await range('trips'));
   if (!days.length) { toast('다시 가져올 위험 순간이 없어요.'); return; }
   $('#bbRetry').disabled = true;
   try {
     for (const day of days) {
-      const bumps = await dayRange('bumps', day);
-      if (bumps.length) await withBlackbox(true, bumps, day);
+      const top = GolmokHazard.topEvents(await dayRange('bumps', day), BB_MAX_EVENTS);
+      if (top.length) await withBlackbox(true, top, day);
+      else await patchTrip({ bbFail: false, bbDone: true, bbFailDay: day }); // 노면 충격만 있던 날은 받을 영상이 없다
     }
   } finally { $('#bbRetry').disabled = false; }
 };
@@ -3304,7 +3379,7 @@ setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNo
 
 /* 설정 안쪽 화면의 줄 버튼에 왼쪽 그림 붙이기 */
 {
-  const RI = { exMake: 'download', exDrive: 'cloud-up', exShare: 'share', bbTest: 'signal', bbFast: 'minus', bbSlow: 'plus', bbRetry: 'check', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgRawBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', cgErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash', brag2: 'image' };
+  const RI = { exMake: 'download', exDrive: 'cloud-up', exShare: 'share', bbTest: 'signal', bbTry: 'film', bbFast: 'minus', bbSlow: 'plus', bbRetry: 'check', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgRawBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', cgErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash', brag2: 'image' };
   for (const [id, n] of Object.entries(RI)) { const b = document.getElementById(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', IC(n)); }
 }
 /* ---------- 시작 ---------- */

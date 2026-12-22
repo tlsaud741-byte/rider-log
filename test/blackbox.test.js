@@ -13,10 +13,11 @@ test('가짜 블랙박스 서버로 BlackboxHttp 시험', { timeout: 120000 }, t
   const rel = 'android/app/src/main/java/kr/golmok/rider/BlackboxHttp.java';
   const rel2 = 'android/app/src/main/java/kr/golmok/rider/BlackboxProto.java';
   const rel3 = 'android/app/src/main/java/kr/golmok/rider/AmbaTcp.java';
-  execFileSync('tar', ['xzf', path.join(root, 'android.tar.gz'), '-C', tmp, rel, rel2, rel3]);
+  const rel4 = 'android/app/src/main/java/kr/golmok/rider/TsCut.java';
+  execFileSync('tar', ['xzf', path.join(root, 'android.tar.gz'), '-C', tmp, rel, rel2, rel3, rel4]);
   const out = path.join(tmp, 'out'); fs.mkdirSync(out);
   const env = { ...process.env, JAVA_TOOL_OPTIONS: '', _JAVA_OPTIONS: '' };
-  execFileSync('javac', ['-encoding', 'UTF-8', '-d', out, path.join(tmp, rel), path.join(tmp, rel2), path.join(tmp, rel3), path.join(__dirname, 'java', 'BlackboxHttpTest.java')], { env });
+  execFileSync('javac', ['-encoding', 'UTF-8', '-d', out, path.join(tmp, rel), path.join(tmp, rel2), path.join(tmp, rel3), path.join(tmp, rel4), path.join(__dirname, 'java', 'BlackboxHttpTest.java')], { env });
   const r = spawnSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', out, 'kr.golmok.rider.BlackboxHttpTest'], { encoding: 'utf8', env, timeout: 100000 });
   assert.equal(r.status, 0, r.stdout.split('\n').filter(l => l.startsWith('FAIL')).join('\n') || r.stderr);
   assert.ok((r.stdout.match(/PASS/g) || []).length >= 18, r.stdout);
@@ -38,7 +39,7 @@ test('Blackbox.java 는 BlackboxHttp 를 통해서만 주소를 열고, 없는 �
 test('칩 회사별 가짜 블랙박스(AIT·노바텍·하이실리콘·이지·블랙뷰·앰바렐라 7878·앰바렐라 웹)로 차례로 두드려 보기 시험', { timeout: 120000 }, t => {
   if (spawnSync('javac', ['-version']).error) return t.skip('javac 없음');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bbproto-'));
-  const rels = ['BlackboxHttp', 'BlackboxProto', 'AmbaTcp'].map(n => 'android/app/src/main/java/kr/golmok/rider/' + n + '.java');
+  const rels = ['BlackboxHttp', 'BlackboxProto', 'AmbaTcp', 'TsCut'].map(n => 'android/app/src/main/java/kr/golmok/rider/' + n + '.java');
   execFileSync('tar', ['xzf', path.join(root, 'android.tar.gz'), '-C', tmp, ...rels]);
   const out = path.join(tmp, 'out'); fs.mkdirSync(out);
   const env = { ...process.env, JAVA_TOOL_OPTIONS: '', _JAVA_OPTIONS: '' };

@@ -138,14 +138,6 @@ test('clip match uses filename time in Korea and the phone-to-camera skew', () =
 
   assert.deepEqual(Array.from(H.clipsForEvents(files, [{ t: start - 60000 }], 60000), c => c.name).sort(), ['GSR_261208-120000F.TS', 'REC_261208-120000F.TS', 'REC_261208-120000R.TS']);
   assert.equal(H.clipsForEvents(files, [{ t: start + 30000 }], -120000).length, 0);
-
-  const raw = '<LIST><time>2026-12-08 12:00:30</time></LIST>';
-  const clock = H.cameraClock(raw, files);
-  assert.equal(clock.camera, start + 30000);
-  assert.equal(clock.source, '목록의 시각');
-  const fromName = H.cameraClock('no clock', [{ name: 'REC_261208-120100F.TS', folder: 'Normal' }]);
-  assert.equal(fromName.camera, start + 60000);
-  assert.match(fromName.source, /REC_261208-120100F\.TS/);
 });
 
 test('storage names and the signing key stay put', () => {
@@ -247,7 +239,7 @@ test('startup close of an open trip offers the clip prompt once', () => {
 });
 
 test('recovery prompt names the hazard day and a no marks only that day', () => {
-  assert.equal(H.offerLine('2026-12-07', 2, '2026-12-08'), '12월 7일 위험 순간 2개 블랙박스에서 가져올까요?');
+  assert.equal(H.offerLine('2026-12-07', 2, '2026-12-08'), '12월 7일 위험했던 순간 2개, 블랙박스 영상을 가져올까요?');
   assert.equal(H.offerLine('2026-12-08', 3, '2026-12-08').indexOf('오늘'), 0);
   assert.equal(H.offerLine('2026-12-07', 2, '2026-12-08').indexOf('오늘'), -1);
 

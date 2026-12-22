@@ -122,6 +122,7 @@ textarea{min-height:88px}
 .bbStep{padding:12px 0;border-top:1px solid var(--line);font-size:18px;font-weight:800}
 .bbStep .ok{color:var(--lime)}
 .bbStep .bad{color:#FF8D90}
+.bbShot{display:block;width:100%;max-width:480px;border-radius:12px;margin-top:10px}
 .bbRaw{white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto;background:#12141A;border-radius:14px;padding:12px;font-size:14px;line-height:1.45;color:#C8CDD4}
 #bbSkewTxt{font-size:20px;font-weight:800;color:var(--ink);line-height:1.35}
 .list .amt{margin-left:auto;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -973,6 +974,9 @@ label.swLbl{margin:0}
 #chkMap:empty~*{display:none!important}
 .sub:empty{display:none}
 .swRow .swLbl{color:var(--ink);font-size:16px}
+#askSheet .in{display:flex;flex-direction:column;overflow:hidden}
+#askSheet .in>*{flex:none}
+#askB{flex:0 1 auto!important;min-height:3em;overflow:auto} /* 글이 길면 글만 밀리고 아래 단추는 늘 보인다 */
 #askB.plainB{font-size:14px!important;font-weight:400!important;color:var(--mut)!important}
 header{background:#090B13!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* v5: 실제 폰 점검 */
@@ -1354,10 +1358,12 @@ body.is-paused .recHint{color:var(--mut)}
 
  <div class="dg app-only" data-g="bb" id="bbCard">
   <h2 class="pt">블랙박스</h2>
-  <p class="sub">기록을 끝낸 뒤에만 연결해요. <button type="button" class="qm" data-h="위험 순간 앞뒤 약 15초만 받아 이 폰에서 잘라 남기고, 읽는 동안 멈춘 블랙박스 녹화는 끝나면 다시 켜요. 연결 테스트는 목록만 보고, 파일을 받거나 지우지 않아요.">?</button> <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#blackbox" target="_blank" rel="noopener">처리방침</a></p>
+  <p class="sub">기록을 끝낸 뒤에만 연결해요. <button type="button" class="qm" data-h="사고 의심·급제동·급핸들 가운데 가장 위험했던 순간을 하루 3개까지, 앞뒤 약 15초만 받아 이 폰에 남기고, 읽는 동안 멈춘 블랙박스 녹화는 끝나면 다시 켜요. 연결 테스트는 목록만 보고, 파일을 받거나 지우지 않아요.">?</button> <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#blackbox" target="_blank" rel="noopener">처리방침</a></p>
   <label for="bbPass">블랙박스 와이파이 비밀번호 (폰이 이미 붙어 있으면 비워도 돼요)</label>
   <input id="bbPass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 12345678">
   <button class="pri full bigBtn" id="bbTest" type="button">블랙박스 연결하기</button>
+  <p class="sub" id="bbProg" style="white-space:pre-line" hidden></p>
+  <button class="full bigBtn" id="bbTry" type="button" hidden>30초만 받아 보기 (시험)</button>
   <div id="bbSteps"></div>
   <p id="bbSkewTxt">두 시계를 같은 시각으로 봐요.</p>
   <button class="full bigBtn" id="bbFast" type="button">블랙박스가 1분 빨라요</button>

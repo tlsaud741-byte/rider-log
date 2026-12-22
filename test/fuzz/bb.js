@@ -37,9 +37,13 @@ function check(seed) {
     if (new Set(have).size !== have.length) E('같은 영상이 두 번 뽑힘');
     for (const w of want) if (!have.includes(w)) E('위험 순간이 든 영상을 놓침 ' + w);
     for (const h of have) if (!want.has(h)) E('위험 순간이 없는 영상을 뽑음 ' + h);
-    // 4) 카메라 시계
-    const raws = [null, undefined, '', '<time>2026-12-12 10:00:00</time>', '<date>2026-13-45 99:99:99</date>', '<x>2026-12-12T10:00:00', R.pick(['a', 'b']).repeat(R.int(0, 5000))];
-    for (const raw of raws) { const c = H.cameraClock(raw, files); if (c.camera != null && !Number.isFinite(c.camera)) E('카메라 시각이 숫자가 아님'); if (/2026-13-45/.test(String(raw)) && c.source === '목록의 시각') E('없는 날짜(13월 45일)를 카메라 시각으로 믿음'); }
+    // 4) 영상으로 받을 순간: 많아야 3개, 노면 충격은 없음, 30초 안에 둘 없음, 더 센 종류를 두고 약한 종류를 뽑지 않음
+    const mixed = events.map(e => ({ ...e, kind: R.pick(['bump', 'bump', 'brake', 'swerve', 'crash', undefined, 'constructor']), ms2: R.pick([null, NaN, 22, 40]), dps: R.pick([undefined, 120, 200]), decel: R.pick([undefined, 5, 9]) }));
+    const top = H.topEvents(mixed.concat([null, { kind: 'crash' }, { kind: 'brake', t: NaN }]), 3), rank = ['crash', 'brake', 'swerve'];
+    if (top.length > 3 || top.some(e => !rank.includes(e.kind))) E('영상으로 받을 순간이 3개를 넘거나 충격이 섞임');
+    for (const x of top) for (const y of top) if (x !== y && Math.abs(x.t - y.t) < 30000) E('30초 안의 두 순간을 따로 뽑음');
+    if (mixed.some(e => e.kind === 'crash' && Number.isFinite(e.t)) && !top.some(e => e.kind === 'crash')) E('사고 의심을 두고 다른 것을 뽑음');
+    const one = H.tryCut(files); if (one && !(one.to - one.from === 30000 && one.from >= 0 && files.some(f => f && f.name === one.name))) E('시험 구간이 이상함 ' + JSON.stringify(one));
     // 5) '이미 물어봄' 기록
     let prev = R.pick(['', undefined, null, 'a', 'a,b', ['a', 'b']]);
     const day = R.pick(['2026-12-12', '2026-12-13', '', null]);

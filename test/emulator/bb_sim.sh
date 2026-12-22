@@ -18,7 +18,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 # 60초짜리 진짜 영상 (1초마다 키프레임) — 앞뒤 15초 자르기 시험용
 VID="$(mktemp -d)/bbsim.mp4"
 ffmpeg -loglevel error -f lavfi -i testsrc=size=320x240:rate=15 -t 60 -c:v libx264 -pix_fmt yuv420p -g 15 -movflags +faststart "$VID" && ok "시험 영상 60초 만듦" || bad "시험 영상 못 만듦"
-BBSIM_VIDEO="$VID" python3 "$HERE/fake_dashcams.py" > "$OUT/bb-fake-server.txt" 2>&1 &
+# 3분짜리 TS (진짜 D7 처럼 파일이 길 때 필요한 부분만 받는지 시험용. 화면에 초가 적힌다)
+TSV="$(dirname "$VID")/bbsim.ts"
+ffmpeg -loglevel error -f lavfi -i testsrc=size=640x360:rate=30 -f lavfi -i sine=440:sample_rate=16000 -t 180 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 30 -bf 0 -b:v 3M -minrate 3M -maxrate 3M -bufsize 3M -x264-params nal-hrd=cbr -c:a aac -b:a 32k -f mpegts "$TSV" && ok "시험 영상 TS 3분 $(($(stat -c %s "$TSV") / 1000000))MB 만듦" || bad "시험 TS 못 만듦"
+BBSIM_VIDEO="$VID" BBSIM_TS="$TSV" python3 "$HERE/fake_dashcams.py" > "$OUT/bb-fake-server.txt" 2>&1 &
 FAKE=$!
 trap 'kill $FAKE 2>/dev/null' EXIT
 sleep 2
@@ -144,6 +147,12 @@ for fam in novatek hisi ait blackvue amba7878; do
   trim=$(adb logcat -d -s BBPULL:I 2>/dev/null | grep -o 'trim .*' | tail -2 | tr '\n' ' ')
   echo "pull $fam: $trim | ${res:-재개 로그 없음}" >> "$R"
   echo "$trim" | grep -q "ok=true" && ok "블랙박스 $fam: 받아서 앞뒤 15초 잘라 냄 ($trim)" || bad "블랙박스 $fam: 자르기 실패 ($trim)"
+  if [ "$fam" = ait ]; then
+    echo "$trim" | grep -q "part=true.*ok=true" && ok "블랙박스 ait: 3분 TS 에서 필요한 부분만 받음 ($(echo "$trim" | grep -o 'got=[0-9]*' | tail -1) / 전체 $(stat -c %s "$TSV"))" || bad "블랙박스 ait: 통째로 받음 ($trim)"
+    c=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'clock cam=.*' | tail -1); echo "clock: $c" >> "$R"
+    d=$(echo "$c" | sed -nE 's/.*cam=([0-9]+) phone=([0-9]+).*/\1 \2/p' | awk '{print int(($1-$2)/1000)}')
+    [ -n "$d" ] && [ "$d" -ge 80 ] && [ "$d" -le 100 ] && ok "블랙박스 시계를 읽음 (90초 빠른 시계를 ${d}초로 잼)" || bad "블랙박스 시계 못 읽음 ($c)"
+  fi
   if [ "$fam" = ait ] || [ "$fam" = blackvue ] || [ "$fam" = amba7878 ]; then
     echo "$res" | grep -qE "ok=skip" && ok "블랙박스 $fam: 녹화를 멈추지 않는 칩 (재개할 것 없음)" || bad "블랙박스 $fam: $res"
   else
@@ -151,6 +160,18 @@ for fam in novatek hisi ait blackvue amba7878; do
     echo "$res" | grep -q "ok=true" && echo "$last" | grep -q "rec=1" && ok "블랙박스 $fam: 받은 뒤 녹화 재개 확인 ($last)" || bad "블랙박스 $fam: 녹화 재개 실패 ($res / $last)"
   fi
 done
+# '30초만 받아 보기' 단추: 운행 없이 받기·자르기 확인. 받는 동안 화면이 살아 있는지도 사진으로 본다
+nat ait; adb logcat -c
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity --ez bbTry true >/dev/null
+t=""; for i in $(seq 1 60); do
+  sleep 1; t=$(adb logcat -d -s BBPULL:I 2>/dev/null | grep -oE 'try (dur|fail).*' | tail -1); [ -n "$t" ] && break
+  [ $((i % 4)) = 0 ] && adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 && tapText '^(Connect|연결)$' >> "$R"
+done
+sleep 4; shot 24-bb-try; adb shell input swipe 540 1600 540 1000 600; sleep 1; shot 24-bb-try2
+echo "try: $t" >> "$R"
+d=$(echo "$t" | sed -nE 's/try dur=([0-9]+).*/\1/p')
+[ -n "$d" ] && [ "$d" -ge 28000 ] && [ "$d" -le 34000 ] && echo "$t" | grep -q "shot=true" && ok "30초만 받아 보기: $((d/1000))초 영상과 장면 사진 ($t)" || bad "30초만 받아 보기: $t"
+adb shell run-as $PKG ls cache/bbtry cache/bbtry-full 2>/dev/null | grep -i "ts\|mp4" >> "$R" && bad "시험 영상이 안 지워짐" || ok "시험 영상은 확인 뒤 지움"
 adb shell ls -l /sdcard/Android/data/$PKG/files/blackbox/*/ 2>/dev/null >> "$R"
 adb shell ls -l /sdcard/Android/data/$PKG/files/bbfull/*/ 2>/dev/null | head -5 >> "$R"
 adb shell iptables -t nat -F BBSIM
