@@ -9,12 +9,12 @@
 <meta property="og:site_name" content="로드픽셀 Road Pixel">
 <meta property="og:title" content="로드픽셀 Road Pixel — 자율주행을 위한 데이터 가공">
 <meta property="og:description" content="사람이 달린 길을, 자율주행이 읽는 데이터로. 지도에 없는 골목까지.">
-<meta property="og:url" content="https://roadpixel.co.kr/">
-<meta property="og:image" content="https://roadpixel.co.kr/assets/og.jpg">
+<meta property="og:url" content="https://tlsaud741-byte.github.io/rider-log/site-v3-drafts/company.html">
+<meta property="og:image" content="https://tlsaud741-byte.github.io/rider-log/site-v3-drafts/assets/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://roadpixel.co.kr/assets/og.jpg">
+<meta name="twitter:image" content="https://tlsaud741-byte.github.io/rider-log/site-v3-drafts/assets/og.jpg">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root{color-scheme:dark;--lime:#c6ff3d;--lime2:#9be81f;--cyan:#59e6ff;--bg:#090B13;--bg2:#0b0d18;--card:rgba(255,255,255,.04);--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--txt:#F4F5F7;--mut:#949d92;--mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+:root{color-scheme:dark;--lime:#c6ff3d;--lime2:#9be81f;--cyan:#59e6ff;--bg:#090B13;--bg2:#0b0d18;--card:rgba(255,255,255,.04);--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--txt:#F4F5F7;--mut:#949d92;--mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,"Pretendard Variable",Pretendard,"Malgun Gothic",monospace}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;overflow-x:clip;scroll-padding-top:76px}
 #top,#mission,#process{scroll-margin-top:-76px}
@@ -562,7 +562,7 @@ nav .links a.on{color:var(--lime)!important}
     <circle cx="200" cy="200" r="150" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="18"/>
     <circle id="lpArc" cx="200" cy="200" r="150" fill="none" stroke="#c6ff3d" stroke-width="2" stroke-dasharray="4 10" opacity=".55"/>
     <g id="lpPx"></g>
-    <text x="200" y="186" text-anchor="middle" fill="#c6ff3d" font-family="ui-monospace,Menlo,monospace" font-size="13" letter-spacing="3">PIXEL LOOP</text>
+    <text x="200" y="186" text-anchor="middle" fill="#c6ff3d" font-family="ui-monospace,Menlo,'Pretendard Variable',Pretendard,'Malgun Gothic',monospace" font-size="13" letter-spacing="3">PIXEL LOOP</text>
     <text x="200" y="218" text-anchor="middle" fill="#F4F5F7" font-size="28" font-weight="850">픽셀 루프</text>
     <g id="lpNodes"></g>
     <circle id="lpDot" r="7" fill="#fff" stroke="#c6ff3d" stroke-width="3"/>
@@ -876,7 +876,7 @@ document.querySelectorAll(".spot,.pr").forEach(function(el){el.addEventListener(
   // hover tile
   if(mx>=0){var dx=(mx-px-ox)/hw,dy=(my-py-oy)/hh;var gi=Math.floor((dx+dy)/2),gj=Math.floor((dy-dx)/2);
    if(gi>=0&&gj>=0&&gi<N&&gj<N){var zz=road[gi][gj]?0:H[gi][gj];poly(c,[iso(gi,gj,zz),iso(gi+1,gj,zz),iso(gi+1,gj+1,zz),iso(gi,gj+1,zz)]);c.fillStyle="rgba(198,255,61,.22)";c.fill();c.strokeStyle=LIME;c.lineWidth=1.5;c.stroke();
-    var lp=iso(gi+.5,gj+.5,zz);var label=(road[gi][gj]===2?"골목":road[gi][gj]?"도로":kind[gi][gj]?"공터":"건물")+" "+String(gi).padStart(2,"0")+","+String(gj).padStart(2,"0");c.font="500 11px ui-monospace,Menlo,monospace";var tw=c.measureText(label).width;
+    var lp=iso(gi+.5,gj+.5,zz);var label=(road[gi][gj]===2?"골목":road[gi][gj]?"도로":kind[gi][gj]?"공터":"건물")+" "+String(gi).padStart(2,"0")+","+String(gj).padStart(2,"0");c.font="500 11px ui-monospace,Menlo,'Pretendard Variable',Pretendard,'Malgun Gothic',monospace";var tw=c.measureText(label).width;
     c.fillStyle="rgba(9,11,19,.85)";c.fillRect(lp[0]+10,lp[1]-28,tw+12,18);c.strokeStyle="rgba(198,255,61,.5)";c.strokeRect(lp[0]+10,lp[1]-28,tw+12,18);c.fillStyle=LIME;c.fillText(label,lp[0]+16,lp[1]-15)}}
   if(hudE.textContent!==String(ne))hudE.textContent=ne;
   if(hudS.textContent!==String(ns))hudS.textContent=ns;
