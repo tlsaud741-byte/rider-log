@@ -42,9 +42,9 @@ say "이 가상 폰 부품 종류 $(adb shell getprop ro.product.cpu.abilist | t
 adb uninstall $PKG >/dev/null 2>&1
 setup "$NEW" new
 # 같은 앱에서 옛 방식(늘 1초 30번)과 새 방식을 번갈아: 이 시험 가지의 app.js 만 localStorage.__awake 를 본다
-mode(){ js "localStorage.setItem('__awake','$1');location.reload();1" >/dev/null; sleep 6; }
+mode(){ js "sessionStorage.setItem('__awake','$1');location.reload();1" >/dev/null; sleep 6; }
 A=1; B=0
 for r in 1 2; do for m in $A $B; do mode $m; tab rec; sleep 32; cpu "[$([ $m = 1 ] && echo 옛 || echo 새) $r] 운행 탭 켜 둠" 15; done; done
 js "document.querySelector('#recBtn').click();1"; sleep 5; drive 4 0
 for r in 1 2 3; do for m in $A $B; do mode $m; n="[$([ $m = 1 ] && echo 옛 || echo 새) $r]"; tab rec; sleep 32; say "$n 기록 중 $(js "document.body.classList.contains('is-rec')")"; cpu "$n 기록 + 운행 화면" 20; [ $r = 1 ] && shot "r-$m"; done; done
-js "localStorage.removeItem('__awake');1" >/dev/null; say 끝
+js "sessionStorage.removeItem('__awake');1" >/dev/null; say 끝
