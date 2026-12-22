@@ -29,3 +29,15 @@ test('orient: 기울어진 폰에서도 위아래/앞뒤 충격을 가른다', {
   assert.ok(+rows[0][4] > 0.9, '위아래 충격은 수직 비율이 높아야 해요: ' + rows[0]);
   assert.ok(+rows[1][4] < 0.1, '앞뒤 충격은 수직 비율이 낮아야 해요: ' + rows[1]);
 });
+
+test('orient: 강제 종료로 잘린 줄 뒤에 새 머리줄이 붙어도, 일시정지로 시간 차가 커도 시각이 맞다', { skip: py.status !== 0 }, () => {
+  const p = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ori2-')), 'sensor_raw_5.csv');
+  const head = t => `# raw2 trip=5 t0=${t} unit=0.01 total=1\nd,x,y,z\n0,0,0,981\n10,0,0,981\n`;
+  fs.writeFileSync(p, head(1797759197000) + '10,0,0,9' + head(1797759300000) + '600000,981,0,0\n10,981,0,0\n');
+  const code = 'import sys, json, importlib.util as u; s = u.spec_from_file_location("o", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m); print(json.dumps(m.read_raw(sys.argv[2])))';
+  const r = spawnSync('python3', ['-I', '-c', code, path.join(__dirname, '..', 'tools', 'orient.py'), p], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const rows = JSON.parse(r.stdout);
+  assert.deepEqual(rows.map(x => x[0]), [1797759197000, 1797759197010, 1797759300000, 1797759300010, 1797759900010, 1797759900020]);
+  for (const x of rows) for (const v of x[2]) assert.ok(Math.abs(v) < 0.1, '가짜 충격이 생겼어요: ' + x);
+});

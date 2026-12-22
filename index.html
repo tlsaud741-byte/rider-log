@@ -425,7 +425,7 @@ body.dock main{padding-bottom:calc(172px + env(safe-area-inset-bottom))}
 .stlStats div{background:#101216;border:1px solid var(--line);border-radius:14px;padding:10px 4px}
 .stlStats span{font-size:11.5px}.stlStats b{font-size:16px;margin-top:2px}
 .stlBar{margin-top:16px}
-.stlSeg{background:#0F1115;border-radius:12px}.stlSeg button{min-height:40px;padding:0 13px;font-size:14px}
+.stlSeg{background:#0F1115;border-radius:12px}.stlSeg button{min-height:44px;padding:0 13px;font-size:14px}
 .stlChk{font-size:13px;color:var(--mut)}.stlChk input{width:22px;min-height:22px}
 .stlCal{gap:4px;margin-top:8px}
 .stlCal .w{font-size:12px;padding:4px 0}
@@ -528,7 +528,7 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
    모양은 모두 여기서 덮어쓴다: 박스 없음 · 선과 여백 · 프리텐다드 하나 · 선 아이콘 · 스프링
    ====================================================================== */
 @font-face{font-family:Pretendard;src:url(PretendardVariable.woff2) format("woff2");font-weight:45 920;font-style:normal;font-display:swap}
-:root{--bg:#090B13;--surface:#16181C;--surface2:#1E2126;--card:#16181C;--card2:#16181C;--ink:#F4F5F7;--mut:#8E949C;--dim:#5E646C;
+:root{--bg:#090B13;--surface:#16181C;--surface2:#1E2126;--card:#16181C;--card2:#16181C;--ink:#F4F5F7;--mut:#8E949C;--dim:#7E858E;
  --line:rgba(255,255,255,.08);--lime:#C6FF3D;--ink-on:#14180A;--stop:#FF5D63;--warn:#1B1D12;--shadow:none;
  --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.2,.8,.2,1);
  --font:Pretendard,sans-serif}
@@ -641,6 +641,7 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .hNet{font-size:44px;font-weight:800;letter-spacing:-.045em;line-height:1.1;margin:6px 0 6px}
 .hHero .sub{margin:0}
 .hStats{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0;margin:18px 0 18px;gap:4px}
+.hStats.two{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}.stlCal.tight .c strong{font-size:9.5px;letter-spacing:-.06em}
 .hStats b{font-size:20px;font-weight:800}.hStats span{font-size:12px;color:var(--mut);margin-top:2px}
 .hQuick{gap:8px;margin:0 0 6px}
 .hQuick button{min-height:52px;flex-direction:row;gap:8px;border-radius:999px;font-size:14px;font-weight:700;padding:0 8px;background:var(--surface);color:var(--ink);border:0}
@@ -670,7 +671,7 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .recStage{padding:6px 0 0}
 #recBtn{margin:22px 0 14px}
 .recHint{font-weight:600;font-size:14px}
-.pauseBtn{display:inline-flex;align-items:center;gap:6px;background:none;box-shadow:inset 0 0 0 1.5px var(--lime);color:var(--lime);font-size:14px;min-height:44px}
+.pauseBtn{display:inline-flex;align-items:center;gap:6px;background:none;border:0;box-shadow:inset 0 0 0 1.5px var(--lime);color:var(--lime);font-size:14px;min-height:44px}
 .pauseBtn[hidden]{display:none}
 .pauseBtn.on{background:var(--lime);color:var(--ink-on)}
 .nums{gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:22px 0 12px;padding:14px 0}
@@ -762,7 +763,7 @@ nav .recC.sel .recDot{background:var(--lime)}
 .stlCal .c{background:rgba(255,255,255,.04);border-radius:10px}
 .stlPop{padding:14px 0 0;border-top:1px solid var(--line);margin-top:14px}
 .stlSeg{background:var(--surface);border-radius:999px;padding:3px}
-.stlSeg button{border-radius:999px;min-height:36px;background:none;color:var(--mut)}
+.stlSeg button{border-radius:999px;min-height:44px;background:none;color:var(--mut)}
 .stlSeg button.sel{background:var(--lime);color:var(--ink-on)}
 .stlDet{padding:4px 0}
 .eRow,.monRow,button.wkRow{background:none;border-radius:0}
@@ -779,7 +780,7 @@ nav .recC.sel .recDot{background:var(--lime)}
 /* 아래에서 올라오는 창 */
 .sheet{background:rgba(0,0,0,.66)}
 .sheet .in{background:var(--surface);border:0;border-radius:28px 28px 0 0;padding:26px 22px calc(22px + env(safe-area-inset-bottom));max-width:640px;position:relative}
-.sheet .in::before{content:"";position:absolute;top:9px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:99px;background:rgba(255,255,255,.18)}
+.sheet .in::before{content:"";position:absolute;top:9px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:99px;background:rgba(255,255,255,.3)}
 .sheet.show .in{animation:sheetSpring .42s var(--spring)}
 @keyframes sheetSpring{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 .sheet .in input,.sheet .in select,.sheet .in textarea{background:var(--surface2)}
@@ -904,7 +905,7 @@ body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 84px)}
 /* 디자인 v4 */
 #onb .mark.sm{background:none;width:auto;height:auto;border-radius:0;margin:8px 0 14px;justify-content:start}
 #onb .mark.sm .ic{width:40px;height:40px}
-.seg3 button,.seg4 button,.stlM button,.stlMode button{min-height:40px}
+.seg3 button,.seg4 button,.stlM button,.stlMode button{min-height:44px}
 #onb .oi{background:none;border:0;width:30px;height:30px;border-radius:0}
 #onb .oi .ic,#onb .oi svg{width:24px;height:24px}
 #onb .pchip,#onb .pchip.ok{background:none;padding:0;font-size:14px;font-weight:700;color:#E6D48A}
@@ -922,7 +923,8 @@ body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 84px)}
 #map.inv .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.45) brightness(.88) contrast(1.08)}
 .meIco i{background:var(--lime)!important;border-color:#fff!important;box-shadow:0 0 0 0 rgba(198,255,61,.6)!important}
 main{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}
-.stlSeg button{min-height:40px}
+.stlSeg button{min-height:44px}
+#hGoalGo{display:inline-block;padding:15px 14px;margin:-15px -14px}
 span.thumb{display:none}
 .note.warn{background:none;border-radius:0;border-bottom:1px solid var(--line);padding:10px 0}
 #t-data .dg a.full::after,#t-rec button.arrival::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg);flex:none}
@@ -936,7 +938,10 @@ span.thumb{display:none}
 .pageHead{justify-content:flex-end;margin:6px 0 8px}
 .stlCal .c{background:transparent!important}
 .stlCal .c i{display:none!important}
-.stlCal .c .bolt{position:absolute;top:5px;right:6px;width:12px;height:12px;color:var(--lime);line-height:0}
+/* 날씨·번개는 날짜 숫자와 금액 사이 한 줄에 (두 자리 날짜와 겹치지 않게) */
+.stlCal .c{padding:4px 0 3px}.stlCal .c em{line-height:15px}.stlCal .c strong{line-height:17px;min-height:17px}
+.stlCal .c .ci{display:flex;gap:3px;align-items:center;justify-content:center;height:12px}.stlCal .c .ci .wxi{position:static}
+.stlCal .c .bolt{width:12px;height:12px;color:var(--lime);line-height:0}
 .stlCal .c .bolt svg{width:12px;height:12px;fill:currentColor;stroke:none}
 .stlCal .c.sel{background:rgba(255,255,255,.08)!important}
 .rMap:empty{display:none}
@@ -1003,7 +1008,8 @@ body.is-rec #t-rec{padding-bottom:calc(var(--adh,0px) + 170px)}
 :root{--bg:#090B13}
 body{background:linear-gradient(180deg,#0D1021 0%,#0A0D1A 45%,#090B13 100%) fixed,#090B13}
 #stars{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-nav{background:rgba(12,15,28,.88)!important;-webkit-backdrop-filter:blur(20px) saturate(1.1)!important;backdrop-filter:blur(20px) saturate(1.1)!important;border-top:1px solid rgba(255,255,255,.06)!important}
+/* 흐림 효과는 공이 돌 때마다 화면을 다시 계산해서 배터리를 많이 쓴다 → 비치지 않는 색으로 */
+nav{background:#0B0E1A!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-top:1px solid rgba(255,255,255,.06)!important}
 header{background:#0D1021!important}
 .readTag{margin:6px 0 4px;font-size:13px;color:var(--lime)}
 
@@ -1117,7 +1123,7 @@ body.is-paused .recHint{color:var(--mut)}
  <div class="brand">
   <span class="bl"><img src="icon-192.png" alt=""></span>
   <h1 id="hdTitle">라이더월렛</h1>
-  <button type="button" id="hdQ" class="qm" hidden aria-label="수입 넣기 사용법" data-h="‘수입 넣기’ 단추를 한 번 누르면 직접 적어서 넣고, 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 폰에 있는 음성 인식을 쓰고 목소리는 밖으로 안 나가요.">?</button>
+  <button type="button" id="hdQ" class="qm" hidden aria-label="수입 넣기 사용법" data-h="‘수입 넣기’ 단추를 한 번 누르면 직접 적어서 넣고, 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 목소리는 라이더월렛 서버로 보내지 않아요. 폰에 있는 음성 인식을 쓰는데, 기종에 따라 구글이나 삼성이 글자로 바꿔 줄 수 있어요.">?</button>
  </div>
  <div id="recBadge" class="recBadge" hidden><i></i>기록 중</div>
  <div id="stat"><span class="pill" id="pGps">GPS 대기</span><span class="pill" id="pSen">센서 꺼짐</span></div>
@@ -1270,7 +1276,7 @@ body.is-paused .recHint{color:var(--mut)}
  <div class="sheet" id="addSheet"><div class="in">
   <div class="sheetHd"><h2>수입 넣기</h2><button type="button" id="addClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="blk" id="voiceCard">
-   <h3>말로 입력 <button type="button" class="qm" data-h="아래 ‘꾹 눌러 말하기’ 단추(또는 ‘수입 넣기’ 단추)를 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 폰에 있는 음성 인식을 쓰고 목소리는 밖으로 안 나가요.">?</button></h3>
+   <h3>말로 입력 <button type="button" class="qm" data-h="아래 ‘꾹 눌러 말하기’ 단추(또는 ‘수입 넣기’ 단추)를 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 목소리는 라이더월렛 서버로 보내지 않아요. 폰에 있는 음성 인식을 쓰는데, 기종에 따라 구글이나 삼성이 글자로 바꿔 줄 수 있어요.">?</button></h3>
    <button type="button" id="aHold" class="holdBtn sm" aria-label="누르고 있는 동안 말하기"><svg class="ic"><use href="#i-mic"/></svg><span>꾹 눌러 말하기</span></button>
    <p class="holdEx">예) 배민 13건 15000원</p>
   </div>
@@ -1376,7 +1382,7 @@ body.is-paused .recHint{color:var(--mut)}
   <h2 class="pt">운행 설정</h2>
   <label for="sens">충격(턱) 감지 민감도</label>
   <select id="sens"><option value="12">높음 · 작은 턱도</option><option value="18">조금 민감</option><option value="22" selected>보통</option><option value="24">낮음 · 큰 충격만</option></select>
-  <div class="swRow"><span class="swLbl">흔들림 원시값 저장 (초당 20번) <button type="button" class="qm" data-h="한 시간에 수 MB를 써요. 공간이 부족하면 끄세요.">?</button></span><input type="checkbox" id="rawOn" hidden><button type="button" class="swc" id="rawSw" role="switch"><i></i></button></div>
+  <div class="swRow"><span class="swLbl">흔들림 원시값 저장 (초당 100번) <button type="button" class="qm" data-h="한 시간에 6MB쯤 써요. 공간이 부족하면 끄세요.">?</button></span><input type="checkbox" id="rawOn" hidden><button type="button" class="swc" id="rawSw" role="switch"><i></i></button></div>
   <label for="mountSel">폰 거치 위치 <button type="button" class="qm" data-h="거치대에 고정하면 가장 정확해요. 주머니에 넣으면 걸음이 섞여요. 운행마다 앱 버전·감도·거치 위치가 같이 저장돼서, 설정이 다른 날의 기록을 나중에 따로 볼 수 있어요.">?</button></label>
   <select id="mountSel"><option value="">고르지 않음</option><option value="handle">핸들</option><option value="chest">가슴</option><option value="bag">가방</option><option value="other">기타</option></select>
   <label for="hzAskSel">운행 뒤 ‘덜컹거리는 길 맞나요?’ 질문 (최대 3개)</label>
@@ -1391,7 +1397,7 @@ body.is-paused .recHint{color:var(--mut)}
     <p class="sub app-only" id="ovNote" hidden></p>
   </div>
   <div class="blk" id="doorCard">
-   <h3>입구 노트 <button type="button" class="qm" data-h="배달하며 걸어간 길을 저절로 모아요. 아무것도 누르지 않아도 돼요. 다시 그 집 근처에 서면 ‘지난번엔 이쪽으로 걸어갔어요’라고 알려 드려요. 고객 집 위치라서 이 폰 안에만 저장하고 어디에도 보내지 않아요.">?</button></h3>
+   <h3>입구 노트 <button type="button" class="qm" data-h="배달하며 걸어간 길을 저절로 모아요. 아무것도 누르지 않아도 돼요. 다시 그 집 근처에 서면 ‘지난번엔 이쪽으로 걸어갔어요’라고 알려 드려요. ‘실시간 전송’을 켜 두면 입구 위치와 방향이 서버로도 올라가고, 다른 라이더 지도에도 입구 표시로 보여요. 전송을 끄면 그때부터는 이 폰 안에만 저장해요.">?</button></h3>
    <p id="doorSum" class="sub"></p>
    <label for="doorOnSel">입구 노트 모으기</label>
    <select id="doorOnSel"><option value="1">켜기</option><option value="0">끄기</option></select>
