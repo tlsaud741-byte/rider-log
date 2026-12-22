@@ -97,7 +97,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 53, APP_BUILD = 0;
+const APP_VER = 54, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -648,7 +648,7 @@ async function paintBbExtra() {
   paintClipCard();
   try {
     const kn = bbKnown();
-    if ($('#bbKnownTxt')) $('#bbKnownTxt').textContent = kn ? '기억한 블랙박스: ' + kn + ' · 기록을 끝내면 알아서 붙어요.' : '아직 연결한 블랙박스가 없어요. 처음 한 번만 비밀번호를 넣고 연결하면 다음부터 알아서 붙어요.';
+    if ($('#bbKnownTxt')) $('#bbKnownTxt').textContent = kn ? '기억한 블랙박스: ' + kn + ' · 기록을 끝내면 알아서 붙어요.' : '아직 연결한 블랙박스가 없어요. 폰 설정의 와이파이에서 블랙박스에 붙인 뒤 연결하거나, 비밀번호를 넣고 연결해 주세요. 한 번 되면 다음부터 알아서 붙어요.';
     if ($('#bbForget')) $('#bbForget').hidden = !kn;
   } catch (e) { }
   try {

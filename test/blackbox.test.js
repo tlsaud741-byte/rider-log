@@ -29,6 +29,9 @@ test('Blackbox.java 는 BlackboxHttp 를 통해서만 주소를 열고, 없는 �
   assert.match(j, /BlackboxHttp\.scan\(order, p -> http\(net, p\)/);
   assert.match(j, /LAST\.get\(/); // 받을 때는 지난번 목록에 있던 것만
   assert.match(j, /setLenient\(false\)/);
+  // 이미 붙어 있는 블랙박스 와이파이를 먼저 확인하고, 그때는 새 연결을 청하지 않는다
+  const bq = j.slice(j.indexOf('private static String beginQ('), j.indexOf('private static String talk('));
+  assert.ok(bq.indexOf('joined(ctx, cmgr, known)') > 0 && bq.indexOf('joined(ctx, cmgr, known)') < bq.indexOf('cmgr.requestNetwork('));
   assert.doesNotMatch(j, /openConnection\(url\)\s*;\s*\n\s*c\.setConnectTimeout/);
 });
 
@@ -42,7 +45,7 @@ test('칩 회사별 가짜 블랙박스(AIT·노바텍·하이실리콘·이지�
   execFileSync('javac', ['-encoding', 'UTF-8', '-d', out, ...rels.map(r => path.join(tmp, r)), path.join(__dirname, 'java', 'BlackboxProtoTest.java')], { env });
   const r = spawnSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', out, 'kr.golmok.rider.BlackboxProtoTest'], { encoding: 'utf8', env, timeout: 100000 });
   assert.equal(r.status, 0, r.stdout.split('\n').filter(l => l.startsWith('FAIL')).join('\n') || r.stderr);
-  assert.ok((r.stdout.match(/PASS/g) || []).length >= 42, r.stdout);
+  assert.ok((r.stdout.match(/PASS/g) || []).length >= 50, r.stdout);
 });
 
 test('블랙박스 주소: 기본 표의 주소 ⊂ 앱 허용 목록(HOSTS) = 안드로이드 암호 없는 http 허용 목록', () => {

@@ -62,7 +62,7 @@ nat(){ adb shell iptables -t nat -F BBSIM
   else
     adb shell iptables -t nat -A BBSIM -d ${IP[$1]} -p tcp --dport 80 -j DNAT --to-destination 10.0.2.2:${PORT[$1]}
   fi; }
-n=0
+n=0; reuse=""
 for fam in ait novatek hisi yizhi amba blackvue amba7878; do
   n=$((n+1))
   nat $fam
@@ -72,6 +72,7 @@ for fam in ait novatek hisi yizhi amba blackvue amba7878; do
   for i in $(seq 1 45); do
     sleep 2
     got=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'gw=.*' | tail -1)
+    adb logcat -d -s BBPROTO:I 2>/dev/null | grep -q 'joined=true' && reuse="$reuse $fam"
     [ -n "$got" ] && break
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 || continue
     if grep -q '블랙박스 와이파이를 골라' "$OUT/ui.xml"; then cp "$OUT/ui.xml" "$OUT/bb-pick-ui.xml"; shot 20-bb-pick; tapText 'AndroidWifi' >> "$R" && continue; fi
@@ -92,6 +93,13 @@ for fam in ait novatek hisi yizhi amba blackvue amba7878; do
     echo "$last" | grep -q "rec=1" && ok "블랙박스 $fam: 목록 읽은 뒤 녹화 다시 켜짐" || bad "블랙박스 $fam: 녹화가 꺼진 채 ($last)"
   fi
 done
+
+# 첫 연결 뒤에는 가상 폰이 같은 와이파이에 스스로 붙어 있으므로, 새로 청하지 않고 그 연결을 써야 한다
+R2=$(echo $reuse | tr ' ' '\n' | sort -u | tr '\n' ' ')
+echo "reuse: $R2" >> "$R"
+[ -n "${R2// /}" ] && ok "이미 붙은 와이파이를 그대로 씀: $R2" || bad "이미 붙은 와이파이를 한 번도 안 씀"
+adb shell dumpsys wifi 2>/dev/null | grep -m1 "Wi-Fi is" >> "$R"
+adb shell cmd wifi status 2>/dev/null | grep -q "connected to" && ok "블랙박스 연결을 끝낸 뒤에도 폰 와이파이는 그대로 붙어 있음" || bad "블랙박스 연결을 끝내니 폰 와이파이가 끊김"
 
 # 실제로 받아 앞뒤 15초 자르기 (녹화를 멈추는 두 칩): 목록의 첫 영상 20초 지점을 위험 순간으로 친다
 for fam in novatek hisi ait blackvue amba7878; do

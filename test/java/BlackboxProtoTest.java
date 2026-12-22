@@ -52,6 +52,19 @@ public class BlackboxProtoTest {
         return b.append("</").append(prop).append(">\n").toString();
     }
 
+    /** 폰이 이미 붙어 있는 와이파이를 그대로 써도 되는지 */
+    static void reuse() {
+        List<String> h = BlackboxProto.SSID_HINTS, bb = Arrays.asList("192.72.1.100", ""), home = Arrays.asList("192.168.0.12", "192.168.0.1");
+        check(BlackboxProto.reuseWifi("MotoDV_D7", bb, "", h), "붙어 있는 MotoDV_D7 은 그대로 쓴다");
+        check(BlackboxProto.reuseWifi("", bb, "", h), "이름을 못 읽어도 192.72.1.x 면 블랙박스로 본다 (공유기 주소가 없어도)");
+        check(!BlackboxProto.reuseWifi("우리집", home, "", h), "집 와이파이는 쓰지 않는다");
+        check(!BlackboxProto.reuseWifi("", home, "", h), "이름 모를 공유기 와이파이는 쓰지 않는다");
+        check(!BlackboxProto.reuseWifi("MotoDV_옆", bb, "MotoDV_D7", h), "내 것이 정해져 있으면 옆 라이더 블랙박스는 쓰지 않는다");
+        check(BlackboxProto.reuseWifi("내카메라", home, "내카메라", h), "전에 붙었던 이름이면 주소가 흔해도 쓴다");
+        check(!BlackboxProto.reuseWifi("", null, "", h), "아무것도 모르면 쓰지 않는다");
+        check(BlackboxProto.needsPass("[WPA-PSK-CCMP][WPA2-PSK-CCMP][ESS]") && !BlackboxProto.needsPass("[ESS]") && !BlackboxProto.needsPass(null), "비밀번호가 필요한 와이파이 구별");
+    }
+
     static BlackboxProto.Proto at(BlackboxProto.Proto p, int port) { return p.at(p.id, "127.0.0.1", port); }
     static BlackboxProto.Proto def(String id) { for (BlackboxProto.Proto p : BlackboxProto.defaults()) if (p.id.equals(id)) return p; throw new RuntimeException(id); }
     static int deadPort() throws Exception { ServerSocket ss = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")); int p = ss.getLocalPort(); ss.close(); return p; }
@@ -114,6 +127,7 @@ public class BlackboxProtoTest {
     }
 
     public static void main(String[] a) throws Exception {
+        reuse();
         // 1) AIT 계열 (MotoDV·Vsysto): 일반 20개(16개씩 쪽 넘김) + 이벤트 2개, .MOV, /SD/DCIM/F|R/
         { List<String> normal = new ArrayList<>(), event = new ArrayList<>();
           for (int i = 0; i < 20; i++) normal.add(String.format("/SD/DCIM/%s/REC_261212-10%02d00%s.MOV", i % 2 == 0 ? "F" : "R", i / 2, i % 2 == 0 ? "F" : "R"));

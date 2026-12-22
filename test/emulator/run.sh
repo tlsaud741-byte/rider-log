@@ -83,6 +83,11 @@ if [ -n "$REC" ]; then adb shell input tap $REC; echo "(REC 누름: $REC)" >> "$
 sleep 8; shot 08-rec-on
 if adb shell dumpsys activity services $PKG 2>/dev/null | grep -q "RecService"; then ok "REC 누르면 기록 서비스가 뜸"; else bad "REC 눌러도 기록 서비스가 안 뜸 (시작 실패?)"; fi
 if adb logcat -d 2>/dev/null | grep -iE "before initialization|시작 실패|is not defined" | grep -qiE "chromium|console"; then bad "앱 화면 코드 오류(초기화 전 접근 등)"; else ok "앱 화면 코드 오류 없음"; fi
+# 블랙박스 칩별 연결만 볼 때 (수동 실행 only=bb). 기록 중에는 블랙박스에 안 붙으니 깨끗한 앱으로 다시 시작
+if [ "${EMU_ONLY:-}" = "bb" ]; then
+  adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null 2>&1
+  bash test/emulator/bb_sim.sh "$OUT"; exit 0
+fi
 tapf 0.10 0.925 "홈(기록 중)" 3; shot 09-home-rec
 tapf 0.70 0.925 "지도(기록 중)" 5; shot 10-map-rec
 tapf 0.90 0.925 "전체" 2
