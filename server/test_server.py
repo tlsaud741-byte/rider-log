@@ -157,6 +157,25 @@ class T(unittest.TestCase):
         s, j = req('PUT', '/v1/live/%s/n1/0002.json' % DEV2, {'pts': pts(t0, 10, lat0=37.6)}, key=KEY2)
         self.assertEqual(j.get('new'), 10)
 
+    def test_7b_raw_two_formats_give_same_vib(self):
+        """앱 v54 의 새 원본 모양(# raw2, 1초 100줄)도 예전 모양과 같은 1초 요약이 나온다."""
+        import gzip, math, sys, tempfile
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import process
+        t0 = 1797759197000; old, new = ['time_ms,trip,ax,ay,az,gx,gy,gz\n'], ['# raw2 trip=5 t0=%d unit=0.01 total=1\n' % t0, 'd,x,y,z\n']
+        for i in range(2000):
+            az = 3 * math.sin(2 * math.pi * 12 * i / 100)
+            old.append('%d,5,0,0,%.3f,0,0,9.81\n' % (t0 + i * 10, az)); new.append('%d,0,0,%d\n' % (10 if i else 0, round((az + 9.81) * 100)))
+        new.append('10,3')                        # 폰이 꺼져 잘린 줄
+        with tempfile.TemporaryDirectory() as d:
+            r = []
+            for n, l in (('a', old), ('b', new)):
+                fp = os.path.join(d, n + '.csv.gz')
+                with gzip.open(fp, 'wt', encoding='utf-8') as f: f.writelines(l)
+                r.append(process.vib_seconds(fp))
+        self.assertEqual([x[:2] for x in r[0]], [x[:2] for x in r[1]]); self.assertEqual(len(r[0]), 20)
+        for x, y in zip(r[0][2:], r[1][2:]): self.assertLess(abs(x[2] - y[2]) / x[2], 0.12)
+
     def test_8_raw_vib_and_reader(self):
         import gzip, hashlib
         t0 = 1766000000000

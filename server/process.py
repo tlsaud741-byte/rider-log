@@ -131,6 +131,33 @@ def swap(src, dst):
 GRAV_S = 2.0     # 중력(아래) 방향을 이 시간 평균으로 잡는다 (tools/orient.py 와 같은 방식)
 
 
+GRAV_TAU_MS = 88   # 앱의 중력 걸러내기(1초 107번일 때 0.9/0.1)와 같은 빠르기
+
+
+def raw_rows(lines):
+    """진동 원본 두 가지 모양을 모두 읽는다 → (시각 ms, 운행, 중력 뺀 가속도, 중력).
+    예전: time_ms,trip,ax,ay,az,gx,gy,gz (1초 약 18줄) / 새 모양(앱 v54부터): '# raw2 trip= t0= unit=' 다음에 d,x,y,z (1초 약 100줄, 중력이 든 가속도)"""
+    v2, t, trip, k, g = False, 0, '', 0.01, None
+    for line in lines:
+        if line.startswith('# raw2'):
+            m = dict(x.split('=', 1) for x in line.split() if '=' in x)
+            try: t, trip, k, g, v2 = int(m['t0']), m.get('trip', ''), float(m.get('unit', 0.01)), None, True
+            except (KeyError, ValueError): v2 = False
+            continue
+        c = line.rstrip('\n').split(',')
+        try:
+            if v2:
+                if len(c) < 4: continue
+                d = int(c[0]); a = tuple(int(x) * k for x in c[1:4]); t += d
+                if g is None or d > 1000: g = a
+                w = math.exp(-d / GRAV_TAU_MS); g = tuple(w * p + (1 - w) * q for p, q in zip(g, a))
+                yield t, trip, tuple(p - q for p, q in zip(a, g)), g
+            elif len(c) >= 8:
+                yield int(c[0]), c[1], tuple(float(x) for x in c[2:5]), tuple(float(x) for x in c[5:8])
+        except ValueError:
+            continue                                 # 머리글이나 잘린 줄
+
+
 def vib_seconds(fp):
     """raw csv.gz (time_ms,trip,ax,ay,az,gx,gy,gz) → 1초마다 (초 시작 ms, 운행, 수직 rms, 수평 rms, 수직 최대). 폰을 어떻게 꽂았든 '땅에 수직'을 기준으로 가른다."""
     out, win, gs = [], [], []   # win: 현재 1초 칸의 (수직, 수평), gs: 최근 중력 벡터
@@ -141,12 +168,7 @@ def vib_seconds(fp):
             v = [w[0] for w in win]; h = [w[1] for w in win]
             out.append((cur * 1000, trip, round(math.sqrt(sum(x * x for x in v) / len(v)), 3), round(math.sqrt(sum(x * x for x in h) / len(h)), 3), round(max(abs(x) for x in v), 2)))
     with gzip.open(fp, 'rt', encoding='utf-8', errors='replace') as f:
-        next(f, None)
-        for line in f:
-            c = line.rstrip('\n').split(',')
-            if len(c) < 8: continue
-            try: t = int(c[0]); a = (float(c[2]), float(c[3]), float(c[4])); g = (float(c[5]), float(c[6]), float(c[7]))
-            except ValueError: continue
+        for t, tr, a, g in raw_rows(f):
             gq.append((t, g)); gsum = [gsum[i] + g[i] for i in range(3)]
             while gq and gq[0][0] < t - GRAV_S * 1000:
                 o = gq.pop(0)[1]; gsum = [gsum[i] - o[i] for i in range(3)]
@@ -157,9 +179,9 @@ def vib_seconds(fp):
             tot2 = a[0] ** 2 + a[1] ** 2 + a[2] ** 2
             hor = math.sqrt(max(0.0, tot2 - vert * vert))
             sec = t // 1000
-            if cur is None: cur, trip = sec, c[1]
-            if sec != cur or c[1] != trip:
-                flush(); win = []; cur, trip = sec, c[1]
+            if cur is None: cur, trip = sec, tr
+            if sec != cur or tr != trip:
+                flush(); win = []; cur, trip = sec, tr
             win.append((vert, hor))
         flush()
     return out
