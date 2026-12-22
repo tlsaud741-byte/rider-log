@@ -104,7 +104,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 55, APP_BUILD = 0;
+const APP_VER = 56, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -3419,7 +3419,6 @@ function orbParams(o, now) {
   for (const p in o.to) o.cur[p] = o.from[p] + (o.to[p] - o.from[p]) * e;
   return o.cur;
 }
-function orbRR(ctx, x, y, w, r) { if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, w, r); ctx.fill(); } else ctx.fillRect(x, y, w, w); }
 function drawOrb(o, now, dt, reduce) {
   const cv = o.cv, w = cv.clientWidth; if (!w) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1), px = Math.round(w * dpr);
@@ -3427,10 +3426,11 @@ function drawOrb(o, now, dt, reduce) {
   if (resized) { cv.width = px; cv.height = px; }
   const c = orbParams(o, now), ctx = o.ctx, S0 = 300, k = px / S0;
   // 모양이 안 바뀌는 공은 다시 그리지 않는다 (멈춘 공을 1초에 33번 그리던 것 → 0번)
-  const still = !(o.speed * c.sp > 0 && !reduce) && now - o.t0 > o.dur && !(o.cfg.kind === 'mic' && vHolding);
+  const go = reduce ? 0 : c.sp * (o.key === 'idle' ? orbAwake(now) : 1);
+  const still = !(o.speed * go > 0) && now - o.t0 > o.dur && !(o.cfg.kind === 'mic' && vHolding);
   if (still && o.still && !resized) return;
   o.still = still;
-  if (!reduce) o.t += dt * o.speed * c.sp;
+  o.t += dt * o.speed * go;
   const fr = o.fn(S0, o.t, o.opts);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, px, px);
   ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -3441,13 +3441,18 @@ function drawOrb(o, now, dt, reduce) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, S0, S0);
   }
   const rgb = ORB_LIME.map((v, i) => Math.round(v + (ORB_GRAY[i] - v) * c.gray)).join(',');
+  // 점 수백 개를 하나씩 칠하지 않고, 밝기가 같은 점끼리 모아 한 번에 칠한다 (보이는 모습은 같고 배터리를 덜 쓴다)
+  const by = [];
   for (const d of fr.dots) {
     const a = Math.min(1, (d.a == null ? 1 : d.a) * (.32 + .68 * (1 - d.white)) * 1.35) * c.al;
     if (a < .02) continue;
-    const half = d.r * 1.25 * m;
-    ctx.fillStyle = 'rgba(' + rgb + ',' + a.toFixed(3) + ')';
-    orbRR(ctx, d.x - half, d.y - half, half * 2, half * .9);
+    const b = Math.max(1, Math.round(a * 24)); (by[b] || (by[b] = [])).push(d);
   }
+  by.forEach((ds, b) => {
+    ctx.fillStyle = 'rgba(' + rgb + ',' + (b / 24).toFixed(3) + ')'; ctx.beginPath();
+    for (const d of ds) { const half = d.r * 1.25 * m, w2 = half * 2; if (ctx.roundRect) ctx.roundRect(d.x - half, d.y - half, w2, w2, half * .9); else ctx.rect(d.x - half, d.y - half, w2, w2); }
+    ctx.fill();
+  });
   if (o.cfg.label) {
     const g = ctx.createRadialGradient(cx, cx, 0, cx, cx, 66);
     g.addColorStop(0, 'rgba(5,8,20,.82)'); g.addColorStop(1, 'rgba(5,8,20,0)');
@@ -3457,21 +3462,27 @@ function drawOrb(o, now, dt, reduce) {
   }
 }
 let orbLast = 0, orbRaf = 0;
-// 도는 공만 그린다: 기록 중·말하는 중·바뀌는 중에는 1초 30번, 아주 천천히 도는 쉬는 공은 1초 12번쯤.
+// 도는 공만 그린다: 말하는 중·바뀌는 중·막 만졌을 때의 기록 중에는 1초 30번, 30초 넘게 안 만진 기록 중에는 1초 15번,
+// 아주 천천히 도는 쉬는 공은 1초 12번쯤이고 30초 넘게 안 만지면 멈춘다 (화면을 한 번 그릴 때마다 배터리를 쓴다).
 // 보이는 공이 모두 멈춰 있으면 아예 그리지 않고, 화면을 만지거나 상태가 바뀌면 다시 시작한다.
-const orbBusy = now => S.rec && !S.paused || vHolding || ORBS.some(o => o.key && now - o.t0 <= o.dur);
+const ORB_AWAKE = 30000;
+let orbTouched = performance.now();
+const orbAwake = now => Math.max(0, Math.min(1, (orbTouched + ORB_AWAKE + 1000 - now) / 1000)); // 1 = 돎, 마지막 1초 동안 서서히 0
+const orbTurning = now => vHolding || ORBS.some(o => o.key && now - o.t0 <= o.dur);
+const orbGap = now => orbTurning(now) ? 26 : S.rec && !S.paused ? (orbAwake(now) ? 26 : 56) : 70;
 const orbReduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
 const orbKey = o => o.cfg.kind === 'mic' ? (vHolding ? 'on' : 'idle') : !S.rec ? 'idle' : S.paused ? 'paused' : 'on';
-const orbMoves = o => o.cv.clientWidth > 0 && (!o.still || o.key !== orbKey(o) || o.cv.width !== Math.round(o.cv.clientWidth * Math.min(3, window.devicePixelRatio || 1)));
+const orbMoves = o => o.cv.clientWidth > 0 && (!o.still || o.key !== orbKey(o) || o.key === 'idle' && ORB_ST[o.cfg.kind].idle.sp > 0 && !orbReduce() && orbAwake(performance.now()) > 0 || o.cv.width !== Math.round(o.cv.clientWidth * Math.min(3, window.devicePixelRatio || 1)));
 let orbT = 0;
 function orbNext(ms) { orbRaf = 1; clearTimeout(orbT); orbT = setTimeout(() => { if (document.hidden) return; if (ORBS.some(orbMoves)) orbRaf = requestAnimationFrame(orbLoop); else orbNext(400); }, ms); }
 function orbLoop(now) {
   const dt = Math.min(.1, Math.max(0, now - orbLast) / 1000), reduce = orbReduce(); orbLast = now;
   for (const o of ORBS) drawOrb(o, now, dt, reduce);
-  orbNext(!ORBS.some(orbMoves) ? 400 : orbBusy(now) ? 26 : 70);
+  orbNext(!ORBS.some(orbMoves) ? 400 : orbGap(now));
 }
-function orbStart() { if (!orbRaf && ORBS.length) { orbLast = performance.now(); orbRaf = requestAnimationFrame(orbLoop); } }
+function orbStart() { if (!orbRaf && ORBS.length) { orbTouched = orbLast = performance.now(); orbRaf = requestAnimationFrame(orbLoop); } }
 function orbStop() { if (orbRaf > 1) cancelAnimationFrame(orbRaf); clearTimeout(orbT); orbRaf = 0; }
+addEventListener('pointerdown', () => { orbTouched = performance.now(); }, { passive: true, capture: true });
 addEventListener('click', () => { if (orbRaf === 1 && !document.hidden) orbNext(30); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) orbStop(); else orbStart(); });
 function navDotMove() {
