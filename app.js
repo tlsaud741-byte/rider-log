@@ -197,10 +197,10 @@ function onPos(p) {
   if (live) live.addPoint(pt);
 }
 function onPosErr(e) {
-  if (e.code === 1) { setPill('#pGps', '위치 거절됨', 'bad'); toast('위치 허용이 필요해요. 자료 탭 > 사용법을 봐 주세요.', 5000); }
+  if (e.code === 1) { setPill('#pGps', '위치 거절됨', 'bad'); S.gpsNo = true; if (S.rec && !S.last) dropRec().catch(() => { }); toast('위치를 허용해야 기록할 수 있어요. 자료 탭 > 사용법을 봐 주세요.', 6000); }
   else setPill('#pGps', 'GPS 찾는 중', 'mid');
 }
-function startGps() { if (S.watch != null) return; if (!navigator.geolocation) { toast('이 브라우저는 위치를 지원하지 않아요.'); return; } S.watch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); }
+function startGps() { if (S.watch != null) return; if (!navigator.geolocation) { toast('이 브라우저는 위치를 지원하지 않아요.'); return; } S.gpsNo = false; S.watch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); }
 function stopGps() { if (S.watch != null) navigator.geolocation.clearWatch(S.watch); S.watch = null; }
 
 async function motionPermission() {
@@ -254,6 +254,7 @@ async function syncNative() {
     if (st.acc >= 0 && st.fixAge >= 0 && st.fixAge < 15000) setPill('#pGps', 'GPS ' + st.acc + 'm', st.acc <= 20 ? 'on' : st.acc <= 50 ? 'mid' : 'bad');
     else setPill('#pGps', 'GPS 찾는 중', 'mid');
     setPill('#pSen', '백그라운드 기록 중', 'on');
+    if (st.paused) { setPill('#pGps', '일시정지', 'mid'); setPill('#pSen', '일시정지', 'mid'); } // 쉬는 동안은 위치와 센서를 끈다
   }
   battWarn(st);
 }
@@ -262,6 +263,8 @@ function battWarn(st) {
   e.hidden = st.battOk !== false;
 }
 const activeMs = () => { const n = Date.now(); return n - S.t0 - S.pausedMs - (S.paused ? n - S.pauseAt : 0); };
+/* 운행 하나의 시간. 일시정지한 시간은 뺀다 (시간당 수입이 낮게 나오지 않게) */
+const rideMs = t => S.rec && t.id === S.trip && S.t0 ? Math.max(0, activeMs()) : Math.max(0, (t.end || Date.now()) - t.t - (t.pauses || []).reduce((s, [a, b]) => s + (b - a), 0));
 function paintPause() {
   const pb = $('#pauseBtn'), hint = $('#recHint');
   document.body.classList.toggle('is-paused', !!(S.rec && S.paused));
@@ -297,11 +300,12 @@ function setRecFace(on) {
   paintPause();
   paintAd();
 }
-function nativeUiOn(t0, pausedNow) {
-  S.rec = true; S.t0 = t0; widgetPush();
-  if (pausedNow && !S.paused) { S.paused = true; S.pauseAt = Date.now(); } else if (!pausedNow) resetPause();
+function nativeUiOn(t0, st) {
+  S.rec = true; S.t0 = t0; resetPause();
+  if (st) Object.assign(S, { paused: !!st.paused, pauseAt: st.paused ? st.pauseAt || Date.now() : 0, pausedMs: st.pausedMs || 0, pauses: Array.isArray(st.pauses) ? st.pauses : [] });
+  widgetPush();
   setRecFace(true);
-  $('#nTime').textContent = hmsLive(0);
+  $('#nTime').textContent = hmsLive(activeMs());
   clearInterval(S.timer); S.timer = setInterval(() => { $('#nTime').textContent = hmsLive(activeMs()); }, 1000);
   clearInterval(syncT); syncT = setInterval(() => syncNative().catch(() => { }), 3000);
   $('#wakeMsg').textContent = '화면을 꺼도, 배달앱을 써도 계속 기록돼요. 위쪽 알림에 ‘라이더월렛 기록 중’이 보이면 정상이에요.';
@@ -312,7 +316,7 @@ window.nativeOpenRec = () => { if (!S.rec) { show('rec'); toast('움직이고 �
 window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
 window.nativeResume = () => { try { ovPaint(); bellPaint(); } catch (e) { } if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); } battWarn(nstat()); };
 async function restoreNative(st) {
-  S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now(), !!st.paused); await syncNative(); kgArm().catch(() => { });
+  S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now(), st); await syncNative(); kgArm().catch(() => { });
 }
 async function startNativeRec() {
   const t = Date.now();
@@ -363,11 +367,17 @@ async function startRec() {
   localStorage.setItem('openTrip', S.trip);
   await wakeOn();
   try { navigator.storage?.persist?.(); } catch (e) { }
+  if (S.gpsNo) { S.gpsNo = false; await dropRec(); return; } // 준비하는 사이에 위치를 거절했다
   setRecFace(true);
   $('#nDist').textContent = '0.0'; $('#nBump').textContent = '0'; $('#nTime').textContent = hmsLive(0);
   S.timer = setInterval(() => { $('#nTime').textContent = hmsLive(activeMs()); }, 1000);
   S.t0 = t;
   toast('기록을 시작했어요. 화면을 켜 둔 채로 다니세요.');
+}
+/* 인터넷 창에서 위치를 거절했을 때: 점이 하나도 없는 운행을 남기지 않고 시작을 되돌린다 */
+async function dropRec() {
+  clearInterval(S.timer); S.rec = false; resetPause(); stopGps(); wakeOff(); setRecFace(false);
+  localStorage.removeItem('openTrip'); await del('trips', S.trip); renderToday();
 }
 async function stopRec() {
   if (NATIVE) return stopNativeRec();
@@ -713,7 +723,7 @@ $('#sSave').onclick = async () => {
 async function renderToday() {
   const k = today();
   const [trips, inc, stops, bumps] = await Promise.all([dayRange('trips', k), dayRange('income', k), dayRange('stops', k), dayRange('bumps', k)]);
-  let dist = 0, ms = 0; for (const t of trips) { dist += t.dist || 0; ms += (t.end || Date.now()) - t.t; }
+  let dist = 0, ms = 0; for (const t of trips) { dist += t.dist || 0; ms += rideMs(t); }
   if (S.rec) dist += 0; // 진행 중 거리는 위 숫자판에
   const sum = inc.filter(x => x.kind !== 'cost').reduce((a, b) => a + (b.amt || 0) + (b.promo || 0), 0);
   const typed = inc.reduce((a, b) => a + (b.cnt || 0), 0);
@@ -927,7 +937,7 @@ async function renderIncome() {
   const gross = inc.reduce((a, r) => a + r.amt + (r.promo || 0), 0), promo = inc.reduce((a, r) => a + (r.promo || 0), 0), cnt = inc.reduce((a, r) => a + (r.cnt || 0), 0);
   const tax = Math.floor(gross * d.tax / 100 / 10) * 10, ins = Math.round(gross * d.ins / 100), fee = Math.round(gross * d.fee / 100);
   const costs = cost.reduce((a, r) => a + r.amt, 0), pay = gross - tax - ins - fee, net = pay - costs;
-  let ms = 0, dist = 0; for (const t of trips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
+  let ms = 0, dist = 0; for (const t of trips) { ms += rideMs(t); dist += t.dist || 0; }
   const h = ms / 36e5, km = dist / 1000;
   $('#perLbl').textContent = lbl;
   $('#net').textContent = won(net) + '원';
@@ -966,7 +976,7 @@ async function widgetPushNow() {
     const [dRows, dTrips, wRows] = await Promise.all([range('income', df, dt), range('trips', df, dt), range('income', wf, wf + 7 * 864e5 - 1)]);
     const inc = dRows.filter(r => r.kind !== 'cost');
     let ms = 0, distM = 0;
-    for (const t of dTrips) { if (S.rec && t.id === S.trip) continue; ms += (t.end || Date.now()) - t.t; distM += t.dist || 0; }
+    for (const t of dTrips) { if (S.rec && t.id === S.trip) continue; ms += rideMs(t); distM += t.dist || 0; }
     const week = [0, 0, 0, 0, 0, 0, 0];
     for (const r of wRows) { if (r.kind === 'cost') continue; const i = Math.round((dayStart(r.day || dayKey(r.t)) - wf) / 864e5); if (i >= 0 && i < 7) week[i] += (r.amt || 0) + (r.promo || 0); }
     const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -984,7 +994,7 @@ async function renderDash() {
   const [df, dt] = perRange('day');
   const [dRows, dTrips] = await Promise.all([range('income', df, dt), range('trips', df, dt)]);
   const gross = grossOf(dRows);
-  let ms = 0, dist = 0; for (const t of dTrips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
+  let ms = 0, dist = 0; for (const t of dTrips) { ms += rideMs(t); dist += t.dist || 0; }
   const h = ms / 36e5;
   $('#todayEarn').textContent = won(gross) + '원';
   { const tc = dRows.filter(r => r.kind !== 'cost').reduce((s, r) => s + (r.cnt || 0), 0); $('#todayCnt').textContent = tc ? tc + '건 · 건당 ' + won(gross / tc) : '아직 적은 수입이 없어요'; }
@@ -1083,7 +1093,7 @@ async function renderStl() {
   const o = stlAgg(map, a, b), g = o.a + o.p, de = stlDed(g), d = D();
   const cList = rows.filter(r => r.kind === 'cost' && (r.day || dayKey(r.t)) >= kOf(a) && (r.day || dayKey(r.t)) <= kOf(b)).sort((x, y) => (y.t || 0) - (x.t || 0) || y.id - x.id), cTot = cList.reduce((s, r) => s + (r.amt || 0), 0);
   stlCostTot = cTot;
-  let ms = 0, dist = 0; const tdays = {}; for (const t of trips) { const tm = (t.end || Date.now()) - t.t; ms += tm; dist += t.dist || 0; const q = tdays[dayKey(t.t)] ||= { n: 0, ms: 0, dist: 0 }; q.n++; q.ms += tm; q.dist += t.dist || 0; }
+  let ms = 0, dist = 0; const tdays = {}; for (const t of trips) { const tm = rideMs(t); ms += tm; dist += t.dist || 0; const q = tdays[dayKey(t.t)] ||= { n: 0, ms: 0, dist: 0 }; q.n++; q.ms += tm; q.dist += t.dist || 0; }
   stlRows = {};
   const gWeek = num(localStorage.getItem('gWeek'), 0);
   const goal = stlP === 'month' ? d.goal : stlP === 'week' ? gWeek : 0;
@@ -1352,7 +1362,7 @@ async function bragData(k) {
   if (k === today()) pts.push(...buf);
   const good = pts.filter(p => p.acc <= 35 && p.lat != null);
   let dist = 0, last = null; for (const p of good) { if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500 && !(p.spd != null && p.spd >= 0 && p.spd < 0.5)) dist += d; } last = p; }
-  let ms = 0; for (const t of trips) ms += (t.end || Date.now()) - t.t;
+  let ms = 0; for (const t of trips) ms += rideMs(t);
   const ins = inc.filter(x => x.kind !== 'cost');
   const typed = ins.reduce((a, b) => a + (b.cnt || 0), 0);
   const d0 = new Date(dayStart(k)), mf = new Date(d0.getFullYear(), d0.getMonth(), 1).getTime() + DAY_OFF;
@@ -2545,7 +2555,7 @@ async function renderHome() {
   const [df, dt] = perRange('day');
   const [rows, trips] = await Promise.all([range('income', df, dt), range('trips', df, dt)]);
   const gross = grossOf(rows), de = stlDed(gross);
-  let ms = 0, dist = 0; for (const t of trips) { ms += (t.end || Date.now()) - t.t; dist += t.dist || 0; }
+  let ms = 0, dist = 0; for (const t of trips) { ms += rideMs(t); dist += t.dist || 0; }
   if (S.rec) dist = Math.max(dist, kgBase + S.dist);
   $('#hNet').textContent = won(de.pay) + '원';
   $('#hSub').textContent = gross ? '번 돈 ' + won(gross) + '원 − 세금·보험 ' + won(de.sum) + '원' : '오늘 수입을 넣으면 세금·보험을 뺀 금액이 보여요';
@@ -3286,6 +3296,7 @@ setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNo
     $('#wakeMsg').textContent = st.rec ? $('#wakeMsg').textContent : '시작을 누르면 화면을 꺼도, 배달앱을 써도 계속 기록돼요.';
     paintBkLast(); paintAd();
     try { if (typeof Android.takeOpenRec === 'function' && Android.takeOpenRec() === '1') window.nativeOpenRec(); } catch (e) { }
+    try { if (typeof Android.takeResumed === 'function' && Android.takeResumed() === '1') toast('꺼졌던 운행을 이어서 기록해요. 끝난 운행이면 운행 탭에서 길게 눌러 정지해 주세요.', 8000); } catch (e) { }
     try { const wa = typeof Android.takeWidgetAct === 'function' ? Android.takeWidgetAct() : ''; if (wa) setTimeout(() => window.nativeWidgetAct(wa), 600); } catch (e) { }
     widgetPush();
     // 처음 켤 때 한 번: 배터리 절약 예외를 바로 물어본다 (갤럭시가 기록을 멈추지 않게)
