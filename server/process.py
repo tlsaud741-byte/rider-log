@@ -12,15 +12,19 @@
   - 같은 자리에서 2분 넘게 선 곳 (신호 대기보다 길게 선 곳은 문 앞일 수 있어 일단 뺀다)
   - 그 기기가 올린 입구 노트의 문 위치
 안전한 쪽으로 넉넉히 빼는 거라, 실제보다 더 빠질 수 있다.
+
+메모리: 원본 조각(json)은 새로 온 묶음만 읽어 작은 파일(processed/cache/<기기>/)로 바꿔 두고, 가공은 하루 치씩 읽는다.
+그래서 기록이 몇 달 쌓여도 한 번에 하루 치 점과 칸별 값만 메모리에 올라간다. 작은 파일은 언제든 지워도 원본에서 다시 만든다.
 """
-import csv, gzip, hashlib, io, json, math, os, shutil, statistics, sys, tempfile
-from datetime import datetime, timedelta, timezone
+import csv, gzip, hashlib, json, math, os, resource, shutil, statistics, sys, tempfile, time
+from array import array
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 KST = timezone(timedelta(hours=9))
 STAND_SEC = 120      # 이만큼 서 있으면 문 후보
 STAND_MS = 1.0       # m/s 미만이면 서 있는 것
-PT_COLS = 'time,trip,lat,lon,acc,alt,spd,speed_kmh,hdg,vib,vmax,gx,gy,gz,ns'.split(',')
 BUMP_COLS = 'time,trip,kind,lat,lon,acc,spd,g,ms2'.split(',')
 VIS_COLS = 'from,to,trip,sec,plat,plon,elat,elon,walk,dlat,dlon,wlen,lost,kind,pair,sure,why'.split(',')
 
@@ -41,81 +45,146 @@ def num(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def read_chunks(root, dev):
-    """원본 조각에서 점·충격을 모은다. 같은 시각 점은 하나만 (서버가 이미 중복을 막지만 옛 중복 파일도 안전하게)."""
-    pts, bumps = {}, {}
-    base = os.path.join(root, 'live', dev)
-    files = []
-    for d, _, fs in os.walk(base):
-        for f in fs:
-            if f.endswith('.json'): files.append(os.path.join(d, f))
-    for fp in sorted(files):
-        try: o = json.load(open(fp))
-        except Exception: continue
-        if not isinstance(o, dict): continue
-        recs = []
-        for r in o.get('pts') or []: recs.append(('p', r))
-        for r in o.get('bumps') or []: recs.append(('b', r))
-        for r in o.get('lines') or []:
-            if isinstance(r, dict): recs.append((str(r.get('k')), r))
-        for k, r in recs:
-            if not isinstance(r, dict) or num(r.get('t')) is None: continue
-            t = int(r['t'])
-            if k == 'p':
-                if num(r.get('lat')) is None or num(r.get('lon')) is None: continue
-                pts.setdefault(t, r)
-            elif k in ('b', 'h'):
-                bumps.setdefault((t, k), r)
-    return pts, bumps
+# ---------- 원본 조각 → 하루씩 꺼내 쓰는 작은 파일 ----------
+MAGIC = b'rpcache1\n'
+FCOLS = ('lat', 'lon', 'acc', 'spd', 'vib', 'hdg')
+T_MIN, T_MAX = 1420038000000, 4102412400000     # 2015년 ~ 2100년. 이 밖의 시각은 폰이 잘못 적은 것이라 버린다
 
 
-def stand_doors(pts):
-    """한 운행 안에서 2분 넘게 서 있던 자리 → (lat, lon, 시작 t, 끝 t)"""
-    by = {}
-    for t in sorted(pts):
-        by.setdefault(pts[t].get('trip'), []).append(pts[t])
-    out = []
-    for tr in by.values():
-        run = []
-        def flush():
-            if len(run) >= 2 and run[-1]['t'] - run[0]['t'] >= STAND_SEC * 1000:
-                out.append((sum(p['lat'] for p in run) / len(run), sum(p['lon'] for p in run) / len(run), run[0]['t'], run[-1]['t'], run[0].get('trip')))
-        for p in tr:
-            s = num(p.get('spd'))
-            if s is not None and s < STAND_MS and (num(p.get('acc')) or 0) <= 50:
-                run.append(p)
-            else:
-                flush(); run = []
-        flush()
-    return out
+def fnum(v):
+    """숫자(또는 숫자 글자)면 실수, 아니면 nan. 파일에는 nan 으로, 꺼낼 때는 None 으로."""
+    if v is None or isinstance(v, bool): return math.nan
+    try: return float(v)
+    except (TypeError, ValueError): return math.nan
 
 
-def write_inputs(d, pts, bumps, doors):
-    def w(name, cols, rows):
-        with open(os.path.join(d, name), 'w', newline='', encoding='utf-8-sig') as f:
-            wr = csv.writer(f); wr.writerow(cols)
-            for r in rows: wr.writerow(r)
-    rows = []
-    for t in sorted(pts):
-        p = pts[t]
-        spd = num(p.get('spd'))
-        rows.append([iso(t), p.get('trip', ''), p['lat'], p['lon'], p.get('acc', ''), p.get('alt', ''), '' if spd is None else spd,
-                     '' if spd is None else round(spd * 3.6, 1), p.get('hdg', ''), p.get('vib', ''), p.get('vmax', ''),
-                     p.get('gx', ''), p.get('gy', ''), p.get('gz', ''), p.get('ns', '')])
-    w('points.csv', PT_COLS, [['' if v is None else v for v in r] for r in rows])
-    rows = []
-    for (t, k) in sorted(bumps):
-        b = bumps[(t, k)]
-        kind = b.get('kind') or ('bump' if k == 'b' else 'crash')
-        rows.append([iso(t), b.get('trip', ''), kind, b.get('lat'), b.get('lon'), b.get('acc'), b.get('spd'), b.get('g'), b.get('ms2')])
-    w('bumps.csv', BUMP_COLS, [['' if v is None else v for v in r] for r in rows])
-    vis = []
-    for la, lo, t0, t1, trip in stand_doors(pts):
-        vis.append([iso(t0), iso(t1), trip, int((t1 - t0) / 1000), la, lo, la, lo, '', la, lo, '', 'false', 'stand', '', '', 'stood'])
-    for i, dr in enumerate(doors):
-        vis.append(['', '', '', 0, dr['lat'], dr['lon'], dr['lat'], dr['lon'], '', dr['lat'], dr['lon'], '', 'false', 'door', '', '', 'note'])
-    w('visits.csv', VIS_COLS, vis)
-    return len(vis)
+def text(v):
+    return '' if v is None else str(v)
+
+
+def day_of(t):
+    return (t + 9 * 3600000) // 86400000             # 한국 날짜 번호
+
+
+def day_name(n):
+    return date.fromordinal(719163 + n).isoformat()
+
+
+class Chunks:
+    """한 기기의 원본 조각 전부. 묶음(운행 폴더)마다 작은 파일 하나로 바꿔 두고, 조각이 늘거나 바뀐 묶음만 다시 만든다."""
+    def __init__(self, root, dev):
+        self.base, self.dir = os.path.join(root, 'live', dev), os.path.join(root, 'processed', 'cache', dev)
+        self.heads, self.bumps, self.remade = [], {}, 0     # heads: [(작은 파일, 머리)] 묶음 이름 순
+        groups = {}
+        for d, _, fs in os.walk(self.base):
+            for f in fs:
+                if not f.endswith('.json'): continue
+                try: st = os.stat(os.path.join(d, f))
+                except OSError: continue
+                groups.setdefault(os.path.relpath(d, self.base), {})[f] = [st.st_size, st.st_mtime_ns]
+        os.makedirs(self.dir, exist_ok=True)
+        want = set()
+        for g in sorted(groups, key=lambda x: x + '/'):
+            name = hashlib.sha256(g.encode()).hexdigest()[:24] + '.bin'; want.add(name)
+            fp = os.path.join(self.dir, name); h = self.head(fp)
+            if h is None or h['files'] != groups[g]:
+                self.make(fp, os.path.join(self.base, g), groups[g]); self.remade += 1; h = self.head(fp)
+            self.heads.append((fp, h))
+            for t, k, row in h.pop('bumps'): self.bumps.setdefault((t, k), row)
+            h.pop('files')
+        for f in os.listdir(self.dir):                      # 원본이 지워진 묶음(보관 기간·삭제 요청)은 작은 파일도 지운다
+            if f not in want: os.unlink(os.path.join(self.dir, f))
+        self.days = sorted({int(n) for _, h in self.heads for n in h['days']})
+        self.names = {day_name(n): n for n in self.days}
+
+    @staticmethod
+    def head(fp):
+        try:
+            with open(fp, 'rb') as f:
+                if f.readline() != MAGIC: return None
+                n = int(f.readline()); h = json.loads(f.read(n)); h['at'] = f.tell(); return h
+        except (OSError, ValueError): return None
+
+    @staticmethod
+    def make(fp, folder, files):
+        """조각을 읽어 날짜별로 묶어 적는다. 같은 시각 점은 먼저 온 하나만."""
+        days, bumps, trips, seen = {}, [], {}, set()
+        for name in sorted(files):
+            try:
+                with open(os.path.join(folder, name)) as f: o = json.load(f)
+            except Exception: continue
+            if not isinstance(o, dict): continue
+            recs = [('p', r) for r in o.get('pts') or []] + [('b', r) for r in o.get('bumps') or []]
+            recs += [(str(r.get('k')), r) for r in o.get('lines') or [] if isinstance(r, dict)]
+            for k, r in recs:
+                if not isinstance(r, dict) or num(r.get('t')) is None or not T_MIN < r['t'] < T_MAX: continue
+                t = int(r['t'])
+                if k == 'p':
+                    if num(r.get('lat')) is None or num(r.get('lon')) is None or t in seen: continue
+                    seen.add(t); c = days.setdefault(day_of(t), (array('q'), array('q')) + tuple(array('d') for _ in FCOLS))
+                    c[0].append(t); c[1].append(trips.setdefault(text(r.get('trip')), len(trips)))
+                    for x, col in zip(c[2:], FCOLS): x.append(fnum(r.get(col)))
+                elif k in ('b', 'h'):
+                    bumps.append([t, k, [text(x) for x in (r.get('trip'), r.get('kind') or ('bump' if k == 'b' else 'crash'), r.get('lat'), r.get('lon'), r.get('acc'), r.get('spd'), r.get('g'), r.get('ms2'))]])
+        at, where = 0, {}
+        for n in sorted(days): where[n] = [at, len(days[n][0])]; at += 8 * len(days[n]) * len(days[n][0])
+        h = json.dumps(dict(files=files, trips=list(trips), days=where, bumps=bumps), ensure_ascii=False).encode()
+        with open(fp + '.tmp', 'wb') as f:
+            f.write(MAGIC + b'%d\n' % len(h) + h)
+            for n in sorted(days):
+                for x in days[n]: x.tofile(f)
+        newest = max(v[1] for v in files.values()); os.utime(fp + '.tmp', ns=(newest, newest))   # 보관 기간은 원본과 똑같이 센다
+        os.replace(fp + '.tmp', fp)
+
+    def points(self, day):
+        """그날의 점 목록 (시각 순). 여러 묶음에 같은 시각 점이 있으면 앞 묶음 것만."""
+        n, out = self.names.get(day) if isinstance(day, str) else day, {}
+        for fp, h in self.heads:
+            w = h['days'].get(str(n))
+            if not w: continue
+            cols = [array('q'), array('q')] + [array('d') for _ in FCOLS]
+            with open(fp, 'rb') as f:
+                f.seek(h['at'] + w[0])
+                for c in cols: c.fromfile(f, w[1])
+            name, trips = day_name(n), h['trips']
+            for t, tr, la, lo, acc, spd, vib, hdg in zip(*cols):
+                if t not in out:
+                    out[t] = dict(t=t, day=name, trip=trips[tr], lat=la, lon=lo, acc=acc if acc == acc else None, spd=spd if spd == spd else None,
+                                  vib=vib if vib == vib else None, hdg=hdg if hdg == hdg else None)
+        return [out[t] for t in sorted(out)]
+
+    def bump_rows(self):
+        """avprep 이 읽는 bumps.csv 한 줄과 같은 모양"""
+        return [dict(zip(BUMP_COLS, [iso(t)] + self.bumps[(t, k)])) for t, k in sorted(self.bumps)]
+
+
+class Stands:
+    """한 운행 안에서 2분 넘게 서 있던 자리를 찾는다. 점을 시각 순으로 하나씩 넣는다 (날이 바뀌어도 이어진다)."""
+    def __init__(self):
+        self.runs, self.found = {}, {}
+
+    def add(self, p):
+        tr = p['trip']; run = self.runs.setdefault(tr, []); self.found.setdefault(tr, [])
+        if p['spd'] is not None and p['spd'] < STAND_MS and (p['acc'] or 0) <= 50: run.append((p['t'], p['lat'], p['lon']))
+        elif run: self.close(tr)
+
+    def close(self, tr):
+        run = self.runs[tr]
+        if len(run) >= 2 and run[-1][0] - run[0][0] >= STAND_SEC * 1000:
+            self.found[tr].append((sum(p[1] for p in run) / len(run), sum(p[2] for p in run) / len(run), run[0][0], run[-1][0], tr))
+        self.runs[tr] = []
+
+    def done(self):
+        """[(lat, lon, 시작 t, 끝 t, 운행)]"""
+        for tr in self.runs: self.close(tr)
+        return [x for v in self.found.values() for x in v]
+
+
+def visit_rows(stands, doors):
+    """avprep 이 읽는 visits.csv 한 줄과 같은 모양: 오래 선 자리 + 입구 노트의 문"""
+    vis = [[iso(t0), iso(t1), trip, int((t1 - t0) / 1000), la, lo, la, lo, '', la, lo, '', 'false', 'stand', '', '', 'stood'] for la, lo, t0, t1, trip in stands]
+    vis += [['', '', '', 0, d['lat'], d['lon'], d['lat'], d['lon'], '', d['lat'], d['lon'], '', 'false', 'door', '', '', 'note'] for d in doors]
+    return [dict(zip(VIS_COLS, map(text, r))) for r in vis]
 
 
 def swap(src, dst):
@@ -189,13 +258,19 @@ def vib_seconds(fp):
     return out
 
 
-def raw_to_vib(root, dev, pts):
+def raw_to_vib(root, dev, src):
     """새로 온 raw 파일만 1초 요약으로 바꿔 processed/vib/<기기>/ 에 둔다 (raw 는 90일 뒤 지워져도 요약은 남음). 위치는 같은 초의 점."""
     rd, vd = os.path.join(root, 'raw', dev), os.path.join(root, 'processed', 'vib', dev)
     if not os.path.isdir(rd): return 0
-    bysec = {}
-    for t, p in pts.items():
-        bysec.setdefault(t // 1000, p)
+    held = {}                                            # 날 → {초: 점}. 최근 이틀 치만 들고 있는다
+    def at(sec):
+        n = day_of(sec * 1000)
+        if n not in held:
+            if len(held) > 1: held.pop(next(iter(held)))
+            held[n] = d = {}
+            if n in src.days:
+                for p in src.points(n): d.setdefault(p['t'] // 1000, p)
+        return held[n].get(sec)
     done = 0
     for d, _, fs in os.walk(rd):
         for f in sorted(fs):
@@ -203,19 +278,23 @@ def raw_to_vib(root, dev, pts):
             fp = os.path.join(d, f)
             day = os.path.basename(d)
             vp = os.path.join(vd, day + '_' + f[:-7] + '.csv')
-            if os.path.exists(vp) and os.path.getmtime(vp) >= os.path.getmtime(fp): continue
-            try: rows = vib_seconds(fp)
+            try:
+                got = os.path.getmtime(fp)
+                if os.path.exists(vp) and os.path.getmtime(vp) >= got: continue
+                rows = vib_seconds(fp)
             except (OSError, EOFError, ValueError) as e:
                 print('raw 건너뜀', f, e); continue
             os.makedirs(vd, exist_ok=True)
-            tmp = vp + '.tmp'
+            tmp, n = vp + '.tmp', 0
             with open(tmp, 'w', newline='') as o:
                 w = csv.writer(o); w.writerow(['t', 'trip', 'lat', 'lon', 'vrms', 'hrms', 'vmax', 'spd_kmh'])
                 for t, trip, vr, hr, vm in rows:
-                    p = bysec.get(t // 1000) or bysec.get(t // 1000 + 1) or bysec.get(t // 1000 - 1)
+                    p = at(t // 1000) or at(t // 1000 + 1) or at(t // 1000 - 1)
                     if p:
-                        sp = num(p.get('spd'))
+                        n += 1; sp = p['spd']
                         w.writerow([t, trip, p['lat'], p['lon'], vr, hr, vm, '' if sp is None else round(sp * 3.6, 1)])
+            # 진동 원본이 위치보다 먼저 왔으면(위치가 없는 초가 1할 넘음) 일주일 동안은 다음 가공 때 다시 만들게 시각을 옛날로 적는다
+            if n < len(rows) * 0.9 and time.time() - got < 7 * 86400: os.utime(tmp, (got - 1, got - 1))
             os.replace(tmp, vp); done += 1
     return done
 
@@ -230,16 +309,23 @@ def vib_bin(kmh):
     return None
 
 
+def mid(c):
+    """Counter(값 → 개수)의 중앙값. 값은 소수 셋째 자리까지라 종류가 적어서, 몇 달 치여도 메모리를 거의 안 쓴다."""
+    n, seen, lo = sum(c.values()), 0, None
+    for v in sorted(c):
+        seen += c[v]
+        if lo is None and seen >= (n + 1) // 2: lo = v
+        if seen >= n // 2 + 1: return (lo + v) / 2 if n % 2 == 0 else v
+
+
 def vib_baseline(samples):
     """samples: [(vrms, km/h)] → {구간번호: 중앙값, 'all': 전체 중앙값}. 이 기기·거치에서 '평소' 흔들림. 자료가 모자라면 None."""
-    by = {}
+    by, al = {}, Counter()
     for v, k in samples:
         b = vib_bin(k)
-        if b is not None: by.setdefault(b, []).append(v)
-    allv = [v for l in by.values() for v in l]
-    base = {'all': statistics.median(allv) if len(allv) >= VIB_MIN_BASE else None}
-    for b, l in by.items():
-        base[b] = statistics.median(l) if len(l) >= VIB_MIN_BASE else None
+        if b is not None: by.setdefault(b, Counter())[v] += 1; al[v] += 1
+    base = {b: mid(c) if sum(c.values()) >= VIB_MIN_BASE else None for b, c in by.items()}
+    base['all'] = mid(al) if sum(al.values()) >= VIB_MIN_BASE else None
     return base
 
 
@@ -258,29 +344,31 @@ def vib_cells(root, dev, out_shareable):
         with open(os.path.join(out_shareable, 'road_cells_15m.csv'), encoding='utf-8-sig') as f:
             for r in csv.DictReader(f): keep.add((round(float(r['la']), 6), round(float(r['lo']), 6)))
     except OSError: return 0
-    cells, allmov = {}, []
+    cells = {}                                           # 칸 → [흔들림들, km/h들, 파일 수, 마지막 파일]
     vd = os.path.join(root, 'processed', 'vib', dev)
     if not os.path.isdir(vd): return 0
-    for f in sorted(os.listdir(vd)):
-        if not f.endswith('.csv'): continue
-        with open(os.path.join(vd, f)) as fh:
-            for r in csv.DictReader(fh):
-                try: la, lo, v = float(r['lat']), float(r['lon']), float(r['vrms'])
-                except (ValueError, KeyError): continue
-                try: kmh = float(r.get('spd_kmh') or '')
-                except ValueError: kmh = None
-                if kmh is not None: allmov.append((v, kmh))
-                k, ctr = avprep.cell_key(la, lo)
-                key = (round(ctr[0], 6), round(ctr[1], 6))
-                if key in keep:
-                    l = cells.setdefault(key, [])
-                    if len(l) < 5000: l.append((v, kmh, f))
-    base = vib_baseline(allmov)
+    def seconds():
+        for f in sorted(os.listdir(vd)):
+            if not f.endswith('.csv'): continue
+            with open(os.path.join(vd, f)) as fh:
+                for r in csv.DictReader(fh):
+                    try: la, lo, v = float(r['lat']), float(r['lon']), float(r['vrms'])
+                    except (ValueError, KeyError): continue
+                    try: kmh = float(r.get('spd_kmh') or '')
+                    except ValueError: kmh = None
+                    ctr = avprep.cell_key(la, lo)[1]
+                    key = (round(ctr[0], 6), round(ctr[1], 6))
+                    if key in keep:
+                        c = cells.setdefault(key, [array('d'), array('d'), 0, None])
+                        if len(c[0]) < 5000:
+                            c[0].append(v); c[1].append(math.nan if kmh is None else kmh)
+                            if c[3] != f: c[2] += 1; c[3] = f
+                    if kmh is not None: yield v, kmh
+    base = vib_baseline(seconds())
     rows = []
-    for (la, lo), items in sorted(cells.items()):
-        v = sorted(x[0] for x in items)
-        rel = sorted(r for r in (vib_rel(x[0], x[1], base) for x in items if x[1] is not None) if r is not None)
-        nf = len(set(x[2] for x in items))
+    for (la, lo), (vs, ks, nf, _) in sorted(cells.items()):
+        v = sorted(vs)
+        rel = sorted(r for r in (vib_rel(x, k, base) for x, k in zip(vs, ks) if k == k) if r is not None)
         rows.append([la, lo, len(v), round(statistics.median(v), 3), round(v[min(len(v) - 1, int(len(v) * 0.9))], 3),
                      round(statistics.median(rel), 3) if rel else '', round(rel[min(len(rel) - 1, int(len(rel) * 0.9))], 3) if rel else '', nf])
     with open(os.path.join(out_shareable, 'vib_cells.csv'), 'w', newline='', encoding='utf-8') as o:
@@ -290,25 +378,36 @@ def vib_cells(root, dev, out_shareable):
 
 def main(root, dev):
     import avprep
-    pts, bumps = read_chunks(root, dev)
-    if not pts:
+    began = time.time()
+    src = Chunks(root, dev)
+    if not src.days:
         print('점이 없어서 가공 안 함'); return 0
     doors = []
     try: doors = json.load(open(os.path.join(root, 'doors', dev + '.json')))
     except Exception: pass
-    with tempfile.TemporaryDirectory(prefix='rp-in-') as inp, tempfile.TemporaryDirectory(prefix='rp-out-') as out:
-        nv = write_inputs(inp, pts, bumps, doors)
-        nraw = raw_to_vib(root, dev, pts)
+    st, n_pts = Stands(), 0
+    for day in src.names:
+        P = src.points(day); n_pts += len(P)
+        for p in P: st.add(p)
+    P = None
+    with tempfile.TemporaryDirectory(prefix='rp-out-') as out:
+        V, B, _ = avprep.once(visit_rows(st.done(), doors), src.bump_rows(), [])
+        nraw = raw_to_vib(root, dev, src)
         try:
-            avprep.build(out, [inp])
+            avprep.build_days(out, list(src.names), src.points, V, B, [], {}, {})
         except SystemExit as e:
             print('가공 건너뜀:', e); return 0
         ncell = vib_cells(root, dev, os.path.join(out, 'shareable'))
-        run = {'vib_files_new': nraw, 'vib_cells': ncell, 'dev_points': len(pts), 'dev_bumps': len(bumps), 'doors_excluded_from': nv, 'at': datetime.now(KST).isoformat(timespec='seconds')}
+        if not os.path.isdir(src.base):                     # 가공하는 사이 삭제 요청이 왔으면 아무것도 남기지 않는다
+            shutil.rmtree(src.dir, ignore_errors=True); shutil.rmtree(os.path.join(root, 'processed', 'vib', dev), ignore_errors=True)
+            print('원본이 지워져서 가공본을 만들지 않음'); return 0
+        run = {'vib_files_new': nraw, 'vib_cells': ncell, 'dev_points': n_pts, 'dev_bumps': len(src.bumps), 'doors_excluded_from': len(V), 'days': len(src.days),
+               'groups_reread': src.remade, 'seconds': round(time.time() - began, 1), 'peak_mb': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
+               'at': datetime.now(KST).isoformat(timespec='seconds')}
         with open(os.path.join(out, 'private', 'run.json'), 'w') as f: json.dump(run, f)
         swap(os.path.join(out, 'private'), os.path.join(root, 'processed', 'private', dev))
         swap(os.path.join(out, 'shareable'), os.path.join(root, 'processed', 'shareable', anon_id(root, dev)))
-    print('가공 끝: 점 %d, 충격 %d, 문 후보 %d' % (len(pts), len(bumps), nv))
+    print('가공 끝: 점 %d, 충격 %d, 문 후보 %d, 새로 읽은 묶음 %d, %.0f초, 최대 %dMB' % (n_pts, len(src.bumps), len(V), src.remade, run['seconds'], run['peak_mb']))
     return 0
 
 

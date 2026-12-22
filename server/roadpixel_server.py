@@ -52,6 +52,7 @@ QUEUE_QUIET = int(os.environ.get('RP_QUEUE_QUIET', '600'))   # 이만큼 새 원
 QUEUE_MAX = int(os.environ.get('RP_QUEUE_MAX', '3600'))      # 계속 올라와도 첫 원본에서 이만큼 지나면 가공
 KEEP_SHAREABLE = os.environ.get('RP_KEEP_SHAREABLE', '1') != '0'  # 삭제 요청 뒤에도 익명 가공본(shareable)은 남길지
 PROC_SCRIPT = os.environ.get('RP_PROCESS', '/opt/roadpixel/process.py')
+WORKER = os.environ.get('RP_WORKER', 'in') != 'off'          # off = 가공은 따로 된 서비스(roadpixel-process)가 한다. 가공이 메모리를 넘쳐도 받는 일은 멈추지 않게
 MAX_DOORS = 2000
 DIRS = ('', '북쪽', '북동쪽', '동쪽', '남동쪽', '남쪽', '남서쪽', '서쪽', '북서쪽')
 BANNED = {'income', 'memo', 'photo', 'photos', 'clips', 'pay', 'salary', 'earn', 'revenue'}
@@ -263,7 +264,7 @@ def queue_due(now=None):
 def run_process(dev):
     """가공 한 번 (다른 프로세스, 낮은 우선순위). 성공 여부."""
     try:
-        r = subprocess.run([sys.executable, '-I', PROC_SCRIPT, ROOT, dev], capture_output=True, timeout=1800,
+        r = subprocess.run([sys.executable, '-I', PROC_SCRIPT, ROOT, dev], capture_output=True, timeout=7200,
                            preexec_fn=lambda: os.nice(10))
         sys.stderr.write('process %s: rc=%d %s\n' % (dev[:4] + '…', r.returncode, (r.stdout or r.stderr)[-200:].decode('utf-8', 'replace').replace('\n', ' ')))
         return r.returncode == 0
@@ -271,18 +272,25 @@ def run_process(dev):
         sys.stderr.write('process %s: 실패 %s\n' % (dev[:4] + '…', e)); return False
 
 
+def process_due():
+    """대기열에서 때가 된 기기를 차례로 가공한다. 모두 성공했는지."""
+    good = True
+    for dev, last in queue_due():
+        p = os.path.join(queue_dir(), dev)
+        ok = run_process(dev); good &= ok
+        try:
+            # 가공하는 동안 새 원본이 오지 않았을 때만 대기열에서 뺀다 (왔으면 다음에 또)
+            if ok and os.path.getmtime(p) == last: os.unlink(p)
+            else:                                                     # 새 원본이 더 왔거나 실패했으면 지금부터 다시 세어 기다린다
+                with open(p, 'w') as f: f.write('%d' % time.time())   # (첫 시각을 그대로 두면 한 시간 규칙에 걸려 쉬지 않고 다시 가공한다)
+        except OSError: pass
+    return good
+
+
 def worker():
     while True:
         time.sleep(30)
-        try:
-            for dev, last in queue_due():
-                p = os.path.join(queue_dir(), dev)
-                ok = run_process(dev)
-                try:
-                    # 가공하는 동안 새 원본이 오지 않았을 때만 대기열에서 뺀다 (왔으면 다음에 또)
-                    if ok and os.path.getmtime(p) == last: os.unlink(p)
-                    elif not ok: os.utime(p, None)  # 실패면 한 번 더 기다렸다가 다시
-                except OSError: pass
+        try: process_due()
         except Exception as e:
             sys.stderr.write('worker: %s\n' % e)
 
@@ -689,7 +697,7 @@ class H(BaseHTTPRequestHandler):
         if self.auth(dev, may_register=False) != 'ok':
             note_fail(self.ip()); return self.out(403, {'error': 'auth'})
         cnt = 0
-        for sub in ('live', 'clips', 'raw', os.path.join('processed', 'vib')):
+        for sub in ('live', 'clips', 'raw', os.path.join('processed', 'vib'), os.path.join('processed', 'cache')):
             p = os.path.join(ROOT, sub, dev)
             for _, _, fs in os.walk(p): cnt += len(fs)
             shutil.rmtree(p, ignore_errors=True)
@@ -718,9 +726,11 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     os.umask(0o077)
+    if sys.argv[1:] == ['--process-due']:      # 따로 된 서비스가 1분마다 부른다
+        sys.exit(0 if process_due() else 1)
     for s in ('live', 'clips', 'raw', 'devices', 'doors', 'processed'): os.makedirs(os.path.join(ROOT, s), exist_ok=True)
     seed_index(); load_doors()
-    threading.Thread(target=worker, daemon=True).start()
+    if WORKER: threading.Thread(target=worker, daemon=True).start()
     srv = Server(('127.0.0.1', PORT), H)
     srv.socket.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
     srv.serve_forever()

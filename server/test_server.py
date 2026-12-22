@@ -147,7 +147,9 @@ class T(unittest.TestCase):
         self.assertEqual(s, 400)
 
     def test_7_delete(self):
+        cache = os.path.join(self.root, 'processed', 'cache', DEV2); os.makedirs(cache, exist_ok=True); open(os.path.join(cache, 'x.bin'), 'w').close()
         s, j = req('DELETE', '/v1/me/%s' % DEV2, key=KEY2)
+        self.assertFalse(os.path.exists(os.path.join(cache, 'x.bin')))     # 가공용 작은 파일에도 위치가 들어 있어 함께 지운다
         self.assertEqual(s, 200); self.assertGreater(j['deleted'], 0)
         self.assertFalse(os.path.exists(os.path.join(self.root, 'doors', DEV2 + '.json')))
         # 지운 기기가 같은 기록을 다시 올릴 수 있다 (지문도 지워짐)... 다른 기기(DEV)가 먼저 받은 건 여전히 중복

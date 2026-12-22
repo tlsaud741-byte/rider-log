@@ -2,7 +2,7 @@
 # RoadPixel 서버 설치 (우분투). 여러 번 실행해도 안전. 사용: curl -fsSL <이 파일 주소> | sudo bash
 # 받는 프로그램 + https(Caddy) + 서버 잠그기(SSH 열쇠만, 비밀번호 로그인 금지, 공격 IP 자동 차단, 보안 업데이트 자동)
 set -euo pipefail
-BASE="${RP_BASE:-https://raw.githubusercontent.com/tlsaud741-byte/rider-log/server-harden/server}"
+BASE="${RP_BASE:-https://raw.githubusercontent.com/tlsaud741-byte/rider-log/raw-rate-server/server}"
 DOMAIN=api.roadpixel.co.kr
 export DEBIAN_FRONTEND=noninteractive
 
@@ -36,6 +36,7 @@ After=network.target
 [Service]
 User=roadpixel
 Group=roadpixel
+Environment=RP_WORKER=off
 ExecStart=/usr/bin/python3 -I /opt/roadpixel/roadpixel_server.py
 Restart=always
 RestartSec=3
@@ -69,9 +70,58 @@ ReadWritePaths=/var/lib/roadpixel
 [Install]
 WantedBy=multi-user.target
 UNIT
+# 가공은 받는 프로그램과 따로 돈다: 가공이 메모리를 넘치거나 멈춰도 기록 받기는 계속된다
+cat >/etc/systemd/system/roadpixel-process.service <<'UNIT'
+[Unit]
+Description=RoadPixel turn new raw data into processed data
+[Service]
+Type=oneshot
+User=roadpixel
+Group=roadpixel
+ExecStart=/usr/bin/python3 -I /opt/roadpixel/roadpixel_server.py --process-due
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=1G
+OOMPolicy=continue
+TimeoutStartSec=3h
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/roadpixel
+UNIT
+cat >/etc/systemd/system/roadpixel-process.timer <<'UNIT'
+[Unit]
+Description=RoadPixel check for data to process every minute
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1min
+AccuracySec=10s
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
 systemctl enable --now roadpixel >/dev/null 2>&1
 systemctl restart roadpixel
+systemctl enable --now roadpixel-process.timer >/dev/null 2>&1
 
 # 보관 기간 2년: 올린 지 2년(730일) 지난 기록·영상은 매일 새벽 자동 삭제 (개인정보처리방침과 같음)
 cat >/opt/roadpixel/retention.sh <<'SH'
@@ -79,7 +129,7 @@ cat >/opt/roadpixel/retention.sh <<'SH'
 # 올린 지 730일 지난 기록·영상 삭제, 빈 폴더 정리, 자료 없는 2년 넘은 기기 키 삭제
 # 진동 원본(raw)은 올린 지 90일 뒤 삭제 (1초 요약은 processed/vib 에 남고 2년 규칙을 따름)
 [ -d /var/lib/roadpixel/raw ] && find /var/lib/roadpixel/raw -type f -mtime +90 -print -delete | wc -l | sed "s#^#deleted raw: #"; [ -d /var/lib/roadpixel/raw ] && find /var/lib/roadpixel/raw -mindepth 1 -type d -empty -delete
-[ -d /var/lib/roadpixel/processed/vib ] && find /var/lib/roadpixel/processed/vib -type f -mtime +730 -delete
+for d in /var/lib/roadpixel/processed/vib /var/lib/roadpixel/processed/cache; do [ -d "$d" ] && find "$d" -type f -mtime +730 -delete; done
 for d in /var/lib/roadpixel/live /var/lib/roadpixel/clips; do
   [ -d "$d" ] && find "$d" -type f -mtime +730 -print -delete | wc -l | sed "s#^#deleted in $d: #"; [ -d "$d" ] && find "$d" -mindepth 1 -type d -empty -delete; done
 for k in /var/lib/roadpixel/devices/*.key; do [ -e "$k" ] || continue; n=$(basename "$k" .key); if [ ! -d /var/lib/roadpixel/live/$n ] && [ ! -d /var/lib/roadpixel/clips/$n ] && [ -n "$(find "$k" -mtime +730)" ]; then rm -f "$k"; fi; done
@@ -242,6 +292,7 @@ systemctl is-active --quiet fail2ban && echo "공격 IP 자동 차단: 켜짐" |
 SSHT=$(sshd -T 2>&1 || true)
 if [ -f /etc/ssh/sshd_config.d/00-roadpixel.conf ] && grep -qi '^passwordauthentication no' <<<"$SSHT"; then echo "SSH 비밀번호 로그인: 막힘"
 else echo "SSH 비밀번호 로그인: 확인 필요"; ls /etc/ssh/sshd_config.d/; grep -iE '^(passwordauthentication|permitrootlogin)|error|bad' <<<"$SSHT" | head -5; OK=0; fi
+systemctl is-active --quiet roadpixel-process.timer && echo "기록 가공(따로 돌기): 켜짐" || { echo "기록 가공(따로 돌기): 확인 필요"; OK=0; }
 systemctl is-active --quiet roadpixel-retention.timer && echo "2년 지난 기록 자동 삭제: 켜짐" || { echo "2년 지난 기록 자동 삭제: 확인 필요"; OK=0; }
 [ "$(apt-config dump | grep -c 'Unattended-Upgrade "1"')" -ge 1 ] && echo "보안 업데이트 자동: 켜짐" || { echo "보안 업데이트 자동: 확인 필요"; OK=0; }
 [ $OK = 1 ] && echo "성공: 서버가 켜지고 잠겼어요." || echo "일부 확인 실패: 위 줄을 그대로 보여 주세요."

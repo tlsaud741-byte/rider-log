@@ -26,3 +26,10 @@
 - 앱이 '방문(문 앞)' 목록을 안 보내므로 문 위치 = 2분 넘게 선 자리 + 그 기기의 입구 노트. 실제보다 넉넉히 빠진다.
 - 입구 노트: `PUT /v1/doors/<기기>` (내 노트 전체 교체, 같은 걸 또 보내도 한 벌), `GET /v1/doors/<기기>?bbox=남,서,북,동[&me=1]` (다른 라이더들의 노트, 약 6m 안은 한 입구로 합침, 한 변 0.2도 이하). 저장하는 건 위치(1m)·방향 낱말·걸은 m·헤맴·횟수·달뿐이고 글자 칸이 없어 비밀번호가 들어갈 수 없다.
 - 시험: `python3 server/test_server.py`
+
+## 가공을 따로 돌리기 · 메모리 (브랜치 raw-rate-server)
+- 가공은 `roadpixel-process.timer`(1분마다) → `roadpixel_server.py --process-due` 가 한다. 받는 프로그램(`RP_WORKER=off`)과 다른 서비스라서, 가공이 메모리 한도(1GB)를 넘어도 기록 받기는 멈추지 않는다. 지금 바로 돌려 보기: `sudo systemctl start roadpixel-process`, 지난 결과: `journalctl -u roadpixel-process -n 20`
+- 원본 조각(json)은 새로 온 묶음만 읽어 `processed/cache/<기기>/` 의 작은 파일로 바꿔 두고, 가공은 하루 치씩 읽는다. 결과 파일은 예전 방식과 한 글자도 다르지 않다. 하루 8시간 기록으로 재면 8일치 635MB → 104MB, 60일치 189MB·34초(두 번째부터 22초).
+- `processed/cache` 는 언제든 지워도 원본에서 다시 만든다. 삭제 요청, 2년 보관 기간 때 원본과 함께 지워진다.
+- 진동 원본이 위치 기록보다 먼저 오면, 일주일 동안은 다음 가공 때 1초 요약을 다시 만든다.
+- 시험: `python3 server/test_process.py`
