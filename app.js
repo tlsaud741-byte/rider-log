@@ -3367,7 +3367,7 @@ $('#vwKeyDel').onclick = () => { localStorage.removeItem('vwKey'); sessionStorag
     const rects = [];
     for (const el of textEls) { if (!el.isConnected) continue; rg.selectNodeContents(el); const b = rg.getBoundingClientRect(); if (b.width && b.bottom > 0 && b.top < H) rects.push(b); }
     for (const s of stars) {
-      if (rects.some(b => { const m = b.height > 34 ? 14 : 8; return s.x > b.left - m && s.x < b.right + m && s.y > b.top - m && s.y < b.bottom + m; })) continue;
+      if (rects.some(b => { const m = b.height > 30 ? 26 : 13; return s.x > b.left - m && s.x < b.right + m && s.y > b.top - m && s.y < b.bottom + m; })) continue;
       let a = s.a; if (s.tw) a *= 0.55 + 0.45 * Math.sin(now / s.per * 6.28 + s.ph);
       ctx.beginPath(); ctx.fillStyle = 'rgba(255,244,222,' + a.toFixed(3) + ')'; ctx.arc(s.x, s.y, s.r, 0, 6.2832); ctx.fill();
     }
