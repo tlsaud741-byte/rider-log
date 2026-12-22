@@ -87,6 +87,21 @@ async function del(store, id) { const d = await db(); return new Promise((res, r
 async function range(store, from = 0, to = 9e15) { const d = await db(); return new Promise((res, rej) => { const q = d.transaction(store).objectStore(store).index('t').getAll(IDBKeyRange.bound(from, to)); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
 async function clearAll() { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction(Object.keys(STORES), 'readwrite'); for (const n of Object.keys(STORES)) tx.objectStore(n).clear(); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
 const dayRange = (store, k) => range(store, dayStart(k), dayStart(k) + 864e5 - 1);
+async function countIn(store, from, to) { const d = await db(); return new Promise((res, rej) => { const q = d.transaction(store).objectStore(store).index('t').count(IDBKeyRange.bound(from, to)); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+/* 오늘 위치는 한 번 읽어 두고, 다음부터는 새로 쌓인 것만 더 읽는다 (9시간 달린 날 지도를 열 때마다 3만 줄을 다시 읽던 것).
+   읽어 둔 구간의 줄 수가 저장된 줄 수와 다르면(지웠거나 늦게 들어온 기록) 처음부터 다시 읽는다 */
+let ptsDay = { k: '', pts: [] };
+async function dayPoints(k) {
+  if (k !== today()) return dayRange('points', k);
+  const from = dayStart(k), to = from + 864e5 - 1, had = ptsDay.k === k ? ptsDay.pts : [];
+  let pts = null;
+  if (had.length) {
+    const last = had[had.length - 1].t, [n, more] = await Promise.all([countIn('points', from, last), range('points', last + 1, to)]);
+    if (n === had.length) pts = more.length ? had.concat(more) : had;
+  }
+  ptsDay = { k, pts: pts || await range('points', from, to) };
+  return ptsDay.pts.slice();
+}
 // 점 저장은 모아서 한 번에 (배터리·속도)
 let buf = [];
 async function flush() {
@@ -1893,7 +1908,8 @@ async function renderMap() {
   ensureMap(); setTimeout(() => map.invalidateSize(), 50);
   $('#mapDate').value = today(); // 지도는 오늘 것만
   const k = today(); syncDate();
-  const [pts, bumps, stops, gaps] = await Promise.all([dayRange('points', k), dayRange('bumps', k), dayRange('stops', k), dayRange('gaps', k)]);
+  if (ptsDay.k !== k) $('#mapSum').textContent = '오늘 기록을 불러오는 중이에요…';
+  const [pts, bumps, stops, gaps] = await Promise.all([dayPoints(k), dayRange('bumps', k), dayRange('stops', k), dayRange('gaps', k)]);
   if (k === today()) pts.push(...buf);
   layer.clearLayers(); const ll = [];
   let seg = [], prev = null;
@@ -1907,7 +1923,9 @@ async function renderMap() {
     if (p.acc > 50) continue;
     const here = [p.lat, p.lon]; ll.push(here);
     if (prev && (p.trip !== prev.trip || p.t - prev.t > 60000)) { push(); seg = []; }
-    seg.push(here); prev = p;
+    const l = seg[seg.length - 1]; prev = p;
+    if (l && Math.abs(l[0] - p.lat) < 2.5e-5 && Math.abs(l[1] - p.lon) < 3e-5) continue; // 3m 도 안 움직인 점은 선에 더하지 않는다 (서 있는 동안 쌓인 점)
+    seg.push(here);
   }
   push();
   live = k === today() ? { addPoint(p) { if (p.acc <= 50) L.circleMarker([p.lat, p.lon], { radius: 4, color: '#C6FF3D', weight: 6, fillColor: '#C6FF3D', fillOpacity: .95, opacity: .35 }).addTo(layer); } } : null;
@@ -3213,6 +3231,15 @@ if (NATIVE && $('#bellBtn')) {
   $('#ibList').onclick = e => { const b = e.target.closest('.ibItem'); if (!b) return; $('#inboxSheet').classList.remove('show'); show(b.dataset.go); };
   bellPaint(); setInterval(bellPaint, 5000);
 }
+/* 창 위쪽(손잡이·제목 줄)을 잡고 아래로 끌면 창이 따라 내려오고, 충분히 끌면 닫힌다. 적는 칸을 만지다 닫히지 않게 위쪽에서만 */
+for (const [id, x] of Object.entries({ addSheet: '#addClose', editSheet: '#eClose', costSheet: '#kClose', voiceSheet: '#vClose', bragSheet: '#bgClose', helpSheet: '#helpOk' })) {
+  const inn = $('#' + id + ' .in'); let y0 = null, dy = 0;
+  const back = () => { inn.style.transition = 'transform .2s ease'; inn.style.transform = ''; setTimeout(() => { inn.style.transition = ''; }, 220); };
+  inn.addEventListener('touchstart', e => { const t = e.touches[0]; dy = 0; y0 = e.touches.length === 1 && inn.scrollTop <= 0 && t.clientY - inn.getBoundingClientRect().top < 72 && !e.target.closest('button,a,input,select,textarea') ? t.clientY : null; }, { passive: true });
+  inn.addEventListener('touchmove', e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (dy > 4 && e.cancelable) e.preventDefault(); inn.style.transition = 'none'; inn.style.transform = dy ? 'translateY(' + dy + 'px)' : ''; }, { passive: false });
+  inn.addEventListener('touchend', () => { if (y0 == null) return; y0 = null; if (dy > 90) { inn.style.transition = inn.style.transform = ''; $(x).click(); } else back(); });
+  inn.addEventListener('touchcancel', () => { if (y0 != null) { y0 = null; back(); } });
+}
 $('#helpOk').onclick = () => $('#helpSheet').classList.remove('show');
 $('#helpSheet').onclick = e => { if (e.target === $('#helpSheet')) $('#helpSheet').classList.remove('show'); };
 document.addEventListener('click', e => { const q = e.target.closest('.qm'); if (!q) return; e.preventDefault(); e.stopPropagation(); openHelp(q.dataset.h, helpName(q)); }, true);
@@ -3426,7 +3453,7 @@ function drawOrb(o, now, dt, reduce) {
   if (resized) { cv.width = px; cv.height = px; }
   const c = orbParams(o, now), ctx = o.ctx, S0 = 300, k = px / S0;
   // 모양이 안 바뀌는 공은 다시 그리지 않는다 (멈춘 공을 1초에 33번 그리던 것 → 0번)
-  const go = reduce ? 0 : c.sp * (o.key === 'idle' ? orbAwake(now) : 1);
+  const go = reduce ? 0 : c.sp * (o.cfg.kind === 'mic' ? 1 : orbPace(o, now));
   const still = !(o.speed * go > 0) && now - o.t0 > o.dur && !(o.cfg.kind === 'mic' && vHolding);
   if (still && o.still && !resized) return;
   o.still = still;
@@ -3462,23 +3489,31 @@ function drawOrb(o, now, dt, reduce) {
   }
 }
 let orbLast = 0, orbRaf = 0;
-// 도는 공만 그린다: 말하는 중·바뀌는 중·막 만졌을 때의 기록 중에는 1초 30번, 30초 넘게 안 만진 기록 중에는 1초 15번,
-// 아주 천천히 도는 쉬는 공은 1초 12번쯤이고 30초 넘게 안 만지면 멈춘다 (화면을 한 번 그릴 때마다 배터리를 쓴다).
+// 도는 공만 그린다: 말하는 중·바뀌는 중·막 만졌을 때의 기록 중에는 1초 30번, 아주 천천히 도는 쉬는 공은 1초 12번쯤.
+// 30초 넘게 안 만지면 쉬는 공은 멈추고, 기록 중 공은 5초마다 한 번씩만 돌아서 기록 중임을 알린다 (화면을 한 번 그릴 때마다 배터리를 쓴다).
 // 보이는 공이 모두 멈춰 있으면 아예 그리지 않고, 화면을 만지거나 상태가 바뀌면 다시 시작한다.
 const ORB_AWAKE = 30000;
 let orbTouched = performance.now();
 const orbAwake = now => Math.max(0, Math.min(1, (orbTouched + ORB_AWAKE + 1000 - now) / 1000)); // 1 = 돎, 마지막 1초 동안 서서히 0
+const ORB_BEAT = 5000, ORB_TURN = 1300;
+const orbBeat = now => (now - orbTouched - ORB_AWAKE - 1000) % ORB_BEAT; // 안 만지는 동안 지금이 몇 번째 ms 인지 (0~ORB_TURN 이면 도는 때)
+function orbPace(o, now) { // 지금 도는 빠르기 (0 = 멈춤)
+  const a = orbAwake(now); if (a > 0 || o.key !== 'on') return o.key === 'paused' ? 1 : a;
+  const b = orbBeat(now); return b < ORB_TURN ? 1.5 * Math.sin(Math.PI * b / ORB_TURN) : 0;
+}
 const orbTurning = now => vHolding || ORBS.some(o => o.key && now - o.t0 <= o.dur);
-const orbGap = now => orbTurning(now) ? 26 : S.rec && !S.paused ? (orbAwake(now) ? 26 : 56) : 70;
+const orbGap = now => orbTurning(now) ? 26 : S.rec && !S.paused ? (orbAwake(now) ? 26 : 40) : 70;
 const orbReduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
 const orbKey = o => o.cfg.kind === 'mic' ? (vHolding ? 'on' : 'idle') : !S.rec ? 'idle' : S.paused ? 'paused' : 'on';
-const orbMoves = o => o.cv.clientWidth > 0 && (!o.still || o.key !== orbKey(o) || o.key === 'idle' && ORB_ST[o.cfg.kind].idle.sp > 0 && !orbReduce() && orbAwake(performance.now()) > 0 || o.cv.width !== Math.round(o.cv.clientWidth * Math.min(3, window.devicePixelRatio || 1)));
+const orbMoves = o => o.cv.clientWidth > 0 && (!o.still || o.key !== orbKey(o) || o.cfg.kind !== 'mic' && ORB_ST[o.cfg.kind][o.key].sp > 0 && !orbReduce() && orbPace(o, performance.now()) > 0 || o.cv.width !== Math.round(o.cv.clientWidth * Math.min(3, window.devicePixelRatio || 1)));
 let orbT = 0;
-function orbNext(ms) { orbRaf = 1; clearTimeout(orbT); orbT = setTimeout(() => { if (document.hidden) return; if (ORBS.some(orbMoves)) orbRaf = requestAnimationFrame(orbLoop); else orbNext(400); }, ms); }
+function orbNext(ms) { orbRaf = 1; clearTimeout(orbT); orbT = setTimeout(() => { if (document.hidden) return; if (ORBS.some(orbMoves)) orbRaf = requestAnimationFrame(orbLoop); else orbNext(orbRest()); }, ms); }
+// 다음에 볼 때까지 쉬는 시간: 도는 공이 있으면 그리는 간격, 모두 멈췄으면 0.4초(기록 중이면 다음에 돌 때가 먼저 오면 그때)
+function orbRest() { const now = performance.now(); if (ORBS.some(orbMoves)) return orbGap(now); return S.rec && !S.paused && !orbAwake(now) ? Math.max(16, Math.min(400, ORB_BEAT - orbBeat(now) + 8)) : 400; }
 function orbLoop(now) {
   const dt = Math.min(.1, Math.max(0, now - orbLast) / 1000), reduce = orbReduce(); orbLast = now;
   for (const o of ORBS) drawOrb(o, now, dt, reduce);
-  orbNext(!ORBS.some(orbMoves) ? 400 : orbGap(now));
+  orbNext(orbRest());
 }
 function orbStart() { if (!orbRaf && ORBS.length) { orbTouched = orbLast = performance.now(); orbRaf = requestAnimationFrame(orbLoop); } }
 function orbStop() { if (orbRaf > 1) cancelAnimationFrame(orbRaf); clearTimeout(orbT); orbRaf = 0; }
