@@ -937,7 +937,10 @@ span.thumb{display:none}
 .pageHead{justify-content:flex-end;margin:6px 0 8px}
 .stlCal .c{background:transparent!important}
 .stlCal .c i{display:none!important}
-.stlCal .c .bolt{position:absolute;top:5px;right:6px;width:12px;height:12px;color:var(--lime);line-height:0}
+/* 날씨·번개는 날짜 숫자와 금액 사이 한 줄에 (두 자리 날짜와 겹치지 않게) */
+.stlCal .c{padding:4px 0 3px}.stlCal .c em{line-height:15px}.stlCal .c strong{line-height:17px;min-height:17px}
+.stlCal .c .ci{display:flex;gap:3px;align-items:center;justify-content:center;height:12px}.stlCal .c .ci .wxi{position:static}
+.stlCal .c .bolt{width:12px;height:12px;color:var(--lime);line-height:0}
 .stlCal .c .bolt svg{width:12px;height:12px;fill:currentColor;stroke:none}
 .stlCal .c.sel{background:rgba(255,255,255,.08)!important}
 .rMap:empty{display:none}
@@ -1004,8 +1007,8 @@ body.is-rec #t-rec{padding-bottom:calc(var(--adh,0px) + 170px)}
 :root{--bg:#090B13}
 body{background:linear-gradient(180deg,#0D1021 0%,#0A0D1A 45%,#090B13 100%) fixed,#090B13}
 #stars{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-/* 흐림 효과는 공이 돌 때마다 화면을 다시 계산해서 배터리를 많이 쓴다 → 거의 불투명한 색으로 */
-nav{background:rgba(11,14,26,.97)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-top:1px solid rgba(255,255,255,.06)!important}
+/* 흐림 효과는 공이 돌 때마다 화면을 다시 계산해서 배터리를 많이 쓴다 → 비치지 않는 색으로 */
+nav{background:#0B0E1A!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-top:1px solid rgba(255,255,255,.06)!important}
 header{background:#0D1021!important}
 .readTag{margin:6px 0 4px;font-size:13px;color:var(--lime)}
 

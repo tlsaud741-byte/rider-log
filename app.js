@@ -1122,7 +1122,7 @@ async function renderStl() {
     for (let i = 0; i < first; i++) h += '<span></span>';
     for (let i = 1; i <= n; i++) {
       const k = kOf(new Date(a.getFullYear(), a.getMonth(), i)), v = vals[i - 1], dw = (first + i - 1) % 7;
-      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em>' + (map[k] && map[k].p > 0 ? '<span class="bolt">' + IC('bolt') + '</span>' : '') + (wxDays[k] ? '<span class="wxi">' + wxDays[k] + '</span>' : '') + '<strong>' + stlFmt(v) + '</strong></button>';
+      h += '<button type="button" data-act="sel" data-k="' + k + '" class="c' + (k === stlSel ? ' sel' : '') + (k === tk ? ' now' : '') + '"><em class="' + (dw === 0 ? 'su' : dw === 6 ? 'sa' : '') + '">' + i + '</em>' + (wxDays[k] || map[k] && map[k].p > 0 ? '<span class="ci">' + (wxDays[k] ? '<span class="wxi">' + wxDays[k] + '</span>' : '') + (map[k] && map[k].p > 0 ? '<span class="bolt">' + IC('bolt') + '</span>' : '') + '</span>' : '') + '<strong>' + stlFmt(v) + '</strong></button>';
     }
     h += '</div>';
     if (stlSel && stlSel >= kOf(a) && stlSel <= kOf(b)) h += stlDayBox(stlSel, map[stlSel], tdays[stlSel]);
