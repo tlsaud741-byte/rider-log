@@ -87,6 +87,21 @@ async function del(store, id) { const d = await db(); return new Promise((res, r
 async function range(store, from = 0, to = 9e15) { const d = await db(); return new Promise((res, rej) => { const q = d.transaction(store).objectStore(store).index('t').getAll(IDBKeyRange.bound(from, to)); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
 async function clearAll() { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction(Object.keys(STORES), 'readwrite'); for (const n of Object.keys(STORES)) tx.objectStore(n).clear(); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
 const dayRange = (store, k) => range(store, dayStart(k), dayStart(k) + 864e5 - 1);
+async function countIn(store, from, to) { const d = await db(); return new Promise((res, rej) => { const q = d.transaction(store).objectStore(store).index('t').count(IDBKeyRange.bound(from, to)); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+/* 오늘 위치는 한 번 읽어 두고, 다음부터는 새로 쌓인 것만 더 읽는다 (9시간 달린 날 지도를 열 때마다 3만 줄을 다시 읽던 것).
+   읽어 둔 구간의 줄 수가 저장된 줄 수와 다르면(지웠거나 늦게 들어온 기록) 처음부터 다시 읽는다 */
+let ptsDay = { k: '', pts: [] };
+async function dayPoints(k) {
+  if (k !== today()) return dayRange('points', k);
+  const from = dayStart(k), to = from + 864e5 - 1, had = ptsDay.k === k ? ptsDay.pts : [];
+  let pts = null;
+  if (had.length) {
+    const last = had[had.length - 1].t, [n, more] = await Promise.all([countIn('points', from, last), range('points', last + 1, to)]);
+    if (n === had.length) pts = more.length ? had.concat(more) : had;
+  }
+  ptsDay = { k, pts: pts || await range('points', from, to) };
+  return ptsDay.pts.slice();
+}
 // 점 저장은 모아서 한 번에 (배터리·속도)
 let buf = [];
 async function flush() {
@@ -1893,7 +1908,8 @@ async function renderMap() {
   ensureMap(); setTimeout(() => map.invalidateSize(), 50);
   $('#mapDate').value = today(); // 지도는 오늘 것만
   const k = today(); syncDate();
-  const [pts, bumps, stops, gaps] = await Promise.all([dayRange('points', k), dayRange('bumps', k), dayRange('stops', k), dayRange('gaps', k)]);
+  if (ptsDay.k !== k) $('#mapSum').textContent = '오늘 기록을 불러오는 중이에요…';
+  const [pts, bumps, stops, gaps] = await Promise.all([dayPoints(k), dayRange('bumps', k), dayRange('stops', k), dayRange('gaps', k)]);
   if (k === today()) pts.push(...buf);
   layer.clearLayers(); const ll = [];
   let seg = [], prev = null;
@@ -1907,7 +1923,9 @@ async function renderMap() {
     if (p.acc > 50) continue;
     const here = [p.lat, p.lon]; ll.push(here);
     if (prev && (p.trip !== prev.trip || p.t - prev.t > 60000)) { push(); seg = []; }
-    seg.push(here); prev = p;
+    const l = seg[seg.length - 1]; prev = p;
+    if (l && Math.abs(l[0] - p.lat) < 2.5e-5 && Math.abs(l[1] - p.lon) < 3e-5) continue; // 3m 도 안 움직인 점은 선에 더하지 않는다 (서 있는 동안 쌓인 점)
+    seg.push(here);
   }
   push();
   live = k === today() ? { addPoint(p) { if (p.acc <= 50) L.circleMarker([p.lat, p.lon], { radius: 4, color: '#C6FF3D', weight: 6, fillColor: '#C6FF3D', fillOpacity: .95, opacity: .35 }).addTo(layer); } } : null;
@@ -3212,6 +3230,15 @@ if (NATIVE && $('#bellBtn')) {
   $('#inboxSheet').onclick = e => { if (e.target === $('#inboxSheet')) $('#inboxSheet').classList.remove('show'); };
   $('#ibList').onclick = e => { const b = e.target.closest('.ibItem'); if (!b) return; $('#inboxSheet').classList.remove('show'); show(b.dataset.go); };
   bellPaint(); setInterval(bellPaint, 5000);
+}
+/* 창 위쪽(손잡이·제목 줄)을 잡고 아래로 끌면 창이 따라 내려오고, 충분히 끌면 닫힌다. 적는 칸을 만지다 닫히지 않게 위쪽에서만 */
+for (const [id, x] of Object.entries({ addSheet: '#addClose', editSheet: '#eClose', costSheet: '#kClose', voiceSheet: '#vClose', bragSheet: '#bgClose', helpSheet: '#helpOk' })) {
+  const inn = $('#' + id + ' .in'); let y0 = null, dy = 0;
+  const back = () => { inn.style.transition = 'transform .2s ease'; inn.style.transform = ''; setTimeout(() => { inn.style.transition = ''; }, 220); };
+  inn.addEventListener('touchstart', e => { const t = e.touches[0]; dy = 0; y0 = e.touches.length === 1 && inn.scrollTop <= 0 && t.clientY - inn.getBoundingClientRect().top < 72 && !e.target.closest('button,a,input,select,textarea') ? t.clientY : null; }, { passive: true });
+  inn.addEventListener('touchmove', e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (dy > 4 && e.cancelable) e.preventDefault(); inn.style.transition = 'none'; inn.style.transform = dy ? 'translateY(' + dy + 'px)' : ''; }, { passive: false });
+  inn.addEventListener('touchend', () => { if (y0 == null) return; y0 = null; if (dy > 90) { inn.style.transition = inn.style.transform = ''; $(x).click(); } else back(); });
+  inn.addEventListener('touchcancel', () => { if (y0 != null) { y0 = null; back(); } });
 }
 $('#helpOk').onclick = () => $('#helpSheet').classList.remove('show');
 $('#helpSheet').onclick = e => { if (e.target === $('#helpSheet')) $('#helpSheet').classList.remove('show'); };
