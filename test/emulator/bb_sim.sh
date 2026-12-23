@@ -52,8 +52,6 @@ PY
 }
 
 adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 12
-# '배터리 절약 예외' 안내가 떠 있으면 '나중에' (웹 화면이라 좌표로)
-adb shell input tap 288 2208; sleep 2
 declare -A IP=([ait]=192.72.1.1 [novatek]=192.168.1.254 [hisi]=192.168.0.1 [yizhi]=192.168.169.1 [amba]=192.168.42.1 [blackvue]=10.99.77.1 [amba7878]=192.168.42.1)
 declare -A PORT=([ait]=18081 [novatek]=18082 [hisi]=18083 [yizhi]=18084 [amba]=18085 [blackvue]=18086)
 declare -A WANT=([ait]=21 [novatek]=3 [hisi]=3 [yizhi]=2 [amba]=2 [blackvue]=3 [amba7878]=3)
@@ -71,7 +69,7 @@ js(){ python3 "$HERE/cdp.py" eval "$1" 2>&1 | tail -1; }
 IDB="const d=await new Promise(r=>{const q=indexedDB.open('golmok',1);q.onsuccess=()=>r(q.result)});"
 seed(){ js "(async()=>{$IDB const x=d.transaction('bumps','readwrite',{durability:'strict'});for(const [off,dps] of $1)x.objectStore('bumps').put({t:$T0+off*1000,kind:'swerve',dps,lat:37.5663,lon:126.9019,sim:off});await new Promise(r=>x.oncomplete=r);d.close();return 'seeded'})()"; }
 rows(){ js "(async()=>{$IDB const q=d.transaction('bumps').objectStore('bumps').getAll();await new Promise(r=>q.onsuccess=r);d.close();return q.result.filter(b=>b.sim).map(b=>b.sim+':'+(b.clips||[]).length+(b.noClip?'x':'')).join(' ')})()"; }
-rbb(){ js "(e=>e&&!e.hidden?e.textContent:'')(document.querySelector('#rBb'))"; }
+rbb(){ js "(e=>e&&!e.hidden?e.textContent:'')(document.querySelector('#nowBb'))"; }
 trims(){ adb logcat -d -s BBPULL:I 2>/dev/null | grep -c "trim .*ok=true"; }
 dlg(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 && grep -qE 'text="(Connect|연결|Cancel|취소)"' "$OUT/ui.xml"; }
 auto(){
@@ -98,17 +96,17 @@ auto(){
   echo "auto open: $((i*2))초 asked=$asked rows=$w near=$(adb logcat -d -s BBPROTO:I | grep -o 'near .*' | tail -1) $(adb logcat -d -s BBPROTO:I | grep -o 'joined=.*' | tail -1) $(adb logcat -d -s BBPULL:I | grep -o 'trim .*' | tail -1)" >> "$R"
   [ "$asked" = 0 ] && echo "$w" | grep -q -- "-2430:1" && ok "앱을 열기만 했는데 못 가져온 영상을 알아서 받음 (허락 창 없음, 폰은 다른 와이파이에 안 붙어 있음)" || bad "앱을 열어도 알아서 못 받음 (asked=$asked $w)"
 
-  # 2) 시동을 끄고 기록을 끝낸 경우 (친구 상황): 기다리게 하지 않고 운행 마침 창에 한 줄
+  # 2) 시동을 끄고 기록을 끝낸 경우 (친구 상황): 기다리게 하지 않고 오늘 화면에 한 줄
   adb shell svc wifi disable; sleep 2
   echo "seed: $(seed '[[-630,180],[-18000,140]]')" >> "$R"; adb logcat -c
-  js "document.querySelector('nav [data-t=rec], [data-t=rec]') && document.querySelector('[data-t=rec]').click()" >/dev/null; js "document.querySelector('#recBtn').click()" >/dev/null; sleep 16
+  js "document.querySelector('nav [data-t=home]').click()" >/dev/null; js "document.querySelector('#recBtn').click()" >/dev/null; sleep 16
   adb shell dumpsys activity services $PKG 2>/dev/null | grep -q RecService && ok "자동 가져오기 시험: 기록 시작됨" || bad "자동 가져오기 시험: 기록이 안 켜짐"
   js "document.querySelector('#recBtn').dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,button:0,bubbles:true}))" >/dev/null
   b=""; for i in $(seq 1 15); do sleep 2; b=$(rbb); echo "$b" | grep -q "꺼져" && break; done
   shot 26-bb-auto-off; echo "off: $((i*2))초 $b" >> "$R"
   echo "$b" | grep -q "꺼져 있어.*2개" && ok "블랙박스가 꺼져 있으면 $((i*2))초 안에 한 줄로 알림" || bad "꺼져 있다는 안내가 없음 ($b)"
 
-  # 3) 다시 켜져서 폰이 블랙박스 와이파이에 붙으면: 그 창을 보고 있는 동안 저절로 받는다. 이미 없는 순간은 그만 찾는다
+  # 3) 다시 켜져서 폰이 블랙박스 와이파이에 붙으면: 아무것도 안 눌러도 저절로 받는다. 이미 없는 순간은 그만 찾는다
   adb shell svc wifi enable; sleep 4; adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1
   for i in $(seq 1 45); do sleep 2; b=$(rbb); echo "$b" | grep -q "저장했어요" && break; done
   sleep 1; shot 27-bb-auto-back; w=$(rows)

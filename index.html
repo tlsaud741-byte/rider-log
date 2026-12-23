@@ -475,10 +475,11 @@ main{padding-top:0;max-width:640px}
 .lnk{min-height:44px;padding:0 4px;background:none!important;color:var(--lime);font-size:15px;font-weight:700;white-space:nowrap}
 .hdGear{margin:0 -10px 0 auto;width:44px;height:44px;min-height:44px;padding:0;background:none;display:grid;place-items:center;color:var(--mut)}
 header h1{font-size:18px;font-weight:800}
-.recBadge{margin-left:auto;min-height:36px;cursor:pointer}.recBadge+.hdGear{margin-left:4px}
+.recBadge{margin-left:auto;min-height:36px;cursor:pointer}.recBadge:not([hidden])+.hdGear{margin-left:4px}
 nav{grid-template-columns:1fr 1fr}
 nav button{font-size:14px}
 body.typing nav{display:none}
+main,#onb{word-break:keep-all;overflow-wrap:anywhere}
 /* 시작 공: 하나뿐인 기록 단추. 시간과 거리는 공 안에 보인다 */
 .recStage{padding:14px 0 6px}
 #recBtn{width:min(62vw,232px);margin:0;overflow:visible}
@@ -516,7 +517,7 @@ body.typing nav{display:none}
 .ed .edSay{grid-column:1/-1;min-height:44px;margin:0;display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}.ed .lnk{justify-self:start}
 #mTools{position:relative;padding:14px 0 6px;border-top:1px solid var(--line)}
 #logMoney+#logTools{margin-bottom:10px}
-.mBtns{display:flex;gap:8px}.mBtns button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;margin:0;padding:0 8px;font-size:15px;font-weight:700;border:0;border-radius:16px;background:var(--surface);color:var(--ink);white-space:nowrap}
+.mBtns{display:flex;gap:8px}.mBtns button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;margin:0;padding:0 6px;font-size:clamp(13px,4vw,15px);font-weight:700;border:0;border-radius:16px;background:var(--surface);color:var(--ink);white-space:nowrap}
 .mBtns .ic{color:var(--lime)}
 .holdBtn.on{box-shadow:0 0 0 2px var(--lime)!important}.holdBtn.on .ic{display:none}.holdBtn.on .orbM{display:block;width:52px;height:52px;margin:0}
 .vMsg{padding:2px 2px 12px;font-size:15px;line-height:1.5;white-space:pre-line}.vMsg .lnk{margin-left:10px}.vMsg span+.lnk{margin-left:0;display:inline-block}
@@ -711,7 +712,7 @@ main{max-width:1040px}
     <h3>한 달 돈 목표</h3>
     <div><label for="gMon">이번 달 목표(원)</label><input type="number" inputmode="numeric" id="gMon" placeholder="예: 3000000"></div>
     <h3>세금과 보험</h3>
-    <p class="sub">정산서에서 떼는 비율이에요. 다르면 고치세요. <button type="button" class="qm" data-h="기본값은 원천세 3.3%예요. 보험 1%는 대략값이라 내 정산서 숫자에 맞추세요.">?</button></p>
+    <p class="sub">번 돈에서 이만큼 빼고 ‘남은 돈’을 셈해요. <button type="button" class="qm" data-h="기본값은 원천세 3.3%예요. 보험 1%는 대략값이라 내 정산서 숫자에 맞추세요.">?</button></p>
     <div class="row"><div><label for="dTax">원천세(%)</label><input type="number" inputmode="decimal" step="0.1" id="dTax"></div>
     <div><label for="dIns">고용·산재보험(%)</label><input type="number" inputmode="decimal" step="0.1" id="dIns"></div></div>
     <div class="row"><div><label for="dFee">기타 수수료(%)</label><input type="number" inputmode="decimal" step="0.1" id="dFee"></div></div>

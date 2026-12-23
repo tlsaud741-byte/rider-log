@@ -143,7 +143,7 @@ test('clip match uses filename time in Korea and the phone-to-camera skew', () =
 test('storage names and the signing key stay put', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const keys = [...app.matchAll(/(?:localStorage\.(?:getItem|setItem|removeItem)|lsSet)\(\s*'([^']*)'/g)].map(m => m[1]);
-  const pin = ['autoBk', 'voiceTip', 'bike', 'battAsked', 'bbPass', 'consent', 'dFee', 'dIns', 'doorBook', 'doorFill1', 'doorMap', 'doorOff', 'doorSig', 'doorVoice', 'dTax', 'devId', 'srvKey', 'oldUp', 'srvOn', 'devMode', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'gWeek', 'golmokDong', 'hexOn', 'hzAsk', 'hzAskDay', 'hzLabels', 'interT', 'lastDrive', 'liveRepo', 'liveTok', 'mapFold', 'mapTone', 'mount', 'onbDone', 'openTrip', 'placeBook', 'plat', 'rawOn', 'rawUp', 'sens2', 'stlP', 'vwKey', 'wxDay', 'wxKey', 'wxLoc', 'wxLog', 'tourDone'];
+  const pin = ['autoBk', 'bike', 'bbPass', 'consent', 'dFee', 'dIns', 'doorBook', 'doorFill1', 'doorMap', 'doorOff', 'doorSig', 'doorVoice', 'dTax', 'devId', 'srvKey', 'oldUp', 'srvOn', 'devMode', 'gInc', 'gKm', 'gMon', 'gStep', 'gVoice', 'golmokDong', 'hexOn', 'hzAsk', 'hzAskDay', 'hzLabels', 'interT', 'lastDrive', 'liveRepo', 'liveTok', 'mapTone', 'mount', 'onbDone', 'openTrip', 'placeBook', 'rawOn', 'rawUp', 'sens2', 'vwKey', 'wxDay', 'wxKey', 'wxLoc', 'wxLog', 'apps'];
   for (const key of keys) assert.ok(pin.includes(key), key);
   for (const key of pin) assert.ok(app.includes("'" + key + "'"), key);
   assert.match(app, /indexedDB\.open\('golmok', 1\)/);
@@ -249,8 +249,10 @@ test('recovery prompt names the hazard day and a no marks only that day', () => 
 
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const fn = app.slice(app.indexOf('async function maybeOfferBlackbox'), app.indexOf('async function paintBbExtra'));
-  assert.match(fn, /offerLine\(/);
-  assert.doesNotMatch(fn, /'오늘 위험 순간 '/);
+  assert.match(fn, /bbOffer = \{ k, n: top\.length/); // 묻는 창 대신 오늘 화면의 한 줄로 알려 준다
+  assert.doesNotMatch(fn, /await ask\(/);
+  assert.match(app, /offerLine\(bbOffer\.k, bbOffer\.n, today\(\)\)/);
+  assert.doesNotMatch(app, /'오늘 위험 순간 '/);
 });
 
 test('overnight recovery offers every hazard day once', () => {
@@ -274,7 +276,7 @@ test('못 가져온 영상은 실패 표시가 아니라 기록에서 센다 (�
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.doesNotMatch(app, /bbFailDay|failedRetryDays|bbRetry/);
   const stop = app.slice(app.indexOf('async function stopNativeRec'), app.indexOf('async function startRec'));
-  assert.ok(stop.indexOf('bbAfterRide()') > 0 && stop.indexOf('bbAfterRide()') < stop.indexOf('await rideReport('), '운행 마침 창을 닫기 전에 시작해야 시동을 끄기 전에 받는다');
+  assert.ok(stop.indexOf('bbAfterRide()') > 0 && stop.indexOf('bbAfterRide()') < stop.indexOf("show('home')"), '결과를 보여 주기 전에 시작해야 시동을 끄기 전에 받는다');
 });
 
 test('블랙박스에 이미 없는 순간은 그만 찾고, 받을 것은 순간마다 묶는다', () => {

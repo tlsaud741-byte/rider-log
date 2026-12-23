@@ -314,7 +314,7 @@ function nativeUiOn(t0, st) {
 window.nativeMsg = m => toast(m, 7000);
 /* '기록 켤까요?' 알림을 눌러 열면 오늘 화면으로 (시작은 공을 눌러서) */
 window.nativeOpenRec = () => { if (!S.rec) { show('home'); toast('움직이고 있어요. 공을 누르면 기록이 시작돼요.', 5000); } };
-window.nativeStarted = () => { nativeUiOn(Date.now()); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); };
+window.nativeStarted = () => { nativeUiOn(Date.now()); };
 window.nativeResume = () => { if (curTab === 'all') paintSet().catch(() => { }); if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); else bbAuto('open').catch(() => { }); } battWarn(nstat()); };
 async function restoreNative(st) {
   S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now(), st); await syncNative(); kgArm().catch(() => { });
@@ -328,7 +328,7 @@ async function startNativeRec() {
   $('#nDist').textContent = '0.0'; S.gpsOk = false;
   await kgArm().catch(() => { });
   const r = Android.start(String(S.trip), sens, rawOn);
-  if (r === 'ok') { nativeUiOn(t); toast('기록을 시작했어요. 화면을 꺼도 계속 기록돼요.'); }
+  if (r === 'ok') nativeUiOn(t); // 공과 그 아래 글이 바뀌므로 따로 알리지 않는다
   else toast('위치 권한을 허용하면 바로 기록이 시작돼요.', 5000);
 }
 async function stopNativeRec() {
@@ -618,11 +618,12 @@ function bbSay(t) { bbMsg = t || ''; const el = $('#bbProg'); el.textContent = b
 /* 오늘 화면의 블랙박스 한 줄. 할 말이 있을 때만 보이고, 누르면 블랙박스 화면으로 간다 */
 async function paintBbLine() {
   let t = bbMsg;
-  if (!t && bbOffer) t = GolmokHazard.offerLine(bbOffer.k, bbOffer.n, today()) + ' 눌러서 한 번만 연결해 주세요.';
+  if (!t && bbOffer && !bbKnown()) t = GolmokHazard.offerLine(bbOffer.k, bbOffer.n, today()) + ' 눌러서 한 번만 연결해 주세요.';
   if (!t && !S.rec && bbKnown()) { const n = (await bbPending()).length; if (n) t = '위험했던 순간 영상 ' + n + '개를 아직 못 가져왔어요. 시동이 켜져 있을 때 앱을 열면 알아서 가져와요.'; }
   if (S.rec) t = '';
   $('#nowBb').hidden = !t; $('#nowBb span').textContent = t;
 }
+$('#nowBb').onclick = () => show('data', 'bb');
 /* 지금 블랙박스가 켜져 있는지 앱(자바)에 물어본다. scan: 둘레 와이파이를 새로 훑음 (최대 5초). 붙지는 않는다 */
 async function bbNear(scan) {
   if (!NATIVE || !window.Android || !Android.blackboxJob || bbBusy) return null;
@@ -812,7 +813,7 @@ async function loadMoney() { const m = {}; for (const r of await range('income')
 const rowsOn = (k, key) => (INC[k] || []).filter(r => !key || (key === 'cost' ? isCost(r) : !isCost(r) && r.plat === key.slice(2)));
 const rowsIn = (a, b) => Object.keys(INC).filter(k => k >= a && k <= b).flatMap(k => INC[k]);
 function stlDed(g) { const d = D(), tax = Math.floor(g * d.tax / 100 / 10) * 10, ins = Math.round(g * d.ins / 100), fee = Math.round(g * d.fee / 100); return { tax, ins, fee, sum: tax + ins + fee, pay: g - tax - ins - fee }; }
-/* a 배달료 · p 미션 · c 건수 · g 번 돈 · cost 쓴 돈 · net 남는 돈(번 돈 − 세금·보험 − 쓴 돈) */
+/* a 배달료 · p 미션 · c 건수 · g 번 돈 · cost 쓴 돈 · net 남은 돈(번 돈 − 세금·보험 − 쓴 돈) */
 function sumUp(rows) {
   const o = { a: 0, p: 0, c: 0, cost: 0, byP: {}, byC: {} };
   for (const r of rows) {
@@ -867,7 +868,7 @@ function renderMoney(el, k) {
   }
   // 숫자만 채운다 (적는 중인 칸은 건드리지 않는다)
   const o = sumUp(rowsOn(k)), h = el.querySelector('.mHero').children;
-  h[0].textContent = k === today() ? '오늘 남는 돈' : '이날 남은 돈';
+  h[0].textContent = k === today() ? '오늘 남은 돈' : '이날 남은 돈';
   h[1].innerHTML = won(o.net) + '<small>원</small>';
   h[2].textContent = netTxt(o) || '앱을 눌러 번 돈을 적어 보세요';
   el.querySelectorAll('.mRow').forEach(b => {
@@ -919,7 +920,7 @@ for (const el of [$('#nowMoney'), $('#logMoney')]) {
       if (!same) { const i = el.querySelector('.ed input'); i.focus({ preventScroll: true }); i.closest('.ed').scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     }
     else if (b.dataset.ma === 'more') { if (mT) saveEd(); op.more = true; renderMoney(el, el._k); }
-    else if (b.dataset.ma === 'ok') saveEd();
+    else if (b.dataset.ma === 'ok') { vSay(''); saveEd(); }
     else if (b.dataset.ma === 'undo') moneyJob(async () => { await moneyBack([op.snap]); op.chg = false; op.say = '되돌렸어요'; });
   });
 }
@@ -945,9 +946,10 @@ const undoAct = snaps => ['되돌리기', () => { vSay('되돌렸어요.'); for 
 window.onVoiceLevel = v => { vLevel = Math.max(0, Math.min(1, (Number(v) + 2) / 12)); };
 function vLevelRun() { if (!vLevelT) vLevelT = setInterval(() => { vLevelS += ((vHolding ? vLevel : 0) - vLevelS) * .35; if (!vHolding && vLevelS < .01) { vLevelS = 0; clearInterval(vLevelT); vLevelT = 0; } }, 40); } // 말하는 동안에만 돈다
 window.onVoicePartial = txt => { if (vHolding) { vPart = txt; vSay(txt.length > 40 ? '…' + txt.slice(-40) : txt); } };
-window.onVoiceState = st => { if (st === 'perm') { vWait = false; vSay('마이크를 쓰게 허용한 뒤, 단추를 다시 누르고 말하세요.'); } }; // 'perm' = 마이크 권한을 방금 물었음
+function vOff() { vHolding = false; $('#vHold').classList.remove('on'); $('#mTools').classList.remove('hear'); $('#mTools').style.paddingTop = ''; $('#vHold span').textContent = '꾹 눌러 말하기'; }
+window.onVoiceState = st => { if (st === 'perm') { vWait = false; vOff(); vSay('마이크를 허용한 뒤, 단추를 다시 꾹 누르고 말하세요.'); } }; // 'perm' = 마이크 권한을 방금 물었음
 window.onVoice = txt => { // 안드로이드가 인식 결과를 넘겨 준다 (null=취소, ''=못 들음, '!…'=오류)
-  if (!vWait) return; vWait = false;
+  if (!vWait) return; vWait = false; vOff(); // 누르고 있는 중에 끝났어도(오류 등) 듣기 표시를 끈다
   if (txt && txt.startsWith('!')) { vSay(txt.slice(1) + ' 위에서 앱을 눌러 직접 적을 수도 있어요.'); return; }
   if (!txt || !txt.trim()) txt = vPart; // 최종이 비어 와도 화면에 나온 글자는 살린다
   if (!txt.trim()) { vSay('못 들었어요. 단추를 누른 채로 다시 말해 주세요.\n' + V_EX); return; }
@@ -963,23 +965,24 @@ async function putVoice(r, snaps) {
   const s = sumUp(rowsOn(k, key)), n = r.cnt ? r.cnt + '건 ' : '', w = won((r.amt || 0) + (r.promo || 0)) + '원';
   if (r.guess || r.unclear || !(r.amt || r.promo)) {
     mDraft[k + '|' + key] = { v: cost ? { ['c:' + r.cat]: r.amt } : { amt: r.amt || s.a, cnt: r.cnt || s.c, promo: r.promo || s.p }, say: r.guess ? won(r.amt) + '원은 짐작해서 읽었어요. 맞나요?' : '금액을 정확히 못 들었어요. 맞게 고쳐 주세요.' };
-    if (k === shownDay()) { closeEd(); openMoney(k, key); }
+    if (k === shownDay()) { closeEd(); openMoney(k, key); snaps.pop(); return {}; } // 그 줄이 열리고 거기서 물어본다
     return { say: at + ': 맞는지 확인해 주세요.' };
   }
   if (cost) { await putMoney(k, 'cost', r.cat, { amt: (s.byC[r.cat] || 0) + r.amt }); return { say: at + ' ' + w + '을 적었어요.' }; }
   const put = v => putMoney(k, 'inc', r.cat, v), was = r.amt ? s.a : s.p;
   const swap = { amt: r.amt || s.a, promo: r.promo || s.p, cnt: r.cnt || s.c }, add = { amt: s.a + (r.amt || 0), promo: s.p + (r.promo || 0), cnt: s.c + (r.cnt || 0) };
   const say = v => v === add ? at + '에 ' + n + w + '을 더했어요. 모두 ' + won(add.amt + add.promo) + '원이에요.' : was ? eul(at) + ' ' + won(swap.amt + swap.promo) + '원으로 바꿨어요. 전에는 ' + won(s.g) + '원이었어요.' : at + ' ' + n + w + '을 적었어요.';
+  const few = r.cnt && r.amt && r.amt < r.cnt * 1000 ? ' 건수에 비해 적은 금액이에요. 맞는지 봐 주세요.' : '';
   const v = was && (r.amt || r.promo) < was ? add : swap; await put(v);
   const flip = v2 => [v2 === add ? '더하기' : '바꾸기', () => { moneyJob(() => put(v2)); vSay(say(v2), [flip(v2 === add ? swap : add), undoAct(snaps)]); }];
-  return { say: say(v), flip: was ? flip(v === add ? swap : add) : null };
+  return { say: say(v) + few, flip: was ? flip(v === add ? swap : add) : null };
 }
 function takeVoice(list) {
   const later = list.filter(r => r.day > today()).length; list = list.filter(r => r.day <= today());
   const go = () => moneyJob(async () => {
     const snaps = [], out = []; for (const r of list) out.push(await putVoice(r, snaps));
     if (later) out.push({ say: '앞으로 올 날짜에는 적을 수 없어요.' });
-    vSay(out.map(o => o.say).join('\n'), [...(out.length === 1 && out[0].flip ? [out[0].flip] : []), ...(snaps.length ? [undoAct(snaps)] : [])]);
+    vSay(out.map(o => o.say).filter(Boolean).join('\n'), [...(out.length === 1 && out[0].flip ? [out[0].flip] : []), ...(snaps.length ? [undoAct(snaps)] : [])]);
   });
   const ask = () => { // 어느 앱인지 못 알아들은 것은 그 자리에서 고른다
     const r = list.find(x => !x.cat); if (!r) return go();
@@ -988,20 +991,20 @@ function takeVoice(list) {
   ask();
 }
 { const b = $('#vHold'); let tm = 0, long = false; // 누르고 있으면 바로 듣고, 손을 떼면 끝
-  const say = t => { b.querySelector('span').textContent = t; };
   b.addEventListener('pointerdown', e => {
     e.preventDefault(); long = false; clearTimeout(tm); try { b.setPointerCapture(e.pointerId); } catch (x) { }
     tm = setTimeout(() => {
       if (typeof Android.voiceHold !== 'function') { vSay('이 폰은 음성 인식을 못 불러와요. 위에서 앱을 눌러 직접 적어 주세요.'); return; }
       long = vHolding = vWait = true; vDay = shownDay(); vPart = ''; buzz(30); vLevelRun();
-      b.classList.add('on'); $('#mTools').classList.add('hear'); say('듣고 있어요'); vSay('말을 다 하면 손을 떼세요.\n' + V_EX);
+      $('#mTools').style.paddingTop = 14 + $('#vMsg').offsetHeight + 'px'; // 앞에서 한 말의 자리를 비워 두어 단추가 손가락 밑에서 밀리지 않게
+      b.classList.add('on'); $('#mTools').classList.add('hear'); b.querySelector('span').textContent = '듣고 있어요'; vSay('말을 다 하면 손을 떼세요.\n' + V_EX);
       try { Android.voiceHold(true); } catch (x) { }
     }, 200);
   });
   const up = e => {
     clearTimeout(tm);
     if (!long) { if (e.type === 'pointerup') vSay('누른 채로 말하고, 다 하면 손을 떼세요.\n' + V_EX); return; }
-    long = vHolding = false; b.classList.remove('on'); $('#mTools').classList.remove('hear'); say('꾹 눌러 말하기'); if (vWait) vSay('잠깐만요…');
+    long = false; vOff(); if (vWait) vSay('잠깐만요…');
     try { Android.voiceHold(false); } catch (x) { }
   };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); }
@@ -1372,7 +1375,7 @@ function shiftOffEnds(view, anchors) {
   }
 }
 /* 지도 바탕: 브이월드(WMTS). 키는 저장소에 넣지 않는다. 앱을 만들 때 GitHub 비밀값 VW_KEY 로 VW_KEY_BUILTIN 을 채운다(apk.yml).
-   자료 탭에서 붙여 넣은 키(vwKey)가 있으면 그게 먼저. 키가 없거나 막히면 OpenStreetMap 으로 대신한다. */
+   설정에서 붙여 넣은 키(vwKey)가 있으면 그게 먼저. 키가 없거나 막히면 OpenStreetMap 으로 대신한다. */
 const VW_KEY_BUILTIN = '';
 const vwKey = () => (localStorage.getItem('vwKey') || VW_KEY_BUILTIN || '').trim();
 const vwOk = () => !!vwKey() && sessionStorage.getItem('vwBad') !== vwKey();
@@ -1831,7 +1834,7 @@ function mapOpen(host, k) {
   host.append($('#mapBox'));
   renderMap().catch(e => toast('지도를 열지 못했어요: ' + e.message, 5000));
   if (k === today()) { meStart(); if (S.fix && Date.now() - S.fix.t < 120000) meSet(S.fix); }
-  setTimeout(navSync, 0);
+  setTimeout(() => { navSync(); if (mapHost === host) host.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 0);
 }
 function mapClose() {
   if (!mapHost) return;
@@ -1897,7 +1900,10 @@ async function renderMap() {
   const gm = gaps.reduce((a, g) => a + g.min, 0);
 
   const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length, nCr = bumps.filter(b => hzKind(b) === 'crash').length;
-  $('#mapSum').textContent = pts.length ? '약 ' + (dist / 1000).toFixed(1) + 'km · 최고 ' + A.vmax + 'km/h · 정차 ' + A.halts.length + '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분) · 급감속 ' + A.decels.length + '번 · 충격 ' + nBump + '번 · 급제동 ' + nBrake + '번 · 급핸들 ' + nSw + '번' + (nCr ? ' · 사고 의심 ' + nCr + '번' : '') + ' · 배달 방문 추정 ' + V.length + '곳 · 도착 기록 ' + stops.length + '곳' + (gm ? ' · 빠진 시간 약 ' + Math.round(gm) + '분' : '') : '이 날은 경로 기록이 없어요.';
+  // 한 번도 없었던 것은 적지 않는다
+  $('#mapSum').textContent = pts.length ? ['약 ' + (dist / 1000).toFixed(1) + 'km', '최고 ' + A.vmax + 'km/h',
+    ...[['정차', A.halts.length, '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분)'], ['급감속', A.decels.length, '번'], ['충격', nBump, '번'], ['급제동', nBrake, '번'], ['급핸들', nSw, '번'], ['사고 의심', nCr, '번'], ['배달 방문 추정', V.length, '곳'], ['도착 기록', stops.length, '곳']].filter(x => x[1]).map(x => x[0] + ' ' + x[1] + x[2]),
+    ...(gm ? ['빠진 시간 약 ' + Math.round(gm) + '분'] : [])].join(' · ') : '이 날은 경로 기록이 없어요.';
   if (nDoor) $('#mapSum').textContent += ' · 입구 노트 ' + nDoor + '곳(전체 날짜)';
   $('#stopList').innerHTML = stops.length ? stops.map(s => '<li>' + (s.photo ? '<img class="thumb" data-sid="' + s.id + '" alt="">' : '<span class="thumb"></span>') + '<div><b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br><span class="mut">' + esc(s.memo) + '</span>' : '') + '</div><button class="x" data-sdel="' + s.id + '">지우기</button></li>').join('') : '';
   for (const s of stops) if (s.photo) { const i = $('[data-sid="' + s.id + '"]'); if (i) i.src = URL.createObjectURL(s.photo); }
@@ -2072,7 +2078,7 @@ document.addEventListener('click', e => {
 /* ---------- 날씨 자동 기록 (화면 없음, 기상청 공공데이터 — 인증키 필요) ----------
    수입·비용 같은 돈 정보는 절대 넣지 않는다. 날짜별 요약(wxDay)과 운행 중 표본(wxLog)만 휴대폰에 쌓고 내보내기에 별도 파일로 넣는다.
    운행 중 표본: 초단기실황(5km 격자, 1시간 단위 관측). 날짜별 요약: 종관기상관측(ASOS) 가까운 관측소 일자료(다음 날 낮부터).
-   인증키는 저장소에 넣지 않는다. 앱을 만들 때 GitHub 비밀값 WX_KEY 로 WX_KEY_BUILTIN 을 채운다(apk.yml). 자료 탭에서 붙여 넣은 키(wxKey)가 있으면 그게 먼저. */
+   인증키는 저장소에 넣지 않는다. 앱을 만들 때 GitHub 비밀값 WX_KEY 로 WX_KEY_BUILTIN 을 채운다(apk.yml). 설정에서 붙여 넣은 키(wxKey)가 있으면 그게 먼저. */
 const WX_KEY_BUILTIN = '';
 const WX = { grid: {}, last: 0, trip: null, wet: false, sweepAt: 0 };
 const wxJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -2157,7 +2163,7 @@ async function wxSweep() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wxSweep().catch(() => { }); });
 const WX_NAME = c => c == null ? '' : c === -1 ? '강수 없음' : c === 0 ? '맑음' : c <= 3 ? '구름' : c <= 48 ? '안개' : c <= 57 ? '이슬비' : c <= 67 ? '비' : c <= 77 ? '눈' : c <= 82 ? '소나기' : c <= 86 ? '눈보라' : '뇌우';
-// 정산 화면용: 그날 날씨 한 줄. 하루 요약(wxDay)이 있으면 그것, 없으면 운행 중 표본(wxLog)으로 대신한다.
+// 내 기록용: 그날 날씨 한 줄. 하루 요약(wxDay)이 있으면 그것, 없으면 운행 중 표본(wxLog)으로 대신한다.
 function wxOfDay(k) {
   const d = wxJ('wxDay', {})[k]; if (d) return d;
   const s = dayStart(k), log = wxJ('wxLog', []).filter(x => x.t >= s && x.t < s + 864e5);
@@ -2169,7 +2175,7 @@ function wxOfDay(k) {
 const wxIcon = w => !w ? '' : w.code >= 68 && w.code <= 77 ? IC('snow') : w.code > 0 ? IC('rain') : IC('sun');
 function wxLine(k) {
   const w = wxOfDay(k);
-  if (!w) return !wxKey() ? '이 날 날씨 기록이 없어요.' : k >= today() ? '오늘 날씨는 운행하는 동안 받아요.' : '이 날 날씨는 아직 못 받았어요. 앱을 다시 열면 받아요.';
+  if (!w) return '';
   const t = w.tmin != null && w.tmax != null ? (Math.round(w.tmin) === Math.round(w.tmax) ? Math.round(w.tmax) + '℃' : Math.round(w.tmin) + '~' + Math.round(w.tmax) + '℃') : '';
   const mm = w.prec > 0 ? ' ' + (Math.round(w.prec * 10) / 10) + 'mm' : '', cm = w.snow > 0 ? ' 눈 ' + w.snow + 'cm' : '';
   return wxIcon(w) + ' ' + WX_NAME(w.code) + mm + cm + (t ? ' · ' + t : '') + (w.part ? ' (운행 중 관측)' : '');
@@ -2367,8 +2373,7 @@ async function autoBackup(why) {
     if (r.startsWith('ERR')) { if (why === 'ride') toast('자동 백업을 못 했어요: ' + r.slice(4) + '. 설정 → 동의와 내 자료에서 직접 내보내 주세요.', 6000); return; }
     localStorage.setItem('autoBk', String(now));
     paintBkLast();
-    // 운행 끝날 때마다의 백업은 조용히 한다(창을 가려서). 마지막 시각은 설정의 ‘동의와 내 자료’에 보인다. 처음 한 번과 실패만 알린다
-    if (!last) toast('지금까지 모든 기록을 휴대폰 다운로드/라이더월렛 폴더에 백업했어요.', 4500);
+    // 백업은 조용히 한다(창을 가려서). 마지막 시각과 폴더는 설정의 ‘동의와 내 자료’에 보인다. 실패만 알린다
   } catch (e) { if (why === 'ride') toast('자동 백업을 못 했어요: ' + e.message, 6000); }
   finally { autoBkBusy = false; }
 }
@@ -2497,7 +2502,7 @@ function svgTileFix(el) {
 function routeSvg(pts, mark, zoom) {
   const g = pts.filter(p => p.acc == null || p.acc <= 35);
   if (g.length < 2) return '<text x="160" y="90" text-anchor="middle" fill="#6E747C" font-size="13">경로가 짧아서 그림이 없어요</text>';
-  // 지도 위에 경로를 그린다. 타일은 SVG 안에 같이 넣어서 지도 탭과 같은 브이월드·밝기 설정을 따른다
+  // 지도 위에 경로를 그린다. 타일은 SVG 안에 같이 넣어서 지도와 같은 브이월드·밝기 설정을 따른다
   const VW = 320, VH = 170, PAD = 16;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const p of g) { const [x, y] = mercPx(p.lat, p.lon, 0); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -2674,7 +2679,7 @@ const devId = () => {
   return d;
 };
 const devIdShow = () => devId().replace(/(.{4})(?=.)/g, '$1-').toUpperCase();
-// 우리 서버(api.roadpixel.co.kr)로 보내기: 자료 탭 📡 카드의 스위치 (기본 꺼짐). 기기 비밀키는 이 폰에서 무작위로 만들어 서버에는 해시만 남는다
+// 우리 서버(api.roadpixel.co.kr)로 보내기: 설정 ‘동의와 내 자료’의 스위치 (기본 꺼짐). 기기 비밀키는 이 폰에서 무작위로 만들어 서버에는 해시만 남는다
 const srvOn = () => localStorage.getItem('srvOn') !== '0' && consentLive(); // 전송 동의가 있으면 기본 켜짐 (개발자 메뉴에서 끌 수 있음)
 const srvKey = () => {
   let k = localStorage.getItem('srvKey');
@@ -2922,6 +2927,7 @@ function navDir(a, b) {
 }
 /* 뒤로가기: 폰의 뒤로가기를 눌러 한 단계씩 올라온다(창 → 큰 지도 → 안쪽 화면 → 오늘). 오늘에서만 앱이 내려간다.
    원리: 화면이 한 단계 깊어질 때마다 기록 한 칸을 쌓고(pushState), 뒤로가기가 오면 한 칸 줄이며 그 단계를 닫는다. */
+try { history.scrollRestoration = 'manual'; } catch (e) { } // 한 칸 줄일 때 브라우저가 옛 스크롤 자리로 보내지 않게
 const NAV = { D: 0, skip: false };
 const SHEET_CLOSE = { bragSheet: '#bgClose', askSheet: '#askNo', helpSheet: '#helpOk' };
 const sheetsOpen = () => $$('.sheet.show');

@@ -256,13 +256,13 @@
         var parts = [];
         if (f('tax')) parts.push('원천징수 ' + (-f('tax')).toLocaleString('ko-KR') + '원');
         if (f('ins')) parts.push('산재보험 ' + (-f('ins')).toLocaleString('ko-KR') + '원');
-        notes.push('쿠팡 총 수입 ' + m.total.toLocaleString('ko-KR') + '원이 날짜별 합(미션 포함) ' + m.sum.toLocaleString('ko-KR') + '원 − 조정(' + (parts.join(', ') || '기타') + ')과 맞아요. 세금·보험은 정산 화면에서 따로 빼니 수입에는 그대로(빼기 전 금액) 넣었어요.');
+        notes.push('쿠팡 총 수입 ' + m.total.toLocaleString('ko-KR') + '원이 날짜별 합(미션 포함) ' + m.sum.toLocaleString('ko-KR') + '원 − 조정(' + (parts.join(', ') || '기타') + ')과 맞아요. 세금·보험은 앱이 따로 빼니 수입에는 그대로(빼기 전 금액) 넣었어요.');
       }
       else if (m.totalOk) notes.push('쿠팡 합계 ' + m.total.toLocaleString('ko-KR') + '원이 날짜별 합과 맞아요.');
       else if (!m.adj.length && m.sum > m.total) { notes.push('쿠팡 총 수입 ' + m.total.toLocaleString('ko-KR') + '원이 날짜별 합 ' + m.sum.toLocaleString('ko-KR') + '원보다 ' + (m.sum - m.total).toLocaleString('ko-KR') + '원 적어요. 원천징수·산재보험 같은 "조정 내역"이 빠진 것 같으니 그 부분이 보이는 화면도 같이 올려 보세요.'); ok = false; }
       else { notes.push('쿠팡 총 수입 ' + m.total.toLocaleString('ko-KR') + '원과 읽은 합 ' + m.sum.toLocaleString('ko-KR') + '원이 달라요. 빠진 줄이 있을 수 있으니 미션 보너스 화면도 같이 올려 보세요.'); ok = false; }
       if (!m.cntOk) { notes.push('건수 합이 총 건수와 달라요.'); ok = false; }
-      if (m.undatedDay) { notes.push('쿠팡 날짜를 못 읽은 줄이 있어 ' + m.fb + ' 날짜로 넣었어요. 날짜를 확인해 주세요.'); ok = false; }
+      if (m.undatedDay) { notes.push('쿠팡 날짜를 못 읽은 줄이 있어 ' + m.fb + ' 날짜로 넣었어요. 다른 날이면 되돌리고, 내 기록에서 그날을 눌러 다시 올려 주세요.'); ok = false; }
     }
     if (bm.length || ms.length) {
       var list = bm.filter(function (r) { return r.src === 'list'; })[0], home = bm.filter(function (r) { return r.src === 'home'; })[0] || bm.filter(function (r) { return !r.src; })[0];
@@ -276,7 +276,7 @@
         var cnt = (list && list.cnt) || (home && home.cnt) || 0;
         rows.push({ day: day, plat: '배민', cnt: cnt, amt: base ? base.amt : 0, promo: promo, dayKnown: dayKnown });
         if (list && home && list.amt && home.amt && list.amt !== home.amt) { notes.push('배민 배달내역 합계 ' + list.amt.toLocaleString('ko-KR') + '원과 홈 수입 ' + home.amt.toLocaleString('ko-KR') + '원이 달라요. 확인해 주세요.'); ok = false; }
-        if (base && !dayKnown) notes.push('배민 화면에서 날짜를 못 찾아 ' + (word === '어제' ? '어제' : '오늘') + ' 날짜로 넣었어요. 아니면 날짜를 고쳐 주세요.');
+        if (base && !dayKnown) notes.push('배민 화면에서 날짜를 못 찾아 ' + (word === '어제' ? '어제' : '오늘') + ' 날짜로 넣었어요. 다른 날이면 되돌리고, 내 기록에서 그날을 눌러 다시 올려 주세요.');
         if (!base) notes.push('배민 배달료(홈·배달내역 화면)는 읽지 못했어요. 미션만 넣었어요.');
         if (promo) notes.push('배민 미션 ' + promo.toLocaleString('ko-KR') + '원은 화면에 보인 금액이에요. 완료한 미션인지 확인해 주세요.');
       }

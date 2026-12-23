@@ -35,7 +35,7 @@ test('영상으로 받을 순간: 하루 최대 3개, 사고 의심 → 급제�
   assert.deepEqual(H.topEvents([crash, { ...brake, t: crash.t - 5000 }, { ...sw[0], t: crash.t + 29000 }, { ...sw[1], t: crash.t + 31000 }], 3).map(e => e.id), [2001, 1001]);
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(app, /const BB_MAX_EVENTS = 3;/);
-  assert.match(app, /offerLine\(k, top\.length, today\(\)\)/); // 묻는 개수 = 실제로 받을 개수
+  assert.match(app, /bbOffer = \{ k, n: top\.length/); // 묻는 개수 = 실제로 받을 개수
 });
 
 test("'30초만 받아 보기': 녹화 중인 파일 말고 다 찍힌 가장 최근 앞 카메라 파일의 가운데 30초 (12/23 D7 목록 모양)", () => {

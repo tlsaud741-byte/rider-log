@@ -1,4 +1,4 @@
-// 12/22 점검에서 나온 오류가 다시 생기지 않는지: 두 번 저장, 마이너스·미래 날짜, 날짜가 어제로 남음, 저장 실패 때 위치 버려짐
+// 12/22 점검에서 나온 오류가 다시 생기지 않는지: 두 번 저장, 마이너스·미래 날짜, 저장 실패 때 위치 버려짐
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -6,34 +6,62 @@ const path = require('path');
 const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 const grab = re => { const m = app.match(re); assert.ok(m, String(re)); return m[0]; };
 
-test('저장 단추를 빠르게 두 번 눌러도 한 번만 저장하고, 실패하면 바로 다시 누를 수 있다', async () => {
-  const once = new Function(grab(/const once = fn => .*;\n/) + 'return once;')();
-  let n = 0;
-  const save = once(async () => { n++; await new Promise(r => setTimeout(r, 5)); return true; });
-  await Promise.all([save(), save()]);
-  await save();
-  assert.equal(n, 1);
-  let m = 0;
-  const bad = once(async () => { m++; });
-  await bad(); await bad();
-  assert.equal(m, 2);
+// 돈 적는 부분을 app.js 에서 그대로 떼어 와 흉내 낸 저장소로 돌린다
+function money(rows = [], now = '2026-12-22') {
+  let id = 0; const db = new Map(), says = [];
+  for (const r of rows) db.set(++id, { ...r, id });
+  const env = {
+    today: () => now, dayStart: k => Date.parse(k + 'T06:00:00+09:00'), won: n => Math.round(n).toLocaleString('ko-KR'), localStorage: { getItem: () => null }, D: () => ({ tax: 3.3, ins: 1, fee: 0 }),
+    dayOf: r => r.day, isCost: r => r.kind === 'cost', rowAmt: r => (r.amt || 0) + (r.promo || 0), fail: false,
+    range: async () => [...db.values()].map(r => ({ ...r })),
+    swapRows: async (_, ids, add) => { if (env.fail) throw new Error('꽉 참'); await new Promise(r => setTimeout(r, 2)); for (const i of ids) db.delete(i); for (const r of add) { const k = r.id ?? ++id; db.set(k, { ...r, id: k }); } },
+    toast: m => says.push(m), vSay: m => says.push(m), paintTab: async () => { }, widgetPush() { }, kgCalcPer: async () => { }, shownDay: () => now, closeEd() { }, openMoney() { }
+  };
+  const src = 'let INC = {};' + grab(/const PLATS = .*;\n/) + grab(/const mdTxt = .*;\n/) + grab(/const tOf = .*;\n/) + grab(/async function loadMoney\(\) .*\n/) + grab(/const rowsOn = .*;\n/) + grab(/function stlDed\(g\) .*\n/) + grab(/function sumUp\(rows\) \{[\s\S]*?\n\}/)
+    + grab(/async function putMoney\([\s\S]*?\n\}/) + ';' + grab(/async function moneyBack\(.*\n/) + grab(/const snapOf = .*;\n/) + grab(/let mQ = .*;\n/) + grab(/const moneyJob = .*;\n/) + grab(/async function moneyChanged\(\) .*\n/)
+    + 'const mDraft = {};' + grab(/const eul = .*;\n/) + grab(/const undoAct = .*;\n/) + grab(/const myApps = .*;\n/) + grab(/async function putVoice\([\s\S]*?\n\}/) + ';' + grab(/function takeVoice\([\s\S]*?\n\}/)
+    + ';return { putMoney, moneyJob, moneyBack, snapOf, loadMoney, rowsOn, sumUp, takeVoice, mDraft, idle: () => mQ };';
+  const names = Object.keys(env).filter(n => n !== 'fail');
+  return { ...new Function(...names, src)(...names.map(n => env[n])), env, db, says, sum: () => [...db.values()].reduce((a, r) => a + (r.amt || 0) + (r.promo || 0), 0) };
+}
+const inc = (amt, x) => ({ t: 1, day: '2026-12-22', kind: 'inc', plat: '배민', cnt: 1, amt, promo: 0, memo: '', ...x });
+
+test('같은 앱 금액을 몇 번 고쳐도 한 줄이고, 나눠 적은 것은 합쳐 남기고, 되돌리면 그대로 돌아온다', async () => {
+  const m = money([inc(10000, { cnt: 2, memo: '점심' }), inc(20000, { cnt: 3 }), inc(5000, { plat: '쿠팡이츠' })]); await m.loadMoney();
+  const snap = m.snapOf('2026-12-22', 'i:배민');
+  await Promise.all([31000, 32000, 33000].map(amt => m.moneyJob(() => m.putMoney('2026-12-22', 'inc', '배민', { amt, cnt: 6 })))); // 빠르게 세 번
+  const rows = m.rowsOn('2026-12-22', 'i:배민');
+  assert.equal(rows.length, 1); assert.equal(rows[0].amt, 33000); assert.deepEqual(rows[0].parts.map(p => [p.amt, p.memo]), [[10000, '점심'], [20000, '']]);
+  assert.equal(m.sum(), 38000);
+  await m.moneyJob(() => m.moneyBack([snap]));
+  assert.deepEqual(m.rowsOn('2026-12-22', 'i:배민').map(r => r.amt).sort(), [10000, 20000]); assert.equal(m.sum(), 35000);
+  await m.moneyJob(() => m.putMoney('2026-12-22', 'inc', '쿠팡이츠', { amt: 0 })); // 0 으로 지우면 줄도 없어진다
+  assert.equal(m.rowsOn('2026-12-22', 'i:쿠팡이츠').length, 0);
 });
 
-test('마이너스 금액과 미래 날짜는 저장하지 않는다', () => {
-  const said = [];
-  const okMoney = new Function('today', 'toast', grab(/function okMoney\(k, \.\.\.n\) \{[\s\S]*?\n\}/) + 'return okMoney;')(() => '2026-12-22', m => said.push(m));
-  assert.equal(okMoney('2026-12-22', 1000, 0), true);
-  assert.equal(okMoney('2026-12-22', -1000, 0), false);
-  assert.equal(okMoney('2026-12-23', 1000, 0), false);
-  assert.equal(said.length, 2);
-  for (const id of ['iSave', 'cSave', 'shotSave', 'vSave', 'eSave', 'kSave']) assert.ok(app.includes("$('#" + id + "').onclick = once("), id);
+test('저장이 실패하면 알려 주고, 다음 저장은 다시 된다', async () => {
+  const m = money(); await m.loadMoney();
+  m.env.fail = true; await m.moneyJob(() => m.putMoney('2026-12-22', 'inc', '배민', { amt: 1000 }));
+  assert.equal(m.db.size, 0); assert.match(m.says[0], /저장하지 못했어요/);
+  m.env.fail = false; await m.moneyJob(() => m.putMoney('2026-12-22', 'inc', '배민', { amt: 1000 }));
+  assert.equal(m.sum(), 1000);
 });
 
-test('수입 넣기 창은 열 때마다 오늘 날짜로 시작한다', () => {
-  const el = { value: '2026-12-21', classList: { add() { } } };
-  const openAdd = new Function('$', 'today', 'vReset', grab(/const openAdd = k => .*;\n/) + 'return openAdd;')(() => el, () => '2026-12-22', () => { });
-  openAdd(); assert.equal(el.value, '2026-12-22');
-  openAdd('2026-12-05'); assert.equal(el.value, '2026-12-05');
+test('말로 적기: 오늘 합계를 다시 말하면 바꾸고, 추가분이면 더하고, 앞날에는 안 적고, 짐작한 금액은 확인 전에 저장하지 않는다', async () => {
+  const m = money(), say = async r => { m.takeVoice([].concat(r).map(x => ({ type: 'inc', cat: '배민', cnt: 0, amt: 0, promo: 0, day: '2026-12-22', ...x }))); await new Promise(r => setTimeout(r, 1)); await m.idle(); };
+  await m.loadMoney();
+  await say({ cnt: 8, amt: 30000 }); await say({ cnt: 20, amt: 80000 });
+  assert.equal(m.sum(), 80000); assert.match(m.says.at(-1), /바꿨어요. 전에는 30,000원/);
+  await say({ cnt: 1, amt: 4000 }); assert.equal(m.sum(), 84000); assert.match(m.says.at(-1), /더했어요. 모두 84,000원/);
+  await say({ amt: 9000, day: '2026-12-24' }); assert.equal(m.sum(), 84000); assert.match(m.says.at(-1), /앞으로 올 날짜/);
+  await say({ amt: 66004, guess: true, cat: '쿠팡이츠' }); assert.equal(m.sum(), 84000); assert.equal(m.mDraft['2026-12-22|i:쿠팡이츠'].v.amt, 66004);
+  await say([{ type: 'cost', cat: '기름값', amt: 7000 }, { type: 'cost', cat: '기름값', amt: 5000 }]); assert.equal(m.sumUp(m.rowsOn('2026-12-22')).cost, 12000);
+});
+
+test('돈 칸에는 숫자만 들어가고(마이너스 없음), 달력에서 앞날은 누를 수 없다', () => {
+  assert.match(app, /Number\(i\.value\.replace\(\/\\D\/g, ''\)\)/);
+  assert.match(app, /i\.value\.replace\(\/\\D\/g, ''\)\.slice\(0, 9\)/);
+  assert.match(app, /k > today\(\) \? ' disabled' : ''|k > tk \? ' disabled' : ''/);
 });
 
 test('위치 저장이 실패하면 버리지 않고 다음에 다시 저장한다', async () => {

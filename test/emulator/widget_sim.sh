@@ -104,7 +104,7 @@ if [ -n "$C" ]; then
   adb shell input keyevent KEYCODE_HOME; sleep 4; shot w08-home-recording
   if adb shell dumpsys window windows 2>/dev/null | grep -q "TYPE_APPLICATION_OVERLAY\|Window{.*$PKG.*}" ; then :; fi
   if adb shell dumpsys window 2>/dev/null | grep -i "mAttrs" | grep -q "ty=APPLICATION_OVERLAY"; then ok "운행 중 홈에서 떠 있는 기록창이 보임"; else bad "떠 있는 기록창을 못 찾음(사진 확인)"; fi
-  # 수입 적기 버튼: 앱의 수입 입력 창이 열린다
+  # 수입 적기 버튼: 오늘 화면의 돈 줄이 열린다
   C=$(find_ui "라이더월렛 위젯"); set -- $C
   if [ -n "$C" ]; then adb shell input tap $(( $3 + ($5-$3)*20/100 )) $(( $6 - 57 )); sleep 6; shot w09-after-add; fi
 else
