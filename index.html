@@ -31,71 +31,23 @@ body.is-rec header{box-shadow:inset 0 -2px 0 var(--lime)}
 .brand svg{flex:none}
 .bl{flex:none;display:block;width:38px;height:32px;overflow:hidden;border-radius:6px}.bl img{display:block;width:73px;height:73px;margin:-20px 0 0 -17.5px}
 header h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.03em}
-#stat{margin-left:auto;font-size:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
-.pill{padding:5px 9px;border-radius:99px;background:#1A1D24;color:#C8CDD4;border:1px solid var(--line);white-space:nowrap;font-weight:700}
-.pill.on{background:var(--lime);color:var(--ink-on);border-color:transparent}
-.pill.bad{background:#3A171A;color:#FFB4B6;border-color:transparent}
-.pill.mid{background:#2C2918;color:#E6D48A;border-color:transparent}
 .recBadge{display:inline-flex;align-items:center;gap:6px;background:var(--lime);color:var(--ink-on);font-weight:800;font-size:13px;border-radius:99px;padding:6px 10px;letter-spacing:-.02em}
 .recBadge[hidden]{display:none}
 .recBadge i{width:8px;height:8px;border-radius:50%;background:var(--ink-on);animation:blink 1.15s ease-in-out infinite}
 main{padding:14px 14px calc(108px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
 section.tab{display:none}section.tab.show{display:block;animation:tabIn .22s ease}
-.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
 h2{font-size:18px;margin:0 0 10px;letter-spacing:-.03em;font-weight:800}
 h3{font-size:16px;margin:14px 0 6px}
 p{margin:6px 0}.mut{color:var(--mut);font-size:14px}
 .hi{margin:0 0 6px;color:var(--lime);font-weight:700;font-size:14px}
-#todayEarn{display:block;font-size:clamp(42px,13vw,60px);line-height:1;letter-spacing:-.045em;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.earnLbl{display:block;margin-top:4px;color:var(--mut);font-size:14px;font-weight:600}
-.stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
-.mini{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;padding:12px 8px 10px;text-align:center;min-height:96px}
-.mini svg{color:var(--lime);display:block;margin:0 auto 6px}
-.mini b{display:block;font-size:clamp(16px,4.6vw,22px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
-.mini b small{font-size:.62em;font-weight:700;color:var(--mut);margin-left:2px}
-.mini > span{display:block;margin-top:4px;font-size:12px;color:var(--mut);font-weight:600}
-.weekTop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-.weekTop b{display:block;font-size:clamp(26px,8vw,34px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px}
-.delta{flex:none;align-self:center;background:rgba(198,255,61,.12);color:var(--lime);border-radius:99px;padding:6px 10px;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
-.delta.down{background:rgba(255,93,99,.12);color:#FF8D90}
-.bars{display:flex;align-items:flex-end;gap:6px;height:148px;margin-top:14px}
-.barCol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;min-width:0}
-.barCol em{font-style:normal;font-size:10px;font-weight:800;color:var(--lime);min-height:14px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
-.barCol i{display:block;width:100%;max-width:18px;border-radius:7px 7px 4px 4px;background:var(--lime);opacity:.38;height:4px;transform-origin:bottom;animation:grow .45s ease}
-.barCol.now i{opacity:1;box-shadow:0 0 14px rgba(198,255,61,.55)}
-.barCol span{font-size:12px;color:var(--dim);font-weight:700}
-.barCol.now span{color:var(--lime)}
-button.todayRec{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:14px 16px;min-height:76px;margin:0 0 12px;color:inherit;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
-.todayRec .trTxt{display:flex;flex-direction:column;gap:2px;flex:1}
-.todayRec .trTxt b{font-size:16px}
-.todayRec .trTxt span{color:var(--mut);font-size:14px}
-.todayRec .chev{flex:none;color:var(--dim)}
-.pin{width:36px;height:36px;border-radius:12px;background:rgba(198,255,61,.12);color:var(--lime);display:grid;place-items:center;flex:none}
 .recStage{display:flex;flex-direction:column;align-items:center;padding:8px 0 4px}
-.hud{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.hud .cell{background:#12141A;border-radius:16px;padding:12px 12px 10px}
-.hud .cell span{display:block;color:var(--mut);font-size:13px;font-weight:700;margin-bottom:4px}
-.hud .cell b{font-size:clamp(36px,11vw,52px);font-weight:800;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:.95}
-.hud .cell small{font-size:16px;font-weight:800;color:var(--lime);margin-left:4px;letter-spacing:0}
-.hud .time{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between}
-.hud .time b{font-size:clamp(28px,8vw,40px)}
-body.is-rec .hud .cell b{color:#fff}
 #recBtn{width:min(46vw,176px);aspect-ratio:1;border-radius:50%;border:0;background:var(--lime);color:var(--ink-on);margin:18px 0 8px;box-shadow:0 0 0 10px rgba(198,255,61,.14),0 16px 40px rgba(0,0,0,.45);position:relative;touch-action:none;user-select:none;padding:0;min-height:0}
-#recBtn .recCore{display:grid;place-items:center;width:54%;aspect-ratio:1;margin:auto;border-radius:16px;background:#12140C;color:var(--lime);font-size:20px;font-weight:800;letter-spacing:.08em}
 #recBtn.on{animation:pulse 1.6s ease-in-out infinite}
 #recBtn::after{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--lime) calc(var(--p,0) * 1turn),transparent 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));opacity:0;pointer-events:none}
 #recBtn.holding::after{opacity:1}
 #recBtn:active{transform:scale(.97)}
-.recHint{margin:0;font-weight:700;color:var(--mut);text-align:center}
-body.is-rec .recHint{color:var(--lime)}
 .pauseBtn{margin:12px 0 0;min-height:48px;padding:0 22px;border-radius:99px;border:1.5px solid var(--lime);background:transparent;color:var(--lime);font-size:16px;font-weight:800}
-.pauseBtn.on{background:var(--lime);color:var(--ink-on)}
 body.is-paused #recBtn{animation:none;opacity:.55}
-body.is-paused .recHint{color:var(--mut)}
-.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin-top:12px}
-.num{background:#12141A;border-radius:14px;padding:10px 6px;text-align:center}
-.num b{display:block;font-size:clamp(18px,5vw,24px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em;white-space:nowrap}
-.num span{font-size:12px;color:var(--mut);font-weight:600}
 button,.btn{font:inherit;font-size:16px;min-height:48px;padding:10px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 button:active{transform:scale(.985)}
@@ -104,8 +56,6 @@ button:active{transform:scale(.985)}
 .danger{color:var(--stop)}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 0}
 .full{width:100%}
-.arrival{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;font-size:18px;margin-top:4px}
-.arrival small{display:block;font-size:13px;font-weight:600;opacity:.75}
 label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weight:600}
 input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:48px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:#12141A;color:var(--ink)}
 textarea{min-height:88px}
@@ -117,7 +67,6 @@ textarea{min-height:88px}
 .list li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .list li:first-child{border-top:0}
 .list .empty{justify-content:center;color:var(--mut);min-height:64px;text-align:center}
-#hzList li{font-size:18px;min-height:56px;align-items:flex-start}
 .bigBtn{font-size:20px;min-height:64px}
 .bbStep{padding:12px 0;border-top:1px solid var(--line);font-size:18px;font-weight:800}
 .bbStep .ok{color:var(--lime)}
@@ -138,45 +87,23 @@ nav button{background:none;border:0;border-radius:12px;color:#8B909A;min-height:
 nav button svg{width:24px;height:24px}
 nav button.sel{color:var(--lime)}
 nav button:active{transform:scale(.96)}
-
 /* 첫 실행 시작 화면 (슈퍼앱 v3 모양: 네온 그림 + 큰 제목 + 둥근 줄) */
 #onb{position:fixed;inset:0;z-index:1000;background:radial-gradient(120% 60% at 50% 0,#171B10 0,var(--bg) 60%);display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 16px)}
 #onb.show{display:flex}
 #onb .pg{display:none;flex:1;min-height:0;overflow:auto;flex-direction:column}
 #onb .pg.on{display:flex}
-#onb .hero{display:block;width:100%;aspect-ratio:420/300;object-fit:cover;border-radius:22px;border:1px solid rgba(198,255,61,.28);box-shadow:0 0 36px rgba(198,255,61,.10);margin:6px 0 20px;background:#0A0A0A}
-#onb .hero.sm{aspect-ratio:420/150;object-position:50% 78%;margin-bottom:16px}
 #onb h2{font-size:28px;line-height:1.25;letter-spacing:-.04em;margin:0 0 10px;font-weight:800}
 #onb h2 em{font-style:normal;color:var(--lime)}
 #onb .lead{color:var(--mut);margin:0 0 16px;font-size:15px;line-height:1.55}
-#onb .rowx{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:8px}
-#onb .rowx .ic{font-size:20px;width:28px;text-align:center;flex:none}
-#onb .rowx b{display:block;font-size:15px}#onb .rowx span.t{color:var(--mut);font-size:13px;line-height:1.4}
-#onb .rowx>div{flex:1}
-#onb .info{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:18px;padding:4px 14px}
-#onb .info div{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
-#onb .info div:last-child{border:0}
-#onb .info b{flex:none;width:68px;color:var(--lime);font-size:13px;font-weight:800;padding-top:1px}
 #onb label.ck{display:flex;gap:12px;align-items:flex-start;margin-top:10px;padding:14px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:15px;line-height:1.4}
 #onb label.ck input{appearance:none;-webkit-appearance:none;width:26px;height:26px;min-width:26px;min-height:26px;max-width:26px;max-height:26px;padding:0;aspect-ratio:1/1;align-self:flex-start;flex:none;border-radius:50%;border:2px solid #4A505A;margin:1px 0 0;display:grid;place-items:center;background:transparent}
 #onb label.ck input:checked{background:var(--lime);border-color:var(--lime)}
 #onb label.ck input:checked::after{content:"";width:6px;height:11px;border:solid var(--ink-on);border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
 #onb label.ck small{display:block;color:var(--mut);font-size:12.5px;margin-top:5px;line-height:1.45}
-#onb .pr{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:8px}
-#onb .pr div{flex:1}#onb .pr b{display:block;font-size:15px}#onb .pr span{color:var(--mut);font-size:12.5px;line-height:1.4}
-#onb .pchip{flex:none;align-self:center;font-style:normal;white-space:nowrap;line-height:1.2;font-size:12px;font-weight:800;padding:5px 10px;border-radius:99px;background:#2C2918;color:#E6D48A}
-#onb .pchip.ok{background:var(--lime);color:var(--ink-on)}
-#onb .dots{display:flex;gap:6px;justify-content:center;margin:12px 0 10px}
-#onb .dots i{width:7px;height:7px;border-radius:99px;background:#3A3F48;transition:width .2s}#onb .dots i.on{width:22px;background:var(--lime)}
 #onb .bt{display:flex;flex-direction:column;gap:8px}
 #onb .bt .pri{min-height:54px;font-size:17px;border-radius:16px}
 #onb a{color:var(--lime)}
 .cgRow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.cgRow b{font-weight:800}
-#onb .oi{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:rgba(198,255,61,.09);border:1px solid rgba(198,255,61,.22)}
-#onb .oi svg{width:22px;height:22px;fill:none;stroke:var(--lime);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-#onb .rowx,#onb .pr{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 2px;margin-top:0}
-#onb .rowx:last-of-type,#onb .pr:last-of-type{border-bottom:0}
-#onb .info{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:0}
 #onb label.ck{border-radius:20px;background:linear-gradient(180deg,#1E2128,#17191E)}
 #onb.show{animation:onbIn .28s ease both}
 #onb .pg.on{animation:onbPg .32s cubic-bezier(.2,.7,.2,1) both}
@@ -188,8 +115,6 @@ nav button:active{transform:scale(.96)}
 #onb label.ck:has(input:checked){border-color:rgba(198,255,61,.5)}
 #onb label.ck input{transition:background-color .15s,border-color .15s}
 #onb label.ck input:checked{animation:onbPop .28s ease}
-#onb .pchip{transition:background-color .25s,color .25s}
-#onb .dots i{transition:width .25s ease,background-color .25s}
 @keyframes onbIn{from{opacity:0}to{opacity:1}}
 @keyframes onbPg{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 @keyframes onbUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -199,9 +124,7 @@ nav button:active{transform:scale(.96)}
 .sheet.show{display:flex}
 .sheet.show .in{animation:sheetUp .22s ease}
 .sheet .in{background:var(--card);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border:1px solid var(--line);border-bottom:0}
-#photoPrev{max-width:100%;max-height:220px;border-radius:14px;display:none;margin-top:8px}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1E2128;color:#F4F5F7;border:1px solid rgba(198,255,61,.35);padding:12px 16px;border-radius:14px;font-size:15px;font-weight:700;z-index:1000;display:none;max-width:90vw;text-align:center;box-shadow:var(--shadow)}
-.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
 details summary{font-weight:800;cursor:pointer;min-height:48px;display:flex;align-items:center}
 ol,ul{padding-left:22px}li{margin:4px 0}
 .native .web-only{display:none!important}html:not(.native) .app-only{display:none!important}
@@ -213,19 +136,8 @@ ol,ul{padding-left:22px}li{margin:4px 0}
 .doorHint{border-left:4px solid #3DD9FF}.doorHint.lost{border-left-color:#FF8A3D}.doorHint p{margin:6px 0 10px}
 .vIco.vP{background:var(--lime);color:var(--ink-on);font:800 13px/22px var(--font);border-radius:6px;width:22px;height:22px}
 .popimg{width:180px;max-width:60vw;border-radius:8px;display:block;margin-top:6px}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#12141A;padding:4px;border-radius:14px}
-.seg button{border:0;background:none;min-height:48px;color:var(--mut)}
-.seg button.sel{background:var(--lime);color:var(--ink-on)}
-.hero{text-align:center;padding:8px 0 4px}.hero span{color:var(--mut);font-size:14px;font-weight:600}
-.hero b{display:block;font-size:clamp(32px,10vw,44px);line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap}
-.hero small{color:var(--mut);font-size:13px}
-.goal .bar{height:10px;border-radius:99px;background:#12141A;overflow:hidden;margin-top:10px}.goal .bar i{display:block;height:100%;background:var(--lime);width:0;border-radius:99px}
-.kg{width:100%;text-align:left}.kg .bar{height:16px}.kg .bar i{background:var(--lime);transition:width .4s}.kg p{margin:6px 0 0;font-weight:700;color:var(--ink)}.kg small{display:block;color:var(--mut);font-weight:500}
 .kgpop{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 70px);z-index:900;background:var(--lime);color:var(--ink-on);border-radius:18px;padding:18px 16px;font-size:clamp(20px,6vw,26px);font-weight:800;text-align:center;box-shadow:0 12px 30px #0006}
 .kgpop small{display:block;font-size:15px;font-weight:600;opacity:.9;margin-top:4px}
-table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
-.brk td{padding:8px 0;border-top:1px solid var(--line)}.brk td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}
-.brk tr.tot td{font-weight:800;font-size:16px}.brk .neg{color:#FF8D90}
 .adslot{position:relative;border:1px solid var(--line);border-radius:20px;margin-bottom:12px;overflow:hidden;background:linear-gradient(180deg,var(--card2),var(--card))}
 .adslot .adtag{position:absolute;top:8px;right:10px;font-size:11px;font-weight:800;color:var(--ink-on);background:var(--lime);border-radius:99px;padding:2px 7px}
 .adslot a{display:flex;gap:12px;align-items:center;padding:14px 16px;color:var(--ink);text-decoration:none;min-height:76px}
@@ -245,13 +157,6 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 .good .go.off{background:#12141A;color:var(--mut)}
 .good .ptag{font-size:11px;color:var(--dim)}
 .leaflet-tile{outline:1px solid transparent}
-.hexTip{background:#1E2128;color:#F4F5F7;border:0;font-weight:700}
-.mapDay{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.dateBox{position:relative;flex:1 1 auto;margin:0;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:14px;border:1px solid var(--line);background:#12141A;color:var(--ink);font-size:18px;font-weight:800;letter-spacing:-.2px}
-.dateBox input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;padding:0;border:0}
-.mapDay .sq{flex:0 0 48px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--lime)}
-.mapDay .sq:disabled{opacity:.3}
-.todayB{flex:0 0 auto;color:var(--ink-on);background:var(--lime);border-color:transparent}
 .mapTools{display:flex;gap:8px;margin-bottom:10px}
 .mapTools button{flex:1 1 0;min-height:60px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px}
 .mapTools .ic{color:var(--lime)}
@@ -265,265 +170,33 @@ table.brk{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
 .leaflet-control-zoom a:first-child{border-radius:10px 10px 0 0!important}
 .leaflet-control-zoom a:last-child{border-radius:0 0 10px 10px!important}
 .leaflet-bottom.leaflet-left .leaflet-control-attribution{margin:0!important;border-radius:0 10px 0 0;font-size:10px!important;padding:1px 6px!important;max-width:70%}
-.mapFold{width:100%;min-height:40px;margin:0 0 8px;padding:0 12px;border-radius:12px;font-size:14px;color:var(--mut)}
-#map.folded{display:none}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#1E2128;color:#F4F5F7;box-shadow:none}
 .leaflet-popup-content-wrapper{border:1px solid rgba(255,255,255,.08);border-radius:14px}
 .leaflet-container a.leaflet-popup-close-button{color:#F4F5F7}
 a{color:var(--lime)}
 @keyframes tabIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes sheetUp{from{transform:translateY(18px);opacity:.5}to{transform:none;opacity:1}}
-@keyframes grow{from{transform:scaleY(.2)}to{transform:none}}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 10px rgba(198,255,61,.14),0 16px 40px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 16px rgba(198,255,61,.28),0 16px 40px rgba(0,0,0,.45)}}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
 /* ===== 새 화면(ui2): body.ui2 일 때만. 예전 화면은 아래 규칙이 하나도 안 걸린다 ===== */
-body:not(.ui2) nav .n2{display:none}
-body.ui2 nav .n1{display:none}
-nav .recC{position:relative;color:var(--ink)}
-nav .recC .recDot{width:58px;height:58px;margin-top:-26px;border-radius:50%;background:var(--lime);color:var(--ink-on);display:grid;place-items:center;box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 0 5px var(--bg)}
-nav .recC .recDot svg{width:28px;height:28px}
-nav .recC.sel{color:var(--lime)}
-body.is-rec nav .recC .recDot{animation:recRing 1.6s ease-out infinite}
-body.is-rec nav .recC span{color:var(--lime)}
 @keyframes recRing{0%{box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 0 5px var(--bg),0 0 0 5px rgba(198,255,61,.55)}100%{box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 0 5px var(--bg),0 0 0 18px rgba(198,255,61,0)}}
-.hHero{padding:18px 16px}
-.hNet{display:block;font-size:clamp(40px,12vw,56px);line-height:1.05;letter-spacing:-.045em;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;margin:2px 0 4px}
-.hStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.hStats div{text-align:center}
-.hStats b{display:block;font-size:clamp(16px,4.8vw,20px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em;white-space:nowrap}
-.hStats span,.rGrid span{display:block;font-size:12px;color:var(--mut);font-weight:600;margin-top:2px}
-.bellBtn{position:absolute;right:0;top:10px;width:52px;height:52px;min-height:52px;padding:0;border-radius:50%;background:var(--surface2);color:var(--ink);display:grid;place-items:center}
-.bellBtn .ic{width:26px;height:26px}
-.bellBtn i{position:absolute;right:-4px;top:-4px;min-width:26px;height:26px;border-radius:13px;background:#ff4d4d;color:#fff;border:2px solid var(--bg,#090B13);font:800 14px/22px system-ui;font-style:normal;text-align:center;padding:0 5px;box-sizing:border-box}
-.ibItem{display:block;position:relative;width:100%;text-align:left;padding:14px 14px 14px 30px;margin:0 0 10px;border-radius:16px;background:var(--surface2);color:var(--ink);min-height:68px}
-.ibItem b{display:block;font-size:17px;font-weight:600;padding-right:84px}
-.ibItem small{display:block;color:var(--mut);margin-top:4px;font-size:15px}
-.ibItem time{position:absolute;right:14px;top:16px;font-size:13px;color:var(--mut)}
-.ibItem.new{border:2px solid var(--lime)}
-.ibItem.new b{font-weight:800}
-.ibItem.new::before{content:"";position:absolute;left:11px;top:22px;width:10px;height:10px;border-radius:50%;background:var(--lime)}
-#inboxSheet .sheetHd .x{width:56px;height:56px;min-height:56px}
-#inboxSheet .in::before{width:64px;height:6px;margin-left:-32px;top:8px;background:rgba(255,255,255,.35)}
-#notiCard .swRow,#notiCard label.ckrow.swRow{min-height:60px;padding:4px 0}
-#notiCard .swRow span{font-size:17px}
-#notiCard .swc{width:56px;height:32px;border-radius:16px}
-#notiCard .swc i{width:26px;height:26px}
-#notiCard .swc.on i{transform:translateX(24px)}
-.hQuick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
-.hQuick button{min-height:78px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:14px;padding:8px 4px}
-.hQuick button:not(.pri){background:linear-gradient(180deg,var(--card2),var(--card));color:var(--ink);border:1px solid var(--line)}
-.hQuick button:not(.pri) svg{color:var(--lime)}
-#hPay .pr{font-size:15px;padding:4px 0}#hPay .pr b{font-size:16px;color:var(--ink)}#hPay .pr.tot{border-top:1px solid var(--line);margin-top:6px;padding-top:8px}#hPay .pr.tot b{color:var(--lime)}
 .allRow{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 28px 14px 2px;color:var(--ink);position:relative;min-height:64px}
 .allRow:first-of-type{border-top:0}
 .allRow::after{content:"›";position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:26px;color:var(--dim)}
 .allRow b{font-size:17px}.allRow small{color:var(--mut);font-size:13px;margin-top:2px}
-.liveDock{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:640;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px;border-radius:16px;background:#1A2210;color:var(--ink);border:1px solid rgba(198,255,61,.45);box-shadow:0 10px 26px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
-.liveDock[hidden]{display:none}
-.liveDock i{width:10px;height:10px;border-radius:50%;background:var(--lime);animation:blink 1.15s ease-in-out infinite;flex:none}
-.liveDock b{color:var(--lime);font-size:15px}.liveDock span{font-weight:800;font-size:15px}
-.liveDock em{margin-left:auto;font-style:normal;font-weight:800;color:var(--lime);font-size:14px}
-body.dock .fab{bottom:calc(150px + env(safe-area-inset-bottom))}
-body.dock main{padding-bottom:calc(172px + env(safe-area-inset-bottom))}
-.rpt .hi{margin:0}
 .rMap{display:block;overflow:hidden;width:100%;height:auto;aspect-ratio:320/170;background:#101318;border-radius:16px;border:1px solid var(--line);margin:4px 0 12px}
-.rBig b{font-size:clamp(46px,14vw,64px);font-weight:800;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1}
-.rBig span{margin-left:6px;color:var(--mut);font-weight:700}
-.rGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 6px}
-.rGrid div{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
-.rGrid b{display:block;font-size:clamp(17px,5vw,22px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
-.rpt .kg{margin-top:10px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-
 /* 정산 보기 */
-#stl{padding:14px 12px}
-.stlHead{display:flex;align-items:center;gap:6px;margin-top:10px}
-.stlHead b{flex:1;text-align:center;font-size:16px;letter-spacing:-.02em}
-.stlHead button{min-width:48px;min-height:48px;padding:0}
-.stlHead button:disabled{opacity:.3}
-#stlP{grid-template-columns:repeat(4,1fr)}
-.stlTotal{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:14px;border-radius:16px;background:#12141A;overflow:hidden;border:1px solid var(--line)}
-.stlTotal>i{position:absolute;left:0;top:0;bottom:0;background:rgba(198,255,61,.22);transition:width .4s}
-.stlTotal>*{position:relative}
-.stlTotal .pc{font-weight:800;color:var(--lime);font-size:15px;min-width:38px}
-.stlTotal .tt{margin-left:auto;text-align:right}
-.stlTotal .tt b{display:block;font-size:clamp(24px,7.5vw,32px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.stlTotal .tt small{color:var(--mut);font-size:14px}
-.stlTop{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;margin-top:12px}
-.stlPl{display:grid;grid-template-columns:10px auto 1fr;gap:2px 8px;align-items:center;padding:6px 0;font-variant-numeric:tabular-nums}
-.stlPl i,.stlPop i,.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
-.stlPl .n{font-weight:700}.stlPl b{text-align:right;font-size:15px}
-.stlPl span:nth-of-type(2){grid-column:2/4;color:var(--mut);font-size:13px}
-.stlPl em,.stlPop em,.dayRow em{font-style:normal;color:#5FE0B5;font-size:13px;font-weight:700}
-.stlPl em{grid-column:2/4}
-.stlDd{display:flex;flex-direction:column;gap:8px;justify-content:center}
-.stlDd div{background:#12141A;border-radius:12px;padding:8px 10px}
-.stlDd span{display:block;color:var(--mut);font-size:12px}.stlDd b{font-size:16px;font-variant-numeric:tabular-nums}
-.neg{color:#FF8D90}
-.stlStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px;text-align:center}
-.stlStats div{background:#12141A;border-radius:12px;padding:8px 2px}
-.stlStats span{display:block;color:var(--mut);font-size:11.5px}.stlStats b{display:block;font-size:14.5px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.stlStats small{color:var(--dim);font-size:11px}
-.stlBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
-.stlSeg{display:flex;background:#12141A;border-radius:12px;padding:3px}
-.stlSeg button{border:0;background:none;min-height:44px;padding:0 14px;color:var(--mut);border-radius:10px}
-.stlSeg button.sel{background:var(--lime);color:var(--ink-on);font-weight:800}
-.stlChk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px}
-.stlChk input{width:24px;min-height:24px;flex:none}
-.stlCal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:6px}
-.stlCal .w{text-align:center;font-size:13px;color:var(--mut);padding:6px 0}
-.su{color:#FF7A7F!important}.sa{color:var(--blue)!important}
-.stlCal .c{position:relative;height:58px;padding:4px 0;border:1px solid transparent;border-radius:6px;background:#15171C;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;min-height:0}
-.stlCal .c i{position:absolute;left:0;right:0;bottom:0;background:rgba(198,255,61,.2)}
-.stlCal .c em{position:relative;font-style:normal;font-size:12px;color:var(--mut)}
-.stlCal .c strong{position:relative;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;min-height:18px}
-.stlCal .c.now em{color:var(--lime);font-weight:800}
-.stlCal .c.sel{border-color:var(--lime)}
-.stlPop{margin-top:10px;padding:12px;border-radius:14px;background:#0B0C0F;border:1px solid var(--line)}
-.stlPop h3,.stlH{margin:0 0 6px;font-size:15px}.stlH{margin-top:16px;display:flex;align-items:center;gap:8px}
-.stlPop>div{display:grid;grid-template-columns:10px 4.8em auto 1fr;gap:2px 8px;align-items:center;padding:5px 0;font-variant-numeric:tabular-nums}
-.stlPop>div>span:last-child{grid-column:2/5;text-align:right;color:var(--mut);font-size:13px}
-.stlPop .tot{border-top:1px solid var(--line);margin-top:4px;grid-template-columns:calc(4.8em + 18px) auto 1fr}.stlPop .tot>span:last-child{grid-column:1/4}
-.stlGoal{display:flex;align-items:center;gap:10px;margin-top:14px}.stlGoal input{flex:1;min-width:0}.stlGoal span{white-space:nowrap;font-size:14px;color:var(--mut)}
-.dayRow{display:grid;grid-template-columns:5.2em auto 1fr;gap:2px 10px;align-items:baseline;padding:12px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
-.dayRow.now{background:rgba(198,255,61,.07)}
-.dayRow .dn{font-weight:800}.dayRow b{font-size:16px}.dayRow>span:not(.dn){color:var(--mut);font-size:13px}
-.dayRow .none{grid-column:2/4;text-align:left}.dayRow em{grid-column:2/4}.dayRow small{grid-column:2/4}
-.monRow{display:grid;grid-template-columns:5.5em auto 1fr;gap:10px;align-items:baseline;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:14px 4px;min-height:52px;font-variant-numeric:tabular-nums}
-.monRow b{font-size:16px}.monRow span:last-child{color:var(--mut);font-size:13px;text-align:right}
-.stlLegend{display:flex;flex-direction:column;gap:4px;margin-top:12px;font-size:14px}.stlLegend i{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:8px;vertical-align:middle}.stlLegend b{margin-left:6px;font-variant-numeric:tabular-nums}
-.yBars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:170px;margin-top:6px;align-items:end}
-.yBars button{display:flex;flex-direction:column;justify-content:flex-end;height:100%;border:0;background:none;padding:0;gap:6px;min-height:0;color:var(--dim);font-size:12px;font-weight:700}
-.yBars .pair{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px}
-.yBars i{display:block;width:42%;border-radius:4px 4px 2px 2px}.yBars i.o{background:#6E747C}.yBars i.n{background:var(--lime)}
-.stlMore{margin-top:16px;border-top:1px solid var(--line);padding-top:6px}.stlMore summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
-.stlDet{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#12141A;border-radius:14px;padding:12px;font-variant-numeric:tabular-nums}
-.stlDet>div>div{display:flex;justify-content:space-between;gap:6px;padding:4px 0;font-size:13px}.stlDet span{color:var(--mut)}.stlDet b{white-space:nowrap}.stlDet .pay b{color:var(--lime)}
-
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
 /* 정산 보기 — 한눈에 보이는 판 */
-#stl{padding:12px 12px 8px;background:var(--card)}
-#stlP{background:#0F1115;padding:3px;border-radius:14px}
-#stlP button{min-height:44px;font-weight:700;border-radius:11px}
-.stlHead{margin-top:8px;gap:4px}
-.stlHead button{min-width:44px;min-height:44px;font-size:26px;line-height:1;background:none;border:0;color:var(--mut)}
-.stlHead .lbl{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-.02em;gap:0}
-.stlHead .lbl small{display:none;font-size:11px;color:var(--lime);font-weight:700}
-#stl.off .lbl small{display:block}
-.stlHero{margin-top:6px;padding:18px 16px 16px;border-radius:22px;background:radial-gradient(120% 140% at 100% 0,rgba(198,255,61,.16),rgba(198,255,61,0) 55%),linear-gradient(180deg,#1C2027,#14161B);border:1px solid var(--line)}
-.stlHero .hl{display:block;color:var(--mut);font-size:13px;font-weight:700}
-.stlHero>b{display:block;font-size:clamp(34px,11vw,46px);line-height:1.1;font-weight:800;letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:2px}
-.stlHero>b small{font-size:.45em;font-weight:700;color:var(--mut);margin-left:3px;letter-spacing:0}
-.hs{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
-.hs .pay{color:var(--lime);font-weight:700}
-.gbar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:14px}
-.gbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#9BE02A,var(--lime));transition:width .4s}
-.gtxt{font-size:12.5px;color:var(--mut);margin-top:6px}.gtxt b{color:var(--lime)}
-.mix{display:flex;gap:3px;height:6px;margin-top:16px}.mix i{border-radius:99px;display:block}
-.mixLg{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:14px;font-variant-numeric:tabular-nums}
-.mixLg span{display:flex;align-items:baseline;gap:6px}
-.mixLg i{width:9px;height:9px;border-radius:50%;flex:none;align-self:center}
-.mixLg b{margin-left:auto;font-size:15px}.mixLg em{font-style:normal;color:#5FE0B5;font-size:12.5px;font-weight:700}.mixLg small{color:var(--mut);font-size:12px;min-width:3em;text-align:right}
-.stlStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
-.stlStats div{background:#101216;border:1px solid var(--line);border-radius:14px;padding:10px 4px}
-.stlStats span{font-size:11.5px}.stlStats b{font-size:16px;margin-top:2px}
-.stlBar{margin-top:16px}
-.stlSeg{background:#0F1115;border-radius:12px}.stlSeg button{min-height:44px;padding:0 13px;font-size:14px}
-.stlChk{font-size:13px;color:var(--mut)}.stlChk input{width:22px;min-height:22px}
-.stlCal{gap:4px;margin-top:8px}
-.stlCal .w{font-size:12px;padding:4px 0}
-.stlCal .c{height:56px;border-radius:12px;background:#101216;padding:6px 0 5px;border:1.5px solid transparent;justify-content:space-between}
-.stlCal .c i{inset:0;height:auto!important;bottom:0;background:var(--lime)}
-.stlCal .c em{font-size:11px;color:var(--dim)}
-.stlCal .c strong{font-size:12.5px;letter-spacing:-.04em;color:var(--ink)}
-.stlCal .c.now{border-color:rgba(198,255,61,.5)}
-.stlCal .c.sel{border-color:var(--ink)}
-.stlPop{background:#101216;border-radius:16px}
-.dayRow{padding:13px 4px}
-.stlMore{border-top:0}
-.stlMore summary{min-height:44px;color:var(--mut);font-size:14px}
-
 /* 2차: 오늘 막대, + 버튼, 접는 설정 */
-.todayBar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px}
-.todayBar .tl{display:flex;flex-direction:column;min-width:0}
-.todayBar .tl .hi{margin:0;font-size:12px}
-.todayBar .tl b{font-size:clamp(24px,7.5vw,32px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
-.todayBar .tl .mut{font-size:12.5px}
-.todayBar .tr{display:flex;flex-direction:column;gap:2px;text-align:right;font-size:12.5px;color:var(--mut)}
-.todayBar .tr b{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
-.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:650;display:flex;align-items:center;gap:6px;min-height:56px;padding:0 20px 0 16px;border-radius:99px;background:var(--lime);color:var(--ink-on);border:0;font-weight:800;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.2)}
 .fold{margin-bottom:10px;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
 .fold>summary{min-height:52px;display:flex;align-items:center;padding:0 16px;font-weight:700;cursor:pointer;color:var(--mut);list-style:none}
 .fold>summary::after{content:"›";margin-left:auto;font-size:22px;transition:transform .2s}
 .fold[open]>summary::after{transform:rotate(90deg)}
-.fold>.card{margin:0 8px 10px;box-shadow:none}
-.sheetHd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.sheetHd button{min-height:44px;padding:0 14px}
-#addSheet .card{box-shadow:none}
-.wkRow{display:grid;grid-template-columns:3.4em 1fr auto;gap:10px;align-items:center;padding:7px 2px;font-variant-numeric:tabular-nums}
-.wkRow .dn{font-size:14px;font-weight:800}
-.wkRow .tr{height:22px;border-radius:7px;background:#101216;overflow:hidden}
-.wkRow .tr i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#8CD22A,var(--lime))}
-.wkRow.now .dn{color:var(--lime)}
-.wkRow .v{text-align:right;font-size:14px;font-weight:800;min-width:5.6em}.wkRow .v small{display:block;font-weight:500;color:var(--mut);font-size:11.5px}
-.stlGoal{margin-top:12px}.stlGoal input{min-height:40px;font-size:15px}
-
-.payCard{padding:14px 16px}
-.payCard .ph{font-weight:800;font-size:15px;margin-bottom:8px}
-.pr{display:flex;justify-content:space-between;gap:16px;padding:3px 0;font-variant-numeric:tabular-nums;color:var(--mut)}
-.pr b{color:var(--ink);font-size:16px}
-.pr.tot{margin-top:6px;padding-top:8px;border-top:1px solid var(--line);color:var(--ink);font-weight:800}
-.pr.tot b{color:var(--lime);font-size:18px}
-
 /* 3차: 맨 위 한 줄, 앱별 보기, 달력 점 */
-.topRow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;align-items:stretch}
-.topRow.one{grid-template-columns:1fr}
-.topRow>.card{margin:0}
-.todayBar{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;padding:14px}
-.todayBar .tl b{font-size:clamp(22px,6.4vw,28px)}
-.todayBar .tr{flex-direction:row;flex-wrap:wrap;gap:2px 10px;text-align:left}
-.todayBar .tr span:last-child{flex-basis:100%}
-.payCard{padding:14px}
-.payCard .ph{font-size:13px;margin-bottom:6px}
-.pr{padding:2px 0;gap:8px;font-size:13px}.pr b{font-size:14px}
-.pr.tot b{font-size:15px}
-button.todayRec{min-height:52px;padding:8px 14px;margin:0 0 10px}
-.todayRec .trTxt b{font-size:14px}.todayRec .trTxt span{font-size:12.5px}
-.stlF{display:flex;gap:6px;margin-top:8px}
-.stlF button{flex:1;min-height:38px;padding:0;border-radius:99px;background:#0F1115;color:var(--mut);font-size:14px;font-weight:700}
-.stlF button.sel{background:#2A2F38;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--lime)}
-.stlCal .dt{position:absolute;top:6px;right:5px;display:flex;gap:2px}
-.stlCal .dt span{width:5px;height:5px;border-radius:50%;display:block}
-
 /* 정산: 날짜별 날씨·운행·고치기 */
-.stlPop .wxL,.stlPop .wkL{margin:0 0 6px;font-size:14px;color:var(--ink)}
-.stlPop .wkL{color:var(--mut);font-size:13px}
-.stlPop .eHint{margin:10px 0 2px;font-size:12.5px}
-.eRow{display:grid;grid-template-columns:10px auto 1fr auto;gap:2px 8px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:10px 2px;min-height:52px;font-variant-numeric:tabular-nums;color:var(--ink)}
-.eRow .n{font-weight:700}.eRow b{text-align:right;font-size:15px}.eRow em{font-style:normal;color:var(--lime);font-size:13px;font-weight:700}
-.eRow>span:not(.n){grid-column:2/4;color:var(--mut);font-size:13px}
-.stlPop>div.eBtns{display:flex;gap:8px;margin-top:10px;padding:0}.eBtns button{flex:1;min-height:44px;font-size:14px}
-.stlCal .wxi{position:absolute;top:4px;left:4px;font-size:10px;line-height:1}
-button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-radius:10px;background:none;text-align:left;color:var(--ink);min-height:44px}
-
 /* 최종 건당 + 일반/미션 분리 */
-.fin{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(198,255,61,.1)}
-.fin span{color:var(--mut);font-size:12.5px;font-weight:700;flex-basis:100%}
-.fin b{font-size:clamp(24px,7.5vw,30px);font-weight:800;color:var(--lime);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.fin b small{font-size:.5em;color:var(--mut);margin-left:2px}
-.fin em{font-style:normal;color:var(--mut);font-size:12.5px;margin-left:auto}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.split>div{background:rgba(255,255,255,.04);border-radius:14px;padding:10px 12px}
-.split span{display:block;color:var(--mut);font-size:12px;font-weight:700}
-.split b{display:block;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.split small{color:var(--mut);font-size:12px}
-.split .ms b{color:var(--ink)}
-
-.mc{color:var(--lime);font-weight:700}
-.mixLg>span{flex-wrap:wrap}.mixLg .bk span{display:inline}
-.mixLg .bk{flex-basis:100%;padding-left:15px;text-align:left;min-width:0;font-size:12.5px;color:var(--mut)}
-.dayRow em,.stlPl em{font-style:normal;color:var(--mut)}
-.wkRow .v small{white-space:normal}
-.rBack{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,201,77,.12);border:1px solid rgba(255,201,77,.35)}.rBack p{margin:0 0 8px;font-size:14px}
-
 /* ======================================================================
    디자인 v3 (DESIGN.md 규칙). 위 옛 규칙 중 화면 안에 아직 만들어지는 글 조각(정산 표 등)의 틀만 남기고,
    모양은 모두 여기서 덮어쓴다: 박스 없음 · 선과 여백 · 프리텐다드 하나 · 선 아이콘 · 스프링
@@ -533,13 +206,11 @@ button.wkRow{grid-template-columns:4.6em 1fr auto;width:100%;border:0;border-rad
  --line:rgba(255,255,255,.08);--lime:#C6FF3D;--ink-on:#14180A;--stop:#FF5D63;--warn:#1B1D12;--shadow:none;
  --spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.2,.8,.2,1);
  --font:Pretendard,sans-serif}
-
 body{background:var(--bg);font:400 16px/1.5 var(--font);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font-family:var(--font)}
 b,strong{font-weight:700}
 .ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;display:inline-block;vertical-align:middle}
 main{padding:4px 20px calc(112px + env(safe-area-inset-bottom));max-width:640px}
-
 /* 첫 로고: 0.7초 */
 #splash{position:fixed;inset:0;z-index:3000;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;animation:splOut .22s ease .5s forwards}
 #splash img{width:88px;height:88px;border-radius:24px;animation:springIn .45s var(--spring) both}
@@ -547,26 +218,14 @@ main{padding:4px 20px calc(112px + env(safe-area-inset-bottom));max-width:640px}
 @keyframes splOut{to{opacity:0;visibility:hidden}}
 @keyframes springIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-
 /* 위쪽 줄: 로고 + (기록 중에만) 상태 */
 header{background:rgba(11,12,14,.86);border-bottom:0;padding:calc(env(safe-area-inset-top) + 10px) 20px 8px;min-height:52px}
 header h1{font-size:16px;font-weight:700;letter-spacing:-.02em}
 .bl{width:30px;height:26px;border-radius:6px}.bl img{width:58px;height:58px;margin:-16px 0 0 -14px}
 .hdBack{width:40px;height:40px;min-height:40px;padding:0;border:0;background:none;color:var(--ink);margin:0 -6px 0 -10px;display:grid;place-items:center}
 .hdBack[hidden]{display:none}
-#stat{display:none}body.is-rec #stat{display:flex}
-#recBadge{display:none!important}
-.pill{background:none;border:0;padding:0;color:var(--mut);font-size:12px;font-weight:600}
-.pill::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dim);margin-right:5px;vertical-align:1px}
-.pill.on{background:none;color:var(--ink)}.pill.on::before{background:var(--lime)}
-.pill.mid{background:none;color:#E6D48A}.pill.mid::before{background:#E6D48A}
-.pill.bad{background:none;color:#FF8D90}.pill.bad::before{background:var(--stop)}
-#stat{gap:12px}
-
 /* 글 */
 .pt{font-size:28px;font-weight:800;letter-spacing:-.04em;margin:14px 0 6px;line-height:1.2}
-.pageHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 14px}
-.pageHead .pt{margin:0}
 .sub{color:var(--mut);font-size:14px;line-height:1.5;margin:6px 0}
 .sub.small{font-size:12px}.sub.center{text-align:center}
 .mut{color:var(--mut);font-size:14px}
@@ -576,11 +235,10 @@ label{font-size:14px;color:var(--mut);font-weight:600;margin:16px 0 6px}
 .qm{position:relative;width:20px;height:20px;min-height:0;min-width:0;padding:0;margin:0 0 0 6px;border-radius:50%;border:1.5px solid var(--dim);background:none;color:var(--mut);font:700 12px/1 var(--font);display:inline-grid;place-items:center;vertical-align:middle;cursor:pointer}
 .qm::after{content:"";position:absolute;inset:-12px}
 a{color:var(--lime)}
-
 /* 박스 빼기: 면은 눌러야 하는 것에만 */
-.card,.blk{background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0}
+.blk{background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0}
 .blk{padding:22px 0;border-top:1px solid var(--line)}
-.blk:first-child,.pageHead+.blk{border-top:0}
+.blk:first-child{border-top:0}
 .note{background:var(--surface);border-radius:16px;padding:14px 16px;margin:10px 0;font-size:14px}
 .note.warn{background:#1E1F12}
 .note b{display:block;margin-bottom:2px}
@@ -588,7 +246,6 @@ a{color:var(--lime)}
 .doorHint{border-left:0;box-shadow:inset 3px 0 0 #3DD9FF}.doorHint.lost{box-shadow:inset 3px 0 0 #FF8A3D}
 .rows{border-top:1px solid var(--line)}
 .rows>.fold,.rows>.allRow{border-top:0;border-bottom:1px solid var(--line)}
-
 /* 버튼·입력 */
 button,.btn{min-height:48px;padding:10px 18px;border-radius:14px;border:0;background:var(--surface);color:var(--ink);font-weight:600;font-size:16px;transition:transform .3s var(--spring),background-color .2s,opacity .2s}
 button:active,.btn:active{transform:scale(.96)}
@@ -606,87 +263,16 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .chips{gap:8px}
 .chip{background:var(--surface);color:var(--ink);font-weight:600;min-height:44px}
 .chip.sel{background:var(--lime);color:var(--ink-on)}
-.addBtn{min-height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--lime);color:var(--ink-on);display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;position:static;box-shadow:none}
-.addBtn .ic{width:20px;height:20px;stroke-width:2.2}
-.addBtn,#hAdd{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.addBtn{min-height:52px}
-.addBtn .ic.mic{width:25px;height:25px;opacity:1;margin-left:-2px}
-#hdQ{width:28px;height:28px;margin-left:8px}
-.vTip{position:absolute;right:calc(100% - 0px);top:50%;transform:translateY(-50%);margin-right:0;z-index:30;width:200px;background:#fff;color:#111;border:2px solid var(--lime);padding:10px 14px;border-radius:14px;font-weight:700;font-size:14px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.4)}
-.vTip small{font-weight:500;opacity:.75}
-.vTip::before{content:"";position:absolute;right:-9px;top:50%;margin-top:-7px;border:7px solid transparent;border-right:0;border-left-color:#fff}
-.micBtn{width:44px;min-height:44px;border-radius:50%;background:var(--surface);color:var(--lime);display:flex;align-items:center;justify-content:center;margin-left:auto;margin-right:8px;border:0;padding:0}
-.micBtn .ic{width:22px;height:22px}
-#voiceCard li{display:block}
-#vSave:disabled{opacity:.35}
 #vMsg{white-space:pre-line}
 .holdBtn{width:100%;min-height:92px;margin:14px 0 6px;border-radius:999px;background:var(--surface2,#1c2030);color:var(--lime);border:2px solid rgba(200,254,60,.45);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:18px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .holdBtn.on{border-color:var(--lime);box-shadow:0 0 0 8px rgba(190,255,60,.22);color:#fff}
 .orbM{display:none;width:72px;height:72px;margin:-10px 0 -10px -8px;pointer-events:none}
-#addSheet .holdBtn{min-height:72px;margin:6px 0 0;font-size:20px;background:var(--lime);color:#0b0c0e;border-color:var(--lime);box-shadow:0 0 0 4px rgba(190,255,60,.18)}
-#addSheet .holdBtn .ic{width:30px;height:30px}
-#addSheet .holdBtn.on{background:var(--surface2,#1c2030);color:#fff;box-shadow:0 0 0 8px rgba(190,255,60,.22)}
-#addSheet .holdBtn.on .ic{display:none}
-#addSheet .holdBtn.on .orbM{display:block}
-#vBox{min-height:86px;display:flex;flex-direction:column;justify-content:flex-end}
-#vBox .sub{margin:4px 0}
-#vTitle{font-size:18px}
-#addSheet{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#addSheet input{-webkit-user-select:text;user-select:text}
-#voiceCard .vq{color:var(--sub,#999);font-size:13px}
-.fab{position:static}
-.seg3,.seg4{display:grid;gap:4px;background:var(--surface);padding:4px;border-radius:999px}
-.seg3{grid-template-columns:repeat(3,1fr)}.seg4{grid-template-columns:repeat(4,1fr)}
-.seg3 button,.seg4 button{min-height:44px;border-radius:999px;background:none;color:var(--mut);padding:0;font-weight:600}
-.seg3 button.sel,.seg4 button.sel{background:var(--lime);color:var(--ink-on);font-weight:700}
-#stlP{background:var(--surface);padding:4px;border-radius:999px;grid-template-columns:repeat(4,1fr)}
-#stlP button{min-height:44px;border-radius:999px}
-
 /* 홈 = 오늘 한눈에 */
-.hHero{padding:18px 0 4px}
-.hHero .lbl{color:var(--mut);font-size:14px;font-weight:600;display:flex;align-items:center}
-.hNet{font-size:44px;font-weight:800;letter-spacing:-.045em;line-height:1.1;margin:6px 0 6px}
-.hHero .sub{margin:0}
-.hStats{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0;margin:18px 0 18px;gap:4px}
-.hStats.two{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}.stlCal.tight .c strong{font-size:9.5px;letter-spacing:-.06em}
-.hStats b{font-size:20px;font-weight:800}.hStats span{font-size:12px;color:var(--mut);margin-top:2px}
-.hQuick{gap:8px;margin:0 0 6px}
-.hQuick button{min-height:52px;flex-direction:row;gap:8px;border-radius:999px;font-size:14px;font-weight:700;padding:0 8px;background:var(--surface);color:var(--ink);border:0}
-.hQuick button.pri{background:var(--lime);color:var(--ink-on)}
-.hQuick button:not(.pri) .ic{color:var(--lime)}
-.hQuick{grid-template-columns:1.25fr 1fr 1fr}
-.goal .bar{height:6px;background:rgba(255,255,255,.08);margin-top:8px}
-.kg .bar{height:6px}
-.kg p{font-size:14px;font-weight:600;margin:8px 0 0}.kg small{font-size:12px}
-.goal.kg{margin-bottom:14px}
-#hPay .pr{font-size:14px;padding:6px 0}#hPay .pr b{font-size:16px}
-.weekTop b{font-size:28px;font-weight:800}
-.bars{height:132px;margin-top:12px}
-.barCol i{background:var(--lime);opacity:.3}
-.barCol.now i{opacity:1;box-shadow:none}
-.barCol em{font-weight:700}
-.delta{background:none;padding:0;color:var(--lime);font-size:14px;font-weight:700}.delta.down{background:none;color:#FF8D90}
-
 /* 운행 */
-.hud{grid-template-columns:1fr 1fr;gap:0;padding:8px 0 18px;border-bottom:1px solid var(--line)}
-.hud .cell{background:none;border-radius:0;padding:6px 0}
-.hud .cell span{font-size:14px;font-weight:600}
-.hud .cell b{font-size:44px;font-weight:800}
-.hud .cell small{font-size:14px;font-weight:700}
-.hud .time{grid-column:1/-1;border-top:1px solid var(--line);margin-top:10px;padding-top:12px}
-.hud .time b{font-size:28px}
 .recStage{padding:6px 0 0}
 #recBtn{margin:22px 0 14px}
-.recHint{font-weight:600;font-size:14px}
 .pauseBtn{display:inline-flex;align-items:center;gap:6px;background:none;border:0;box-shadow:inset 0 0 0 1.5px var(--lime);color:var(--lime);font-size:14px;min-height:44px}
 .pauseBtn[hidden]{display:none}
-.pauseBtn.on{background:var(--lime);color:var(--ink-on)}
-.nums{gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:22px 0 12px;padding:14px 0}
-.num{background:none;border-radius:0;padding:0 4px}
-.num b{font-size:20px;font-weight:800}.num span{font-size:12px;color:var(--mut)}
-.arrival{min-height:60px;font-size:16px;margin-top:14px;background:var(--surface);box-shadow:inset 0 0 0 1px rgba(198,255,61,.35)}
-.arrival small{font-size:12px;font-weight:400;display:block;opacity:.8}
-
 /* 지도 */
 .mapWrap{position:relative;margin:6px 0 10px}
 #map{height:calc(100dvh - 330px);min-height:300px;border-radius:24px;border:0;margin:0}
@@ -699,7 +285,6 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .dot{margin:0}
 .leaflet-control-zoom{display:none}
-
 /* 전체 · 줄 목록 */
 .allRow{display:flex;flex-direction:row;align-items:center;gap:16px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:16px 4px;min-height:68px;color:var(--ink);position:relative}
 .allRow[hidden]{display:none}
@@ -718,7 +303,7 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .devOnly[hidden]{display:none}
 .verLine{font-size:20px;margin:6px 0 8px}
 #t-data .dg{display:none}
-#t-data[data-g="ex"] .dg[data-g="ex"],#t-data[data-g="bb"] .dg[data-g="bb"],#t-data[data-g="set"] .dg[data-g="set"],#t-data[data-g="me"] .dg[data-g="me"],#t-data[data-g="app"] .dg[data-g="app"],#t-data[data-g="help"] .dg[data-g="help"]{display:block}
+#t-data[data-g="bb"] .dg[data-g="bb"],#t-data[data-g="me"] .dg[data-g="me"],#t-data[data-g="help"] .dg[data-g="help"]{display:block}
 #t-data .dg .pt{display:none}
 .cgRow{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
 .bbStep{font-size:16px}
@@ -727,63 +312,15 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .disc{background:none;border:0;padding:0;color:var(--mut);font-size:12px;font-weight:400}
 .good{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
 .goods{gap:14px}
-
 /* 아래 탭 */
 nav{background:rgba(11,12,14,.92);border-top:1px solid var(--line);padding:4px 8px env(safe-area-inset-bottom)}
 nav button{background:none;color:var(--dim);min-height:60px;font-size:12px;font-weight:600}
 nav button.sel{color:var(--lime)}
 nav button:active{transform:scale(.9)}
 nav .ic{width:24px;height:24px}
-nav .recC .recDot{background:var(--lime);box-shadow:0 0 0 5px var(--bg)}
-nav .recC .recDot .ic{width:28px;height:28px;stroke-width:2}
-nav .recC{color:var(--ink)}nav .recC.sel{color:var(--lime)}
-nav .recC.sel .recDot{background:var(--lime)}
-
 /* 정산 = 돈 자세히 */
-#stl{background:none;border:0;padding:0;margin:0;box-shadow:none}
-.stlHead{margin:6px 0 0;gap:0}
-.stlHead button{background:none;color:var(--mut);min-width:44px;min-height:44px;font-size:0;padding:0;display:grid;place-items:center}
-.stlHead button:disabled{opacity:.25}
-.stlHead .lbl{display:flex;flex-direction:column;align-items:center;font-size:16px;font-weight:700;color:var(--ink);min-width:0}
-.stlHead .lbl small{font-size:12px;font-weight:600}
-.stlHero{background:none;border:0;border-radius:0;box-shadow:none;padding:14px 0 6px;margin:0}
-.stlHero .hl{font-size:14px;font-weight:600;color:var(--mut)}
-.stlHero>b{font-size:44px;font-weight:800;letter-spacing:-.045em;line-height:1.15;margin-top:4px}
-.stlHero>b small{font-size:20px;font-weight:700}
-.stlHero .hs{margin-top:4px;font-size:14px}
-.stlF{margin:16px 0 4px;gap:8px}
-.stlF button{min-height:40px;border-radius:999px;background:var(--surface);color:var(--mut);font-size:14px;font-weight:600;box-shadow:none;flex:none;padding:0 16px}
-.stlF button.sel{background:var(--lime);color:var(--ink-on);font-weight:700;box-shadow:none}
-.stlSub{border-top:1px solid var(--line);margin-top:22px;padding-top:6px}
-.fin,.split>div,.stlStats div,.stlDd div,.stlPop,.stlDet,.rBack,.stlTotal{background:none;border-radius:0;border:0}
-.fin{padding:12px 0;margin-top:0;border-bottom:1px solid var(--line);flex-wrap:nowrap;align-items:center}
-.fin span{flex-basis:auto;margin-right:auto;font-size:14px;color:var(--mut)}
-.fin b{font-size:20px;color:var(--lime)}
-.fin em{margin:0 0 0 8px}
-.split{gap:0;margin-top:0}
-.split>div{padding:12px 0;border-bottom:1px solid var(--line)}
-.split>div+div{padding-left:14px;border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
-.stlStats{gap:0;margin-top:0}
-.stlStats div{padding:14px 2px;border-bottom:1px solid var(--line)}
-.stlStats b{font-size:16px}
-.mix{margin-top:18px}
-.stlCal .c{background:rgba(255,255,255,.04);border-radius:10px}
-.stlPop{padding:14px 0 0;border-top:1px solid var(--line);margin-top:14px}
-.stlSeg{background:var(--surface);border-radius:999px;padding:3px}
-.stlSeg button{border-radius:999px;min-height:44px;background:none;color:var(--mut)}
-.stlSeg button.sel{background:var(--lime);color:var(--ink-on)}
-.stlDet{padding:4px 0}
-.eRow,.monRow,button.wkRow{background:none;border-radius:0}
-.stlMore{border-top:1px solid var(--line);margin-top:18px}
-.stlMore summary{color:var(--ink);font-weight:700;min-height:52px}
-.hero{padding:10px 0}.hero b{font-size:44px;font-weight:800}
-.hero span{font-size:14px}
-.sum{gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}
-.brk td{font-size:14px}
 .list li{padding:14px 0}
 .list .x{background:none;color:var(--stop);min-width:44px;padding:0 8px}
-.yBars i.o{background:#4A4F57}
-
 /* 아래에서 올라오는 창 */
 .sheet{background:rgba(0,0,0,.66)}
 .sheet .in{background:var(--surface);border:0;border-radius:28px 28px 0 0;padding:26px 22px calc(22px + env(safe-area-inset-bottom));max-width:640px;position:relative}
@@ -793,68 +330,26 @@ nav .recC.sel .recDot{background:var(--lime)}
 .sheet .in input,.sheet .in select,.sheet .in textarea{background:var(--surface2)}
 .sheet .in button:not(.pri):not(.lane):not(.danger):not(.qm):not(.chip):not(.x){background:var(--surface2)}
 .sheet .in .chip{background:var(--surface2)}.sheet .in .chip.sel{background:var(--lime)}
-.sheetHd{margin-bottom:8px}
-.sheetHd h2{margin:0}
-.sheetHd .x{width:44px;height:44px;min-height:44px;padding:0;background:var(--surface2);border-radius:50%;display:grid;place-items:center;color:var(--ink)}
 .sheet .in .blk{padding:18px 0}
 .helpBody{font-size:16px;line-height:1.6;white-space:pre-line;margin:8px 0 16px}
-.rpt .hi{font-size:14px}
-.rGrid{gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.rGrid div{background:none;border:0;border-radius:0;padding:12px 4px}
 .rMap{border-radius:16px;border:0}
-.rBack{padding:10px 0}
-.zoomCol{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
-.zoomCol button{width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center;background:rgba(22,24,28,.9)}
 #toast{pointer-events:none;background:var(--surface2);border:0;border-radius:999px;font-weight:600;font-size:14px;padding:12px 18px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .kgpop{border-radius:20px}
-.liveDock{background:var(--surface);border:0;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(198,255,61,.35)}
-
 /* 처음 켤 때 */
 #onb{background:var(--bg);padding:calc(env(safe-area-inset-top) + 12px) 24px calc(env(safe-area-inset-bottom) + 18px)}
-#onb .onbPrev{width:44px;height:44px;min-height:44px;padding:0;margin:0 0 0 -12px;background:none;display:grid;place-items:center;flex:none;color:var(--mut)}
-#onb .onbPrev[hidden]{display:none}
 #onb .pg{padding-top:10px;padding-bottom:14px}
-#onb .mark{display:grid;place-items:center;width:72px;height:72px;border-radius:20px;overflow:hidden;margin:8px 0 22px;background:var(--surface);flex:none}
-#onb .mark img{width:72px;height:72px;display:block}
-#onb .mark.sm{width:56px;height:56px;border-radius:16px;color:var(--lime);margin-bottom:18px}
-#onb .mark .ic{width:28px;height:28px}
 #onb h2{font-size:28px;font-weight:800;line-height:1.28;margin:0 0 10px}
 #onb .lead{font-size:16px;color:var(--mut);margin:0 0 14px;line-height:1.55}
-#onb .rowx,#onb .pr{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0;margin:0;gap:14px}
-#onb .rowx:last-of-type,#onb .pr:last-of-type{border-bottom:0}
-#onb .rowx b,#onb .pr b{font-size:16px;font-weight:700}
-#onb .rowx span.t,#onb .pr span{font-size:14px;color:var(--mut);line-height:1.45}
-#onb .oi{width:44px;height:44px;border-radius:14px;background:var(--surface);border:0;color:var(--lime);flex:none}
-#onb .oi .ic{width:22px;height:22px}
-#onb .info{border-top:1px solid var(--line);padding:0;margin:4px 0 6px}
-#onb .info div{padding:12px 0;font-size:14px}
-#onb .info b{color:var(--lime);font-weight:700;width:64px}
 #onb label.ck{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 0;margin:0;gap:14px;font-size:16px;color:var(--ink)}
 #onb label.ck:has(input:checked){border-color:var(--line)}
 #onb label.ck input{border:2px solid var(--dim);width:28px;height:28px;min-width:28px;min-height:28px;max-width:28px;max-height:28px}
 #onb label.ck input:checked{background:var(--lime);border-color:var(--lime)}
 #onb label.ck small{font-size:12px;color:var(--mut)}
-#onb .pchip{background:var(--surface2);color:var(--mut);font-weight:700;font-size:12px}
-#onb .pchip.ok{background:var(--lime);color:var(--ink-on)}
-#onb .dots{margin:14px 0 12px}
-#onb .dots i{background:var(--surface2)}#onb .dots i.on{background:var(--lime)}
 #onb .bt .pri{min-height:56px;font-size:16px;border-radius:999px}
 #onb .bt button:not(.pri){background:none;color:var(--mut);font-weight:600}
 #onb .pg.on{animation:onbPg .4s var(--spring) both}
 @keyframes onbPg{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
-
 /* 둘러보기 */
-#tour{position:fixed;inset:0;z-index:2500}
-#tour[hidden]{display:none}
-.tRing{position:fixed;border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.8),0 0 0 2px var(--lime);pointer-events:none;transition:left .4s var(--spring),top .4s var(--spring),width .4s var(--spring),height .4s var(--spring)}
-.tTip{position:fixed;left:20px;right:20px;background:var(--surface2);border-radius:22px;padding:18px 18px 14px;transition:top .4s var(--spring),bottom .4s var(--spring);max-width:560px;margin:0 auto}
-.tTip b{font-size:20px;font-weight:800;display:block;margin-bottom:4px}
-.tTip p{margin:0 0 14px;color:var(--mut);font-size:16px;line-height:1.5}
-.tBt{display:flex;align-items:center;gap:10px}
-.tBt button{min-height:44px;border-radius:999px;padding:0 20px}
-.tBt #tourSkip{background:none;color:var(--mut)}
-.tBt span{flex:1;text-align:center;color:var(--dim);font-size:12px;font-weight:600}
-
 /* 탭 바뀔 때 스프링 */
 section.tab.show{animation:tabSpring .4s var(--spring)}
 body.dirR section.tab.show{animation-name:tabSpringR}
@@ -863,7 +358,6 @@ body.dirL section.tab.show{animation-name:tabSpringL}
 @keyframes tabSpringR{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
 @keyframes tabSpringL{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#splash{display:none}}
-
 /* v3 다듬기 */
 [hidden]{display:none!important}
 header.inner .bl{display:none}
@@ -872,91 +366,38 @@ input[type=checkbox]{appearance:none;-webkit-appearance:none;width:26px;height:2
 input[type=checkbox]:checked{background:var(--lime);border-color:var(--lime);animation:ckPop .3s var(--spring)}
 input[type=checkbox]:checked::after{content:"";width:6px;height:12px;border:solid var(--ink-on);border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
 @keyframes ckPop{50%{transform:scale(1.15)}}
-.hQuick{grid-template-columns:1.15fr 1fr 1.1fr}
-.hQuick button{white-space:nowrap;padding:0 6px;gap:6px;font-size:14px}
-.stlCal .c i{filter:saturate(.8)}
-.stlPop h3{font-size:16px}
-.wxi .ic{width:12px;height:12px}.wxL .ic{width:16px;height:16px;margin-right:4px;vertical-align:-3px;color:var(--lime)}
-.wkRow .dn .ic,.stlDays .ic{width:14px;height:14px;color:var(--lime)}
 .adslot{background:none;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;margin:18px 0}
 .adslot a{padding:14px 2px}
 .adslot .ico{background:var(--surface);border-radius:12px}
 .adslot .adtag{background:none;color:var(--dim);padding:0;font-weight:600}
-.stlMore>summary{list-style:none}
-.stlMore>summary::after{content:"";width:8px;height:8px;border:solid var(--dim);border-width:2px 2px 0 0;transform:rotate(45deg);margin:0 4px 0 auto}
-.stlMore[open]>summary::after{transform:rotate(135deg)}
-.stlMore>summary::-webkit-details-marker,.fold>summary::-webkit-details-marker{display:none}
-.stlMore>.stlDet,.stlMore>h3,.stlMore>div{margin:0 0 12px}
-.stlHero .hs .neg{color:var(--mut)}
+.fold>summary::-webkit-details-marker{display:none}
 .sheet .in .btn{background:var(--surface2)}
-
 /* 디자인 v3-2: 정산 달력 테두리 없음, 광고는 메뉴 줄 위에 얹힘 */
-.stlCal .c,.stlCal .c.now,.stlCal .c.sel{border:0}
-.stlCal .c{background:transparent}
-.stlCal .c.now em{color:var(--lime);font-weight:800}
-.stlCal .c.sel{background:rgba(255,255,255,.08)}
 body.hasAd section.tab.show{padding-bottom:var(--adh)}
-.hQuick{grid-template-columns:repeat(2,minmax(0,1fr))}
-
 /* 디자인 v3-3: 설정 안쪽 화면 버튼 = 목록 줄. 흰 글자(평소) · 라임(주요) · 빨강(지우기·철회) */
-#t-data .dg button.full,#t-data .dg a.full,#t-map .blk button.full{background:none;box-shadow:none;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:56px;margin-top:0;padding:0 4px;justify-content:flex-start;gap:14px;color:var(--ink);font-size:16px;font-weight:600;text-align:left}
-#t-data .dg button.full .ic,#t-map .blk button.full .ic{width:22px;height:22px;flex:none}
-#t-data .dg button.full::after,#t-map .blk button.full::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg);flex:none}
+#t-data .dg button.full,#t-data .dg a.full{background:none;box-shadow:none;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:56px;margin-top:0;padding:0 4px;justify-content:flex-start;gap:14px;color:var(--ink);font-size:16px;font-weight:600;text-align:left}
+#t-data .dg button.full .ic{width:22px;height:22px;flex:none}
+#t-data .dg button.full::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg);flex:none}
 #t-data .dg button.full.pri,#t-data .dg button.full#cgLiveBtn{color:var(--lime)}
 #t-data .dg button.full.danger{color:var(--stop)}
 #t-data .dg button.full:active{background:rgba(255,255,255,.05)}
 #t-data .dg button#wipe{margin-top:0}
 body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 84px)}
 #toast{bottom:calc(96px + var(--adh,0px) + env(safe-area-inset-bottom))}
-
 /* 디자인 v4 */
-#onb .mark.sm{background:none;width:auto;height:auto;border-radius:0;margin:8px 0 14px;justify-content:start}
-#onb .mark.sm .ic{width:40px;height:40px}
-.seg3 button,.seg4 button,.stlM button,.stlMode button{min-height:44px}
-#onb .oi{background:none;border:0;width:30px;height:30px;border-radius:0}
-#onb .oi .ic,#onb .oi svg{width:24px;height:24px}
-#onb .pchip,#onb .pchip.ok{background:none;padding:0;font-size:14px;font-weight:700;color:#E6D48A}
-#onb .pchip.ok{color:var(--lime)}
-#onb .pr{padding-right:0}
-#onb .ckBar{position:sticky;bottom:0;margin-top:auto;padding-top:6px;background:var(--bg);border-top:1px solid var(--line)}
-#onb .pg[data-p="1"]{padding-bottom:0}
-#onb .pg[data-p="1"] .info div{padding:9px 0}
-#onb .pg[data-p="1"] .info span{font-size:13.5px;line-height:1.4}
-.foldRow{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 2px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink);font-size:15px;font-weight:600;margin:0 0 4px}
-.foldRow .ic{width:20px;height:20px;color:var(--dim);transition:transform .25s var(--spring)}
-#t-map.folded .foldRow .ic{transform:rotate(180deg)}
-#t-map.folded .mapWrap{display:none}
 #map.vwdk .leaflet-tile-pane{filter:saturate(.4) brightness(.9)}
 #map.inv .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.45) brightness(.88) contrast(1.08)}
 .meIco i{background:var(--lime)!important;border-color:#fff!important;box-shadow:0 0 0 0 rgba(198,255,61,.6)!important}
 main{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}
-.stlSeg button{min-height:44px}
-#hGoalGo{display:inline-block;padding:15px 14px;margin:-15px -14px}
 span.thumb{display:none}
 .note.warn{background:none;border-radius:0;border-bottom:1px solid var(--line);padding:10px 0}
-#t-data .dg a.full::after,#t-rec button.arrival::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg);flex:none}
-#t-rec button.arrival{background:none;box-shadow:none;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;justify-content:flex-start;gap:14px;padding:0 4px;color:var(--ink);text-align:left;margin-top:14px}
-#t-rec button.arrival .ic{color:var(--lime);width:24px;height:24px}
-#t-rec button.arrival small{color:var(--mut);opacity:1}
+#t-data .dg a.full::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--dim);border-top:2px solid var(--dim);transform:rotate(45deg);flex:none}
 /* 디자인 v4-2: 사진 점검 뒤 고침 */
-.brand.noLogo .bl{display:none}
-.pageHead .pt,h2.pt{display:none}
-.pageHead:not(:has(button)){display:none}
-.pageHead{justify-content:flex-end;margin:6px 0 8px}
-.stlCal .c{background:transparent!important}
-.stlCal .c i{display:none!important}
+h2.pt{display:none}
 /* 날씨·번개는 날짜 숫자와 금액 사이 한 줄에 (두 자리 날짜와 겹치지 않게) */
-.stlCal .c{padding:4px 0 3px}.stlCal .c em{line-height:15px}.stlCal .c strong{line-height:17px;min-height:17px}
-.stlCal .c .ci{display:flex;gap:3px;align-items:center;justify-content:center;height:12px}.stlCal .c .ci .wxi{position:static}
-.stlCal .c .bolt{width:12px;height:12px;color:var(--lime);line-height:0}
-.stlCal .c .bolt svg{width:12px;height:12px;fill:currentColor;stroke:none}
-.stlCal .c.sel{background:rgba(255,255,255,.08)!important}
 .rMap:empty{display:none}
 #bragImg:not([src]){display:none!important}
-.ckBar a{white-space:nowrap}
 .leaflet-control-attribution{white-space:nowrap!important}
-.hQuick button,.hQuick button.pri{background:transparent!important;border:0!important;box-shadow:none!important;min-height:64px}
-.hQuick button.pri{color:var(--lime)!important}
 input[type=text],input[type=number],input[type=search],input[type=date],input[type=password],input:not([type]),textarea,select{background:transparent!important;border:0!important;border-bottom:1px solid #3A3F47!important;border-radius:0!important;box-shadow:none!important;padding-left:2px!important;padding-right:2px!important}
 input[type=text]:focus,input[type=number]:focus,input[type=search]:focus,input[type=date]:focus,input[type=password]:focus,input:not([type]):focus,textarea:focus,select:focus{border-bottom-color:var(--lime)!important;outline:0}
 select.swHid{display:none!important}
@@ -968,16 +409,9 @@ label.swLbl{margin:0}
 .swc.on{background:var(--lime)!important}
 .swc.on i{transform:translateX(20px);background:#090B13}
 .copy{text-align:center;color:var(--dim);margin-top:18px}
-.sub,p,.hint,li{word-break:keep-all;overflow-wrap:break-word}
+.sub,p,li{word-break:keep-all;overflow-wrap:break-word}
 #bragSheet .row button{white-space:nowrap;padding-left:6px;padding-right:6px}
 /* 날짜 칸: 점 없이 글자만 */
-.stlPop>div{grid-template-columns:5.4em auto 1fr!important}
-.stlPop>div>span:last-child{grid-column:1/4!important}
-.stlPop .tot{grid-template-columns:5.4em auto 1fr!important}
-.eRow{grid-template-columns:auto 1fr auto!important}
-.eRow>span:not(.n){grid-column:1/3!important}
-.eRow b{grid-column:2/4}
-#chkMap:empty~*{display:none!important}
 .sub:empty{display:none}
 .swRow .swLbl{color:var(--ink);font-size:16px}
 #askSheet .in{display:flex;flex-direction:column;overflow:hidden}
@@ -993,27 +427,12 @@ header{background:#090B13!important;-webkit-backdrop-filter:none!important;backd
 .mapWrap{height:max(300px,calc(100vh - 330px));height:max(300px,calc(100dvh - 330px));overflow:hidden;border-radius:24px}
 .mapWrap #map{height:100%!important;min-height:0}
 .mapTools{top:12px!important;right:12px!important;bottom:auto!important}
-.foldRow .ic{transform:rotate(180deg)}
-#t-map.folded .foldRow .ic{transform:none}
-.liveDock{background:#090B13!important;border:0!important;border-top:1px solid rgba(198,255,61,.35)!important;border-radius:0!important;box-shadow:none!important;left:0!important;right:0!important;padding:0 20px}
 body.is-rec section.tab.show{padding-bottom:calc(var(--adh,0px) + 150px)!important}
 /* v5: 정산·설정 박스 빼기 */
-.eBtns button,#kgTest,#brag2{background:none!important;border:0!important;box-shadow:none!important;color:var(--lime)!important;justify-content:flex-start;gap:10px;min-height:48px;padding:0 2px;font-weight:800}
-.eBtns{justify-content:flex-start}
-.seg,.seg3,.seg4{background:none!important;box-shadow:none!important;padding:0!important}
-.seg3 button:not(.sel),.seg4 button:not(.sel),.seg button:not(.sel){background:none!important}
-.stlF button{background:none!important;color:var(--mut)!important;box-shadow:none!important;padding:0 14px}
-.stlF button.sel{background:none!important;color:var(--lime)!important;box-shadow:inset 0 -2px 0 var(--lime)!important;border-radius:0}
-.stlCal .c.sel,.stlCal .c.now{background:none!important}
-.stlCal .c.sel{box-shadow:inset 0 -2px 0 var(--lime)}
-.stlCal .c.sel strong{color:var(--lime)}
+#kgTest{background:none!important;border:0!important;box-shadow:none!important;color:var(--lime)!important;justify-content:flex-start;gap:10px;min-height:48px;padding:0 2px;font-weight:800}
 label.ckrow.swRow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px}
-.gap0{margin:0}
-.stlSeg{background:none!important;box-shadow:none!important;padding:0!important}
-.stlSeg button:not(.sel){background:none!important}
 /* v5-2: 운행 중 고리가 위 버튼을 가리지 않게 */
 @keyframes recRing{0%,100%{box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 0 5px var(--bg),0 0 0 7px rgba(198,255,61,.9)}50%{box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 0 5px var(--bg),0 0 0 7px rgba(198,255,61,.25)}}
-body.is-rec #t-rec{padding-bottom:calc(var(--adh,0px) + 170px)}
 /* v21: 별빛 배경 */
 :root{--bg:#090B13}
 body{background:linear-gradient(180deg,#0D1021 0%,#0A0D1A 45%,#090B13 100%) fixed,#090B13}
@@ -1021,8 +440,6 @@ body{background:linear-gradient(180deg,#0D1021 0%,#0A0D1A 45%,#090B13 100%) fixe
 /* 흐림 효과는 공이 돌 때마다 화면을 다시 계산해서 배터리를 많이 쓴다 → 비치지 않는 색으로 */
 nav{background:#0B0E1A!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-top:1px solid rgba(255,255,255,.06)!important}
 header{background:#0D1021!important}
-.readTag{margin:6px 0 4px;font-size:13px;color:var(--lime)}
-
 /* 최종 디자인: 점 공 REC 버튼 · 운행 탭 · 아래 탭 (기준 720px 폭, 1단위 = --u) */
 :root{--u:calc(min(100vw,480px)/720)}
 #recBtn{width:calc(300*var(--u));background:none;box-shadow:none;margin:0 0 4px;border-radius:50%;animation:none!important;opacity:1!important}
@@ -1032,67 +449,119 @@ header{background:#0D1021!important}
 .orbR{display:block;width:100%;height:100%;pointer-events:none}
 nav button{justify-content:flex-end;color:#9E998F;font-weight:500;font-size:max(11px,calc(20*var(--u)));padding:6px 2px 16px;gap:4px}
 nav button.sel{color:#FFFBF2;font-weight:700}
-body.is-rec nav .recC span{color:inherit}
-nav .recC,nav .recC.sel{overflow:visible}
-nav .recC{color:#9E998F}
-nav .recC.sel{color:#FFFBF2}
-.orbT{display:block;width:calc(112*var(--u));height:calc(112*var(--u));margin-top:calc(-22*var(--u));pointer-events:none}
 #navDot{position:absolute;left:0;bottom:calc(env(safe-area-inset-bottom) + 7px);width:max(5px,calc(9*var(--u)));height:max(5px,calc(9*var(--u)));border-radius:45%;background:#C8FE3C;pointer-events:none;transition:none}
 #navDot.go{transition:transform .55s var(--ease)}
 @media(prefers-reduced-motion:reduce){#navDot.go{transition:none}}
 /* v26: 운행 탭 안내 글씨·단위는 라임 대신 어두운 흰색 */
-body.is-rec .recHint,.recHint{color:#C4C8D2}
-body.is-paused .recHint{color:var(--mut)}
-.hud .cell small{color:#C4C8D2}
 /* v30: 운행 탭 숫자 — 시간·속도·거리 모두 가운데 정렬, 글씨 위·숫자 아래 */
-.hud .cell,.hud .time{text-align:center}
-.hud .time{display:block}
-.hud .time span{display:block;margin-bottom:4px}
 /* v32: 거리·시간을 크게(윗줄 나란히), 속도는 그 아래 한 줄에 작게 — 모두 가운데 정렬 */
-.hud .cell b{font-size:clamp(34px,10.5vw,46px)}
-.hud .cell:nth-child(2){order:1}
-.hud .time{order:2;grid-column:auto;border-top:0;margin-top:0;padding-top:6px}
-.hud .time b{font-size:clamp(34px,10.5vw,46px)}
-.hud .cell:first-child{order:3;grid-column:1/-1;border-top:1px solid var(--line);margin-top:10px;padding-top:12px}
-.hud .cell:first-child b{font-size:34px}
-.hud .cell b{font-size:clamp(30px,9.4vw,40px)}
-.hud .time b{font-size:clamp(30px,9.4vw,40px)}
-.hud .cell:nth-child(2){border-right:1px solid var(--line)}
-.hud .cell:nth-child(2),.hud .time{padding-left:0;padding-right:0}
-.hud .cell:nth-child(2) small{margin-left:3px}
-.hud .cell:nth-child(2) b,.hud .time b{white-space:nowrap}
-.hud .cell:first-child{padding-top:16px;padding-bottom:16px}
-.hud .cell:nth-child(2),.hud .time{padding-top:6px;padding-bottom:16px}
-.hud{padding-bottom:0}
 /* 아래 숫자 줄도 위와 같게: 글씨 위, 숫자 아래 */
-.num{display:flex;flex-direction:column-reverse;align-items:center}
-.num span{margin-bottom:4px}
 /* v61: 낮은 창(위아래 분할·팝업 화면): 머리글·아래 메뉴를 줄이고, 운행 탭은 REC 가 바로 보이게 */
 @media (max-height:520px){
 header{padding:calc(env(safe-area-inset-top) + 4px) 16px 4px;min-height:0}
 nav button{min-height:52px;padding:4px 2px 12px;gap:1px;font-size:11px}
 nav button svg{width:20px;height:20px}
-.orbT{width:36px;height:36px;margin-top:-6px}
 #navDot{bottom:calc(env(safe-area-inset-bottom) + 5px)}
 /* 거리·시간·속도를 한 줄에 */
-#t-rec .hud{grid-template-columns:1fr 1.25fr 1fr;gap:0;margin:0;padding:0}
-#t-rec .hud .cell,#t-rec .hud .time{grid-column:auto;margin:0;padding:0 0 4px;border-top:0}
-#t-rec .hud .cell:first-child{order:3;border-left:1px solid var(--line)}
-#t-rec .hud .cell span{margin-bottom:0}
-#t-rec .hud .cell b,#t-rec .hud .cell:first-child b,#t-rec .hud .time b{font-size:clamp(20px,6.6vw,28px)}
-#t-rec .recStage{padding:4px 0 0}
 #recBtn{width:max(96px,min(calc(300*var(--u)),calc(100dvh - 240px)));margin:0}
 #recBtn::after{inset:14%}
-#t-rec .pauseBtn{margin-top:4px}
 }
 @media (max-height:520px) and (min-width:560px){
-#t-rec.show{display:grid;grid-template-columns:1.2fr 1fr;column-gap:16px;align-content:start;align-items:center}
-#t-rec>*{grid-column:1/-1}
-#t-rec>#gapWarn,#t-rec>#doorHint{order:-2}
-#t-rec>.hud{grid-column:1;order:-1}
-#t-rec>.recStage{grid-column:2;order:-1}
-#t-rec .hud .cell b,#t-rec .hud .cell:first-child b,#t-rec .hud .time b{font-size:clamp(22px,3.6vw,28px)}
 #recBtn{width:max(88px,min(calc(300*var(--u)),calc(100dvh - 200px)))}
+}
+/* ===== v65: 화면 둘(오늘·내 기록) + 설정. 창을 띄우는 대신 보던 자리에서 펼친다 ===== */
+main{padding-top:0;max-width:640px}
+.cols>div>*:first-child{margin-top:0}
+.lnk{min-height:44px;padding:0 4px;background:none!important;color:var(--lime);font-size:15px;font-weight:700;white-space:nowrap}
+.hdGear{margin:0 -10px 0 auto;width:44px;height:44px;min-height:44px;padding:0;background:none;display:grid;place-items:center;color:var(--mut)}
+header h1{font-size:18px;font-weight:800}
+.recBadge{margin-left:auto;min-height:36px;cursor:pointer}.recBadge+.hdGear{margin-left:4px}
+nav{grid-template-columns:1fr 1fr}
+nav button{font-size:14px}
+body.typing nav{display:none}
+/* 시작 공: 하나뿐인 기록 단추. 시간과 거리는 공 안에 보인다 */
+.recStage{padding:14px 0 6px}
+#recBtn{width:min(62vw,232px);margin:0;overflow:visible}
+.orbIn{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;text-shadow:0 0 14px #090B13,0 0 14px #090B13,0 0 7px #090B13,0 0 4px #090B13}
+.orbIn b{display:block;color:var(--ink);font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+.oRun{display:none}#recBtn.on .oRun{display:block}#recBtn.on .oGo{display:none}
+.oRun b{font-size:40px;letter-spacing:-.05em}.oRun em{font-style:normal;font-size:18px;font-weight:700;color:var(--ink)}.oRun i{font-style:normal}
+.recSay{text-align:center;margin-top:2px}.recSay b{display:block;font-size:17px}.recSay span{color:var(--mut);font-size:14px;min-height:21px;display:block}
+.recStage.again{flex-direction:row;gap:14px;padding:6px 0}
+.again #recBtn{width:68px;flex:none}.again .orbIn{display:none}
+.again .recSay{text-align:left;margin:0;flex:1;cursor:pointer}
+.pauseBtn{margin-top:10px}
+/* 하루 카드 */
+.dTop{position:relative}.dMap{display:block;width:100%;min-height:0;padding:0;background:none;border-radius:18px;overflow:hidden}.dMap:active{transform:none}
+.dMap .rMap{margin:0;border-radius:18px}
+.dShare{position:absolute;right:8px;top:8px;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(9,11,19,.78)}
+.day.big .dTop{display:none}
+.dFig{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;margin:10px 2px 4px;color:var(--mut);font-size:14px}.dFig b{color:var(--ink);font-size:21px;font-weight:800;letter-spacing:-.03em;margin-right:3px}
+.dAsk{display:flex;align-items:center;gap:8px;padding:6px 0}.dAsk p{flex:1;margin:0;font-size:15px}.dAsk i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#FF4D4D;margin-right:6px}.dAsk button{min-height:44px;padding:0 16px}
+.dBig .mapWrap{height:min(56vh,420px);margin:0 0 10px}
+#mapSm{position:absolute;left:12px;top:12px;z-index:500;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:rgba(22,24,28,.88);display:grid;place-items:center}
+/* 한 줄 알림 */
+.ln{display:flex;align-items:center;gap:10px;width:100%;margin:8px 0 0;padding:10px 0;min-height:48px;background:none;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;font-size:14px;font-weight:400;line-height:1.45}.ln>.ic{color:var(--lime)}.ln>span{flex:1}.ln>button{background:none;color:var(--lime);font-weight:700;padding:0 4px;font-size:15px;white-space:nowrap}
+/* 돈 */
+.mHero{display:block;width:100%;padding:14px 0 10px;background:none;border-radius:0;text-align:left;border-top:1px solid var(--line)}button.mHero{border-top:0;padding-top:4px}button.mHero:active{transform:none}
+.mHero span{display:block;color:var(--mut);font-size:15px;font-weight:600}.mHero span .ic{width:16px;height:16px;transition:transform .2s}.mHero[aria-expanded=true] .ic{transform:rotate(180deg)}
+.mHero b{display:block;font-size:clamp(34px,10.5vw,42px);font-weight:800;letter-spacing:-.045em;line-height:1.15}.mHero small{font-size:18px;font-weight:700;color:var(--mut);margin-left:3px;letter-spacing:0}
+.mHero em{display:block;font-style:normal;color:var(--mut);font-size:14px;font-weight:400}
+.mRow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:6px 2px;background:none;border-radius:0;border-top:1px solid var(--line);text-align:left}.mRow:active{transform:none;background:rgba(255,255,255,.04)}
+.mRow>span{flex:1}.mRow b{display:block;font-size:16px}.mRow small{display:block;color:var(--mut);font-size:13px;font-weight:400}.mRow small:empty{display:none}
+.mRow i{font-style:normal;font-weight:700;font-size:17px;white-space:nowrap}.mRow i.w{color:var(--lime);font-size:16px}
+.mRow.last{border-bottom:1px solid var(--line)}.mRow .ic{color:var(--dim);width:18px}
+.ed{display:grid;grid-template-columns:1.6fr 1fr 1.3fr;gap:0 14px;padding:0 2px 6px}.ed.c{grid-template-columns:repeat(3,1fr)}
+.ed label{margin:0;font-size:13px;font-weight:500}.ed input{font-size:20px;font-weight:700;padding-top:2px;padding-bottom:2px;min-height:46px}
+.ed .edSay{grid-column:1/-1;min-height:44px;margin:0;display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}.ed .lnk{justify-self:start}
+#mTools{position:relative;padding:14px 0 6px;border-top:1px solid var(--line)}
+#logMoney+#logTools{margin-bottom:10px}
+.mBtns{display:flex;gap:8px}.mBtns button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;margin:0;padding:0 8px;font-size:15px;font-weight:700;border:0;border-radius:16px;background:var(--surface);color:var(--ink);white-space:nowrap}
+.mBtns .ic{color:var(--lime)}
+.holdBtn.on{box-shadow:0 0 0 2px var(--lime)!important}.holdBtn.on .ic{display:none}.holdBtn.on .orbM{display:block;width:52px;height:52px;margin:0}
+.vMsg{padding:2px 2px 12px;font-size:15px;line-height:1.5;white-space:pre-line}.vMsg .lnk{margin-left:10px}.vMsg span+.lnk{margin-left:0;display:inline-block}
+#mTools.hear .vMsg{position:absolute;left:0;right:0;bottom:calc(100% - 6px);background:var(--surface2);border-radius:18px;padding:14px 18px;font-size:18px;font-weight:700;z-index:5}
+.lis{padding:0 0 10px}.li{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;font-size:15px}.li small{color:var(--mut);font-size:13px}.li b{white-space:nowrap}.li.mut{color:var(--mut)}
+.gb{height:6px;border-radius:9px;background:var(--surface2);overflow:hidden;margin-top:6px}.gb i{display:block;height:100%;background:var(--lime);border-radius:9px}
+/* 달력 */
+.lgHead{display:flex;align-items:center;margin:0 -8px}.lgHead h2{margin:0;font-size:22px}.lgHead button{background:none;padding:0;width:44px;color:var(--mut)}.lgHead .lnk{width:auto;margin:0 8px 0 auto;color:var(--lime)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.15fr);margin:14px 0 2px;text-align:center}.cal em{font-style:normal;color:var(--mut);font-size:12px;padding-bottom:4px}
+.cal button{min-height:52px;padding:4px 0;background:none;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;font-weight:500;color:var(--mut);position:relative}.cal button:disabled{opacity:.35}
+.cal button span{font-size:13px;line-height:18px;white-space:nowrap}.cal button .ic{width:11px;height:11px;color:#7EB6FF;margin-left:1px;vertical-align:-1px}
+.cal button b{font-size:clamp(12px,3.6vw,14px);line-height:18px;color:var(--ink);letter-spacing:-.03em}
+.cal .rode::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--lime)}
+.cal .now span{color:var(--lime);font-weight:800}.cal .sel{background:var(--surface2);box-shadow:inset 0 0 0 1.5px var(--lime)}
+.cal strong{font-size:clamp(11px,3.4vw,13px);color:var(--mut);font-weight:600;align-self:center;letter-spacing:-.03em}
+.unit{text-align:right;font-size:12px;margin:0}
+.yr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.yr button{min-height:72px;padding:6px;font-size:14px;font-weight:500;color:var(--mut)}.yr b{display:block;color:var(--ink);font-size:18px}.yr .now{box-shadow:inset 0 0 0 1.5px var(--lime)}
+.dHd{margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line);font-size:20px}.dHd small{display:block;font-size:14px;font-weight:400;color:var(--mut);letter-spacing:0}.dHd .ic{width:16px;height:16px}
+/* 설정 */
+#t-all .allRow,#t-all .setRow,#t-all .ckrow{border:0;border-bottom:1px solid var(--line);margin:0;padding:10px 4px;min-height:64px}
+.setRow summary{list-style:none;min-height:44px;font-weight:400}.setRow summary::-webkit-details-marker{display:none}.setRow summary span{flex:1}.setRow b,.ckrow>span{font-size:16px;font-weight:700}.setRow small,.ckrow small{display:block;color:var(--mut);font-size:14px;font-weight:400}
+.setRow summary::after{content:"";width:8px;height:8px;border:solid var(--dim);border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:4px}.setRow[open] summary::after{transform:rotate(135deg)}
+.setRow .chips{padding:8px 0 6px}
+#t-data[data-g="fin"] .dg[data-g="fin"]{display:block}
+/* 처음 한 장 */
+#onb .pg{justify-content:safe center}
+#onb dl{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;margin:6px 0 10px;font-size:15px}#onb dt{color:var(--mut)}#onb dd{margin:0}
+#onb .ck b{font-size:16px}#onb .bt{gap:2px}
+.lk{display:flex;justify-content:center;align-items:center;gap:22px;margin:0}.lk a,.lk button{font-size:14px;color:var(--mut)!important;font-weight:500!important;text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center;padding:0;background:none}
+@media (max-height:700px){#onb h2{font-size:24px}#onb dl{font-size:14px;gap:6px 14px}#onb .lead{font-size:15px;margin-bottom:8px}}
+/* 펼친 폴드폰·태블릿: 왼쪽에 길, 오른쪽에 돈 */
+@media (min-width:600px){
+main{max-width:1040px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px;align-items:start}
+#nowMoney .mHero,#logSel .dHd{border-top:0;margin-top:0;padding-top:6px}
+#t-all .rows,#t-data .dg,#t-shop{max-width:640px;margin-left:auto;margin-right:auto}
+}
+/* 낮은 창(위아래 분할·팝업): 시작 공과 글을 나란히 */
+@media (max-height:520px){
+.recStage{flex-direction:row;gap:16px;padding:4px 0}
+#recBtn{width:max(104px,min(38vw,calc(100dvh - 210px)));flex:none}
+.recSay{text-align:left;flex:1}
+.orbIn b{font-size:18px}.oRun b{font-size:24px}.oRun em{font-size:13px}
+.again #recBtn{width:56px}
+.dBig .mapWrap{height:calc(100dvh - 130px);min-height:180px}
 }
 </style>
 </head>
@@ -1100,6 +569,7 @@ nav button svg{width:20px;height:20px}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></symbol>
 <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 15h4"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></symbol>
 <symbol id="i-gauge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 12l3.5-3.5"/><path d="M12 4.5v1.8"/></symbol>
 <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 4 6v14l5-2 6 2 5-2V4l-5 2-6-2z"/><path d="M9 4v14M15 6v14"/></symbol>
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></symbol>
@@ -1160,190 +630,47 @@ nav button svg{width:20px;height:20px}
  <div class="brand">
   <span class="bl"><img src="icon-192.png" alt=""></span>
   <h1 id="hdTitle">라이더월렛</h1>
-  <button type="button" id="hdQ" class="qm" hidden aria-label="수입 넣기 사용법" data-h="‘수입 넣기’ 단추를 한 번 누르면 직접 적어서 넣고, 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 목소리는 라이더월렛 서버로 보내지 않아요. 폰에 있는 음성 인식을 쓰는데, 기종에 따라 구글이나 삼성이 글자로 바꿔 줄 수 있어요.">?</button>
  </div>
  <div id="recBadge" class="recBadge" hidden><i></i>기록 중</div>
- <div id="stat"><span class="pill" id="pGps">GPS 대기</span><span class="pill" id="pSen">센서 꺼짐</span></div>
+ <button type="button" id="hdGear" class="hdGear" aria-label="설정"><svg class="ic"><use href="#i-sliders"/></svg></button>
 </header>
 <div class="kgpop" id="kgPop" hidden></div>
 <main>
 
-<section class="tab" id="t-home">
- <div class="hHero" style="position:relative">
-  <button type="button" id="bellBtn" class="bellBtn app-only" aria-label="알림함"><svg class="ic"><use href="#i-bell"/></svg><i id="bellN" hidden>0</i></button>
-  <span class="lbl">오늘 실수령 <button type="button" class="qm" data-h="오늘 적은 수입에서 원천세·보험 같은 공제를 빼고, 오늘 쓴 비용도 뺀 금액이에요. 비율은 정산 탭 아래 ‘목표·공제 설정’에서 고칠 수 있어요.">?</button></span>
-  <b id="hNet" class="hNet">0원</b>
-  <span class="sub" id="hSub">수입을 적으면 세금·보험을 뺀 금액이 보여요</span>
- </div>
- <div class="hStats">
-  <div><b id="hKm">0.0</b><span>km</span></div>
-  <div><b id="hTime">0:00</b><span>운행 시간</span></div>
-  <div><b id="hHour">–</b><span>시간당</span></div>
-  <div><b id="hCnt">0</b><span>배달(건)</span></div>
- </div>
- <div class="hQuick">
-  <button type="button" class="pri" id="hRide" hidden><svg class="ic"><use href="#i-gauge"/></svg><span id="hRideLbl">운행 시작</span></button>
-  <button type="button" id="hAdd" aria-label="수입 넣기. 꾹 누르고 있으면 말로 입력"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span></button>
-  <button type="button" id="hBrag"><svg class="ic"><use href="#i-image"/></svg><span>기록 이미지</span></button>
- </div>
- <div class="blk" id="hGoalCard">
-  <h3>목표 <button type="button" class="qm" data-h="하루에 몇 km 달릴지 정하면 운행 중에 소리·진동으로 알려 드려요. 누를 필요 없어요. 이번 달 수입 목표는 정산 탭 아래 ‘목표·공제 설정’에서 정해요.">?</button></h3>
-  <div class="goal kg" id="hGoal" hidden><div class="bar"><i id="hGoalBar"></i></div><p id="hGoalTxt"></p></div>
-  <div class="goal kg" id="hMon" hidden><div class="bar"><i id="hMonBar"></i></div><p id="hMonTxt"></p></div>
-  <p class="sub" id="hGoalHint">하루 km 목표를 정해 보세요 · <a href="#" id="hGoalGo">정하기</a></p>
- </div>
- <div class="blk"><h3>들어올 돈</h3><div id="hPay"></div></div>
- <div class="blk">
-  <div class="weekTop"><div><span class="sub">이번 주 수입</span><b id="hWeek">0원</b></div><span id="hWeekDelta" class="delta" hidden></span></div>
-  <div class="bars" id="hBars" role="img" aria-label="이번 주 요일별 수입"></div>
- </div>
-</section>
-
-<section class="tab" id="t-rec">
- <div class="note warn" id="gapWarn" hidden></div>
- <div class="note doorHint" id="doorHint" hidden role="status" aria-live="polite"></div>
- <div class="hud" id="hud">
-  <div class="cell"><span>속도</span><b id="nSpd">0</b><small>km/h</small></div>
-  <div class="cell"><span>거리</span><b id="nDist">0.0</b><small>km</small></div>
-  <div class="cell time"><span>시간</span><b id="nTime">0:00:00</b></div>
- </div>
- <div class="recStage">
-  <button id="recBtn" type="button" aria-label="기록 시작" aria-pressed="false"><canvas class="orbR" aria-hidden="true"></canvas></button>
-  <p class="recHint" id="recHint">눌러서 기록을 시작해요</p>
-  <button id="pauseBtn" class="pauseBtn" type="button" hidden aria-pressed="false"><svg class="ic"><use href="#i-pause"/></svg><span>일시정지</span></button>
- </div>
- <div class="nums">
-  <div class="num"><b id="nBump">0</b><span>충격(턱)</span></div>
-  <div class="num"><b id="nStop">0</b><span>도착 기록</span></div>
-  <div class="num"><b id="nAcc">–</b><span>GPS 오차 m</span></div>
- </div>
- <p class="sub center" id="wakeMsg">기록 중에는 화면을 켜 두세요. 화면이 꺼지면 GPS가 멈춰요.</p>
- <div class="note warn app-only" id="battWarn" hidden>
-  <b>배터리 절약을 예외로 두세요.</b>
-  <p class="sub">갤럭시가 오래 켠 앱을 멈출 수 있어요. 허용하면 하루 종일 기록이 이어져요.</p>
-  <button id="battBtn" class="full" type="button">배터리 예외 켜기</button>
- </div>
- <button class="lane full arrival" id="stopBtn" type="button">
-  <svg class="ic"><use href="#i-pin"/></svg>
-  <span>도착 기록<small>사진 · 메모</small></span>
- </button>
-</section>
-
-<section class="tab" id="t-map">
- <button type="button" class="foldRow" id="mapFoldBtn" aria-expanded="true"><span id="mapFoldTxt">지도 접기</span><svg class="ic"><use href="#i-chev-d"/></svg></button>
- <div class="mapWrap">
-  <div id="map"></div>
-  <div class="mapTools">
-   <button id="mapFit" type="button" aria-label="전체 보기"><svg class="ic"><use href="#i-fit"/></svg></button>
-   <button id="meBtn" type="button" aria-label="내 위치로 이동"><svg class="ic"><use href="#i-locate"/></svg></button>
-   <button id="doorBtn" type="button" aria-pressed="true" aria-label="문 입구 표시 끄기"><svg class="ic"><use href="#i-door"/></svg></button>
-   <button id="toneBtn" type="button" data-tone="dark"><svg class="ic ic-auto"><use href="#i-contrast"/></svg><svg class="ic ic-light"><use href="#i-sun"/></svg><svg class="ic ic-dark"><use href="#i-moon"/></svg><span id="toneTxt">자동</span></button>
+<section class="tab show" id="t-home">
+ <div class="cols">
+  <div>
+   <div class="note warn" id="gapWarn" hidden></div>
+   <div class="day" id="nowDay" hidden></div>
+   <div class="recStage">
+    <button id="recBtn" type="button" aria-label="기록 시작" aria-pressed="false"><canvas class="orbR" aria-hidden="true"></canvas><span class="orbIn"><b class="oGo">시작</b><span class="oRun"><b id="nTime">0:00:00</b><em><i id="nDist">0.0</i> km</em></span></span></button>
+    <div class="recSay"><b id="recHint"></b><span id="recSub"></span></div>
+    <button id="pauseBtn" class="pauseBtn" type="button" hidden></button>
+   </div>
+   <div class="note doorHint" id="doorHint" hidden role="status" aria-live="polite"></div>
+   <div class="dBig" id="nowMap"></div>
+   <div class="ln app-only" id="battWarn" hidden><span>폰이 기록을 멈출 수 있어요. 한 번만 허용해 주세요.</span><button id="battBtn" type="button">허용하기</button></div>
+   <button type="button" class="ln" id="nowBb" role="status" aria-live="polite" hidden><svg class="ic"><use href="#i-film"/></svg><span></span></button>
+  </div>
+  <div>
+   <div class="money" id="nowMoney"></div>
+   <div id="nowTools"></div>
+   <button type="button" class="mRow last" id="nowWeek"><span><b id="wkNet"></b><small id="wkDue"></small></span><svg class="ic"><use href="#i-chev-r"/></svg></button>
   </div>
  </div>
- <div class="legend" id="mapLegend"></div>
- <div class="blk">
-  <h3 id="mapTitle">오늘 기록</h3><p id="mapSum" class="sub"></p>
-  <button class="lane full" id="brag2" type="button">오늘 기록 이미지</button>
-  <ul class="list" id="stopList"></ul>
- </div>
 </section>
 
-<section class="tab show" id="t-inc">
- <div class="pageHead" style="position:relative">
-  <h2 class="pt">정산</h2>
-  <span class="fabWrap" style="position:relative;display:inline-flex;margin-left:auto">
-  <button type="button" class="addBtn" id="fab" aria-label="수입 넣기. 꾹 누르고 있으면 말로 입력"><svg class="ic"><use href="#i-plus"/></svg><span>수입 넣기</span><svg class="ic mic"><use href="#i-mic"/></svg></button>
-  <div id="voiceTip" class="vTip" hidden role="status">꾹 눌러 말하세요<br><small>예: 쿠팡 13건 4만 원</small></div>
-  </span>
- </div>
- <div id="stl">
-  <div class="seg4" id="stlP" role="group" aria-label="보는 기준"><button type="button" data-v="day">일</button><button type="button" data-v="week">주</button><button type="button" data-v="month">월</button><button type="button" data-v="year">년</button></div>
-  <div class="stlHead"><button type="button" id="stlPrev" aria-label="이전"><svg class="ic"><use href="#i-chev-l"/></svg></button><button type="button" id="stlNow" class="lbl" aria-label="이번으로 돌아가기"><span id="stlLbl"></span><small>오늘로</small></button><button type="button" id="stlNext" aria-label="다음"><svg class="ic"><use href="#i-chev-r"/></svg></button></div>
-  <div id="stlBody"></div>
- </div>
- <div class="rows">
-  <details class="fold"><summary>목표 · 공제 설정</summary>
-   <div class="fin-in" id="kgCard">
-    <h3>하루 km 목표</h3>
-    <p class="sub">정하면 운행 중에 알려 드려요. <button type="button" class="qm" data-h="배달 수입은 결국 달린 거리에 따라 정해져요. 하루에 달릴 거리를 정하면 기록 중에 중간중간 소리·진동으로 알려 드려요. 누를 필요 없어요.">?</button></p>
-    <div class="row"><div><label for="gKm">하루 목표(km)</label><input type="number" inputmode="decimal" id="gKm" min="0" placeholder="예: 60"></div>
-    <div><label for="gStep">언제 알려 줄까요</label><select id="gStep"><option value="p">25%마다 (4번)</option><option value="5">5km마다</option><option value="10">10km마다</option><option value="0">알리지 않기</option></select></div></div>
-    <p class="sub app-only">목소리 읽기·떠 있는 창은 설정 탭 → 운행 설정에서 켜요.</p>
-    <p class="sub" id="kgEst"></p>
-    <button class="full" id="kgTest" type="button"><svg class="ic"><use href="#i-bell"/></svg>알림 미리 듣기</button>
-    <p class="sub" id="kgNote"></p>
-    <h3>공제 설정</h3>
-    <p class="sub">정산서에서 떼는 비율이에요. 다르면 고치세요. <button type="button" class="qm" data-h="기본값은 원천세 3.3%예요. 보험 1%는 대략값이라 내 정산서 숫자에 맞추세요.">?</button></p>
-    <div class="row"><div><label for="dTax">원천세(%)</label><input type="number" inputmode="decimal" step="0.1" id="dTax"></div>
-    <div><label for="dIns">고용·산재보험(%)</label><input type="number" inputmode="decimal" step="0.1" id="dIns"></div></div>
-    <div class="row"><div><label for="dFee">기타 수수료(%)</label><input type="number" inputmode="decimal" step="0.1" id="dFee"></div>
-    <div><label for="gMon">이번 달 목표(원)</label><input type="number" inputmode="numeric" id="gMon" placeholder="예: 3000000"></div></div>
-   </div>
-  </details>
-  <details class="fold"><summary>실수령 계산 상세</summary>
-   <div class="fin-in pay">
-    <div class="seg3" id="per"><button type="button" data-p="day" class="sel">오늘</button><button type="button" data-p="week">이번 주</button><button type="button" data-p="month">이번 달</button></div>
-    <p class="sub" id="perLbl"></p>
-    <div class="hero"><span>실수령 예상</span><b id="net">0원</b><small id="netSub"></small></div>
-    <div class="sum">
-     <div class="num"><b id="kHour">–</b><span>시간당 원</span></div>
-     <div class="num"><b id="kKm">–</b><span>km당 원</span></div>
-     <div class="num"><b id="kCnt">–</b><span>건당 원</span></div>
-    </div>
-    <table class="brk"><tbody id="brk"></tbody></table>
-    <p class="sub" id="autoTxt"></p>
-    <button class="lane full" id="brag1" type="button">오늘 기록 이미지</button>
-   </div>
-  </details>
-  <details class="fold"><summary>전체 내역 · 지우기</summary>
-   <ul class="list" id="incList"></ul>
-  </details>
+<section class="tab" id="t-inc">
+ <div class="cols">
+  <div id="logTop"></div>
+  <div id="logSel">
+   <h2 class="dHd"><span id="logDate"></span><small id="logWx"></small></h2>
+   <div class="day" id="logDay"></div>
+   <div class="money" id="logMoney"></div>
+   <div id="logTools"></div>
+  </div>
  </div>
  <div class="adslot web-only" data-slot="inc"></div>
- <div class="sheet" id="addSheet"><div class="in">
-  <div class="sheetHd"><h2>수입 넣기</h2><button type="button" id="addClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
-  <div class="blk" id="voiceCard">
-   <h3>말로 입력 <button type="button" class="qm" data-h="아래 ‘꾹 눌러 말하기’ 단추(또는 ‘수입 넣기’ 단추)를 꾹 누르고 있으면 말로 넣어요. 누른 채로 ‘쿠팡 13건 4만 원, 미션 1만 원’ 또는 ‘주유 2만 원’처럼 말하고 손을 떼면 끝나요. 말한 내용은 저장 전에 한 번 보여 드려요. 목소리는 라이더월렛 서버로 보내지 않아요. 폰에 있는 음성 인식을 쓰는데, 기종에 따라 구글이나 삼성이 글자로 바꿔 줄 수 있어요.">?</button></h3>
-   <div id="vBox">
-    <b id="vTitle" hidden></b>
-    <p class="sub" id="vMsg"></p>
-    <div id="vTextBlk" hidden><label for="vText" id="vTextLbl">알아들은 말 (틀리면 고칠 수 있어요)</label>
-    <input id="vText"></div>
-   </div>
-   <button type="button" id="vHold" class="holdBtn" aria-label="누르고 있는 동안 말하기"><svg class="ic"><use href="#i-mic"/></svg><canvas class="orbM" aria-hidden="true"></canvas><span>꾹 눌러 말하기</span></button>
-   <div class="row" id="vParseRow" style="margin-top:8px" hidden><button type="button" id="vParse" class="full">수정</button></div>
-   <ul class="list" id="vRows"></ul>
-   <div class="row" id="vBtns" style="margin-top:14px;gap:20px" hidden><button id="vNo" type="button">취소</button><button class="pri" id="vSave" type="button" disabled>이대로 저장</button></div>
-  </div>
-  <div class="blk" id="shotCard">
-   <h3>스크린샷으로 입력 <button type="button" class="qm" data-h="배민·쿠팡 수입 화면을 캡처해서 올리면 금액을 읽어 와요. 쿠팡은 ‘내 수입’ 화면과 미션 보너스 화면을 같이 올리면 합계로 맞는지 확인해 줘요. 사진은 폰 밖으로 나가지 않아요. 캡처가 안 되는 앱은 다른 폰으로 찍어도 돼요.">?</button></h3>
-   <input type="file" id="shotFile" accept="image/*" multiple hidden>
-   <button class="full" id="shotBtn" type="button"><svg class="ic"><use href="#i-camera"/></svg>스크린샷 고르기</button>
-   <p class="sub" id="shotMsg"></p>
-   <div id="shotOut" hidden>
-    <p class="readTag">화면에서 읽은 값 · 참고용이에요. 틀린 곳은 저장 뒤 고칠 수 있어요.</p>
-    <ul class="list" id="shotRows"></ul>
-    <div class="row" style="margin-top:12px"><button id="shotNo" type="button">취소</button><button class="pri" id="shotSave" type="button">이대로 저장</button></div>
-   </div>
-  </div>
-  <div class="blk">
-   <h3>수입 적기</h3>
-   <div class="chips" id="platChips"></div>
-   <div class="row"><div><label for="iCnt">건수</label><input type="number" inputmode="numeric" id="iCnt" min="1" value="1"></div>
-   <div><label for="iAmt">배달료 합계(원)</label><input type="number" inputmode="numeric" id="iAmt" min="0" placeholder="예: 3500"></div></div>
-   <div class="row"><div><label for="iPromo">미션·프로모션·팁(원)</label><input type="number" inputmode="numeric" id="iPromo" min="0" placeholder="없으면 비움"></div>
-   <div><label for="iDate">날짜</label><input type="date" id="iDate"></div></div>
-   <label for="iMemo">메모</label><input id="iMemo" placeholder="예: 비 할증, 점심 피크">
-   <button class="pri full" id="iSave" type="button" style="margin-top:12px">저장</button>
-   <p class="sub">한 건씩, 또는 하루 정산을 건수와 합계로 한 번에 적어도 돼요.</p>
-  </div>
-  <div class="blk">
-   <h3>비용 적기</h3>
-   <div class="row"><div><label for="cCat">항목</label><select id="cCat"><option>기름값</option><option>오토바이 렌트·리스</option><option>보험(유상운송 등)</option><option>수리·정비</option><option>통신비</option><option>식비</option><option>기타</option></select></div>
-   <div><label for="cAmt">금액(원)</label><input type="number" inputmode="numeric" id="cAmt" min="0" placeholder="예: 12000"></div></div>
-   <button class="full" id="cSave" type="button" style="margin-top:12px">비용 저장</button>
-  </div>
- </div></div>
 </section>
 
 <section class="tab" id="t-shop">
@@ -1357,38 +684,41 @@ nav button svg{width:20px;height:20px}
 </section>
 
 <section class="tab" id="t-all">
- <h2 class="pt">설정</h2>
  <div class="rows">
-  <button type="button" class="allRow" data-go="data" data-g="set"><svg class="ic"><use href="#i-sliders"/></svg><div><b>운행 설정</b><small>충격 감지, 거치 위치, 알림, 떠 있는 창, 입구 노트</small></div></button>
-  <button type="button" class="allRow app-only" data-go="data" data-g="bb"><svg class="ic"><use href="#i-box"/></svg><div><b>블랙박스</b><small>위험 순간 영상을 가져와요</small></div></button>
-  <button type="button" class="allRow" data-go="data" data-g="ex"><svg class="ic"><use href="#i-download"/></svg><div><b>내보내기</b><small>파일로 저장하고 드라이브에 올려요</small></div></button>
-  <button type="button" class="allRow" data-go="data" data-g="me"><svg class="ic"><use href="#i-user-lock"/></svg><div><b>내 정보 · 동의</b><small>위치 동의, 전송, 기기 번호</small></div></button>
-  <button type="button" class="allRow" data-go="data" data-g="help"><svg class="ic"><use href="#i-book"/></svg><div><b>사용법</b><small>화면을 꺼도 기록되는 방법, 둘러보기</small></div></button>
-  <button type="button" class="allRow" data-go="data" data-g="app"><svg class="ic"><use href="#i-info"/></svg><div><b>앱 정보 · 지우기</b><small>버전, 업데이트, 자료 지우기</small></div></button>
-  <button type="button" class="allRow" id="shopRow" data-go="shop" hidden><svg class="ic"><use href="#i-bag"/></svg><div><b>용품</b><small>라이더 용품 모음</small></div></button>
+  <details class="setRow" id="appsRow"><summary><span><b>내가 쓰는 앱</b><small id="appsTxt"></small></span></summary><div class="chips" id="appChips"></div></details>
+  <button type="button" class="allRow app-only" data-go="data" data-g="bb"><div><b>블랙박스</b><small id="bbRowTxt">위험했던 순간 영상을 알아서 가져와요</small></div></button>
+  <button type="button" class="allRow" data-go="data" data-g="fin"><div><b>목표와 세금</b><small id="finTxt"></small></div></button>
+  <label class="ckrow"><input type="checkbox" id="gVoice"><span>목소리로 알려 주기<small>거리 목표에 가까워지면 말해요</small></span></label>
+  <label class="ckrow"><input type="checkbox" id="gInc"><span>지금까지 번 돈도 말하기</span></label>
+  <label class="ckrow app-only"><input type="checkbox" id="ovOn"><span>배달앱 위에 시간·km 띄우기<small id="ovNote" hidden></small></span></label>
+  <button type="button" class="allRow app-only" id="moveRow" hidden><div><b>기록을 깜빡하면 알려 주기</b><small>움직이기 시작했는데 기록이 꺼져 있으면 알려요. 누르면 폰이 허용을 물어요</small></div></button>
+  <button type="button" class="allRow" data-go="data" data-g="me"><div><b>동의와 내 자료</b><small id="meTxt">보내기, 저장, 입구 노트, 지우기</small></div></button>
+  <button type="button" class="allRow" id="shopRow" data-go="shop" hidden><div><b>라이더 용품</b></div></button>
+  <button type="button" class="allRow" data-go="data" data-g="help"><div><b>도움말과 앱 정보</b><small>지금 버전 <span class="appVerTxt"></span></small></div></button>
  </div>
 </section>
 
 <section class="tab" id="t-data">
- <div class="dg" data-g="ex">
-  <h2 class="pt">내보내기</h2>
-  <p class="sub">경로·흔들림·도착 사진·수입을 zip 파일로 묶어요. <button type="button" class="qm" data-h="하루 끝에 한 번 저장해 두세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 생겨요. 진동 원본은 자동으로 함께 들어가요.">?</button></p>
-  <label for="exRange">범위</label>
-  <select id="exRange"><option value="today">오늘</option><option value="all">전체</option></select>
-  <button class="pri full" id="exMake" type="button">파일로 내보내기</button>
-  <button class="lane full" id="exDrive" type="button"><svg class="ic"><use href="#i-cloud-up"/></svg>드라이브로 올리기 (수입 뺌)</button>
-  <button class="lane full web-only" id="exShare" type="button" hidden>파일 저장하기</button>
-  <p class="sub" id="exMsg"></p>
-  <button class="lane full" id="imOld" type="button">옛 앱 기록 불러오기 (내보낸 zip)</button>
-  <input type="file" id="imFile" accept=".zip,application/zip" hidden>
-  <p class="sub" id="imMsg"></p>
-  <p class="sub app-only" id="bkLast"></p>
-  <p class="sub" id="stoMsg">확인 중…</p>
-  <div class="adslot web-only" data-slot="data"></div>
+ <div class="dg" data-g="fin">
+   <div class="fin-in" id="kgCard">
+    <h3>하루 거리 목표</h3>
+    <p class="sub">정하면 운행 중에 알려 드려요. <button type="button" class="qm" data-h="배달 수입은 결국 달린 거리에 따라 정해져요. 하루에 달릴 거리를 정하면 기록 중에 중간중간 소리·진동으로 알려 드려요. 누를 필요 없어요.">?</button></p>
+    <div class="row"><div><label for="gKm">하루 목표(km)</label><input type="number" inputmode="decimal" id="gKm" min="0" placeholder="예: 60"></div>
+    <div><label for="gStep">언제 알려 줄까요</label><select id="gStep"><option value="p">25%마다 (4번)</option><option value="5">5km마다</option><option value="10">10km마다</option><option value="0">알리지 않기</option></select></div></div>
+    <p class="sub" id="kgEst"></p>
+    <button class="full" id="kgTest" type="button"><svg class="ic"><use href="#i-bell"/></svg>알림 미리 듣기</button>
+    <p class="sub" id="kgNote"></p>
+    <h3>한 달 돈 목표</h3>
+    <div><label for="gMon">이번 달 목표(원)</label><input type="number" inputmode="numeric" id="gMon" placeholder="예: 3000000"></div>
+    <h3>세금과 보험</h3>
+    <p class="sub">정산서에서 떼는 비율이에요. 다르면 고치세요. <button type="button" class="qm" data-h="기본값은 원천세 3.3%예요. 보험 1%는 대략값이라 내 정산서 숫자에 맞추세요.">?</button></p>
+    <div class="row"><div><label for="dTax">원천세(%)</label><input type="number" inputmode="decimal" step="0.1" id="dTax"></div>
+    <div><label for="dIns">고용·산재보험(%)</label><input type="number" inputmode="decimal" step="0.1" id="dIns"></div></div>
+    <div class="row"><div><label for="dFee">기타 수수료(%)</label><input type="number" inputmode="decimal" step="0.1" id="dFee"></div></div>
+   </div>
  </div>
 
  <div class="dg app-only" data-g="bb" id="bbCard">
-  <h2 class="pt">블랙박스</h2>
   <p id="bbKnownTxt" style="white-space:pre-line"></p>
   <p class="sub">사고 의심·급제동·급핸들 순간을 하루 3개까지, 앞뒤 15초씩만 이 폰에 받아요. <button type="button" class="qm" data-h="기록 중에는 연결하지 않아요. 읽는 동안 블랙박스 녹화를 멈추는 기기는 끝나면 다시 켜요. 블랙박스 안의 영상은 지우지 않고, 원본은 이 폰에만 남아요. 블랙박스는 오래된 영상부터 덮어써서, 늦으면 못 가져올 수 있어요.">?</button> <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#blackbox" target="_blank" rel="noopener">처리방침</a></p>
   <div id="bbPassBox">
@@ -1418,23 +748,29 @@ nav button svg{width:20px;height:20px}
   </div>
  </div>
 
- <div class="dg" data-g="set">
-  <h2 class="pt">운행 설정</h2>
-  <label for="sens">충격(턱) 감지 민감도</label>
-  <select id="sens"><option value="12">높음 · 작은 턱도</option><option value="18">조금 민감</option><option value="22" selected>보통</option><option value="24">낮음 · 큰 충격만</option></select>
-  <div class="swRow"><span class="swLbl">흔들림 원시값 저장 (초당 100번) <button type="button" class="qm" data-h="한 시간에 6MB쯤 써요. 공간이 부족하면 끄세요.">?</button></span><input type="checkbox" id="rawOn" hidden><button type="button" class="swc" id="rawSw" role="switch"><i></i></button></div>
-  <label for="mountSel">폰 거치 위치 <button type="button" class="qm" data-h="거치대에 고정하면 가장 정확해요. 주머니에 넣으면 걸음이 섞여요. 운행마다 앱 버전·감도·거치 위치가 같이 저장돼서, 설정이 다른 날의 기록을 나중에 따로 볼 수 있어요.">?</button></label>
-  <select id="mountSel"><option value="">고르지 않음</option><option value="handle">핸들</option><option value="chest">가슴</option><option value="bag">가방</option><option value="other">기타</option></select>
-  <label for="hzAskSel">운행 뒤 ‘덜컹거리는 길 맞나요?’ 질문 (최대 3개)</label>
-  <select id="hzAskSel"><option value="1">켜기</option><option value="0">끄기</option></select>
-  <label for="bikeIn">오토바이 (선택)</label>
-  <input id="bikeIn" type="text" maxlength="30" placeholder="예: PCX125">
-  <div class="blk" id="notiCard">
-   <h3>알림 · 떠 있는 창</h3>
-    <label class="ckrow"><input type="checkbox" id="gVoice"><span>목소리로 읽어 주기</span></label>
-    <label class="ckrow"><input type="checkbox" id="gInc"><span>알림에 ‘지금까지 번 돈’도 말하기 <button type="button" class="qm" data-h="수입을 적어 둔 경우에만 말해요. 기본은 꺼져 있어요. 이어폰·헬멧 스피커를 쓰면 목소리 읽기를 추천해요.">?</button></span></label>
-    <label class="ckrow app-only"><input type="checkbox" id="ovOn"><span>운행 중 다른 앱 위에 시간·km 띄우기 <button type="button" class="qm" data-h="기록 중에 배민·쿠팡 같은 다른 앱을 쓰는 동안에도 화면 한쪽에 작게 운행 시간과 km가 떠요. 끌어서 옮기고, 누르면 앱이 열려요. 길게 누르면 투명도가 바뀌어요. 폰 설정에서 ‘다른 앱 위에 표시’를 한 번 허용해야 해요. 갤럭시가 오래 안 쓴 앱의 허용을 거두는 경우가 있어요. 그러면 폰 설정 → 앱 → 라이더월렛 → 권한에서 ‘앱을 사용하지 않는 경우 권한 제거’를 꺼 두세요.">?</button></span></label>
-    <p class="sub app-only" id="ovNote" hidden></p>
+ <div class="dg" data-g="me" id="consentCard">
+  <div class="cgRow"><span>위치정보 수집·이용</span><b id="cgLoc">–</b></div>
+  <div class="cgRow"><span>1분 실시간 전송</span><b id="cgLive">–</b></div>
+  <div class="cgRow"><span>동의한 날짜</span><b id="cgAt">–</b></div>
+  <div class="cgRow"><span>진동 원본 올리기</span><b id="cgRaw">–</b></div>
+  <button class="lane full" id="cgLiveBtn" type="button">실시간 전송 켜기</button>
+  <button class="lane full" id="cgRawBtn" type="button">진동 원본 올리기 켜기</button>
+  <p class="sub">켜면 운행이 끝난 뒤 와이파이에서 휴대폰 흔들림 원본(위치 없음)을 압축해 서버로 올려요. 서버가 노면 흔들림을 계산하는 데 쓰고, 90일 뒤 지워져요. 실시간 전송이 켜져 있어야 해요.</p>
+  <button class="full" id="cgAgain" type="button">동의한 내용 다시 보기</button>
+  <div class="blk"><h3>저장하기</h3>
+  <p class="sub">경로·흔들림·도착 사진·수입을 zip 파일로 묶어요. <button type="button" class="qm" data-h="하루 끝에 한 번 저장해 두세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 생겨요. 진동 원본은 자동으로 함께 들어가요.">?</button></p>
+  <label for="exRange">범위</label>
+  <select id="exRange"><option value="today">오늘</option><option value="all">전체</option></select>
+  <button class="pri full" id="exMake" type="button">파일로 내보내기</button>
+  <button class="lane full" id="exDrive" type="button"><svg class="ic"><use href="#i-cloud-up"/></svg>드라이브로 올리기 (수입 뺌)</button>
+  <button class="lane full web-only" id="exShare" type="button" hidden>파일 저장하기</button>
+  <p class="sub" id="exMsg"></p>
+  <button class="lane full" id="imOld" type="button">옛 앱 기록 불러오기 (내보낸 zip)</button>
+  <input type="file" id="imFile" accept=".zip,application/zip" hidden>
+  <p class="sub" id="imMsg"></p>
+  <p class="sub app-only" id="bkLast"></p>
+  <p class="sub" id="stoMsg">확인 중…</p>
+  <div class="adslot web-only" data-slot="data"></div>
   </div>
   <div class="blk" id="doorCard">
    <h3>입구 노트 <button type="button" class="qm" data-h="배달하며 걸어간 길을 저절로 모아요. 아무것도 누르지 않아도 돼요. 다시 그 집 근처에 서면 ‘지난번엔 이쪽으로 걸어갔어요’라고 알려 드려요. ‘실시간 전송’을 켜 두면 입구 위치와 방향이 서버로도 올라가고, 다른 라이더 지도에도 입구 표시로 보여요. 전송을 끄면 그때부터는 이 폰 안에만 저장해요.">?</button></h3>
@@ -1444,42 +780,72 @@ nav button svg{width:20px;height:20px}
    <label for="doorVoiceSel">도착하면 소리로 알려 주기</label>
    <select id="doorVoiceSel"><option value="1">켜기</option><option value="0">끄기 (화면 알림만)</option></select>
   </div>
- </div>
-
- <div class="dg" data-g="me" id="consentCard">
-  <h2 class="pt">내 정보 · 동의</h2>
-  <div class="cgRow"><span>위치정보 수집·이용</span><b id="cgLoc">–</b></div>
-  <div class="cgRow"><span>1분 실시간 전송</span><b id="cgLive">–</b></div>
-  <div class="cgRow"><span>동의한 날짜</span><b id="cgAt">–</b></div>
-  <div class="cgRow"><span>진동 원본 올리기</span><b id="cgRaw">–</b></div>
-  <button class="lane full" id="cgLiveBtn" type="button">실시간 전송 켜기</button>
-  <button class="lane full" id="cgRawBtn" type="button">진동 원본 올리기 켜기</button>
-  <p class="sub">켜면 운행이 끝난 뒤 와이파이에서 휴대폰 흔들림 원본(위치 없음)을 압축해 서버로 올려요. 서버가 노면 흔들림을 계산하는 데 쓰고, 90일 뒤 지워져요. 실시간 전송이 켜져 있어야 해요.</p>
-  <button class="lane full" id="cgStop" type="button">수집 멈추기</button>
-  <button class="danger full" id="cgRevoke" type="button">동의 철회</button>
-  <button class="danger full devEraseBtn" id="cgErase" type="button">내 데이터 삭제 (서버에 올린 기록)</button>
+  <div class="blk"><h3>내 오토바이</h3>
+  <label for="mountSel">폰 거치 위치 <button type="button" class="qm" data-h="거치대에 고정하면 가장 정확해요. 주머니에 넣으면 걸음이 섞여요. 운행마다 앱 버전·감도·거치 위치가 같이 저장돼서, 설정이 다른 날의 기록을 나중에 따로 볼 수 있어요.">?</button></label>
+  <select id="mountSel"><option value="">고르지 않음</option><option value="handle">핸들</option><option value="chest">가슴</option><option value="bag">가방</option><option value="other">기타</option></select>
+  <label for="bikeIn">오토바이 (선택)</label>
+  <input id="bikeIn" type="text" maxlength="30" placeholder="예: PCX125">
+  </div>
+  <div class="blk"><h3>멈추기와 지우기</h3>
+  <button class="lane full" id="cgStop" type="button">지금 기록 멈추기</button>
+  <button class="danger full" id="cgRevoke" type="button">위치 동의 거두기</button>
+  <button class="danger full devEraseBtn" id="cgErase" type="button">서버에 보낸 기록 지우기</button>
   <p class="sub devEraseSt"></p>
-  <button class="full" id="cgAgain" type="button">시작 안내 다시 보기</button>
-  <p class="sub">‘수집 멈추기’와 ‘동의 철회’의 차이 <button type="button" class="qm" data-h="‘수집 멈추기’는 지금 하는 기록을 끝내요. ‘동의 철회’는 기록을 끝내고 전송을 끄며, 다시 동의하기 전에는 운행 기록을 못 켜요. 이미 저장된 기록은 ‘앱 정보 · 지우기’의 ‘모든 자료 지우기’로 지워요.">?</button></p>
+  <button class="danger full" id="doorClear" type="button">입구 노트 지우기</button>
+  <button class="danger full" id="wipe" type="button">이 폰의 기록 모두 지우기</button>
+  </div>
   <div class="blk" id="devCard">
    <h3>내 기기 번호 <button type="button" class="qm" data-h="앱을 처음 켤 때 무작위로 만든 번호예요. 이름·전화번호와 관계없고, 서버로 올라가는 기록에 이 번호만 붙어요.">?</button></h3>
    <div class="cgRow"><span>기기 번호</span><b id="devIdTxt" style="user-select:all">–</b></div>
   </div>
  </div>
 
- <div class="dg" data-g="app" id="apkCard">
-  <h2 class="pt">앱 정보 · 지우기</h2>
+ <div class="dg" data-g="help">
+  <div class="rows">
+  <details class="fold app-only" open><summary>화면을 꺼도 기록돼요</summary>
+   <ol class="steps">
+    <li>시작을 누르면 위쪽 알림에 <b>라이더월렛 · 기록 중</b>이 떠요. 알림이 있는 동안은 화면을 끄거나 배달앱을 써도 기록이 이어져요.</li>
+    <li>처음 한 번 <b>위치 허용(앱 사용 중)</b>과 <b>알림 허용</b>을 눌러 주세요.</li>
+    <li>오늘 화면에 ‘폰이 기록을 멈출 수 있어요’가 보이면 <b>허용하기</b>를 한 번 눌러 주세요.</li>
+    <li>유심이 없어도 GPS는 돼요. 처음 위치를 잡는 데 1~2분 걸릴 수 있어요.</li>
+    <li>주머니에 넣어도 기록돼요. 흔들림은 거치대에 고정했을 때 가장 정확해요.</li>
+   </ol></details>
+  <details class="fold web-only" open><summary>화면이 꺼지면 기록이 멈춰요</summary>
+   <p class="sub">인터넷 주소로 여는 방식이라, 화면이 꺼지거나 다른 앱으로 가면 폰이 위치 기록을 멈춰요. 설치한 앱은 화면을 꺼도 기록돼요.</p>
+   <ol class="steps">
+    <li><b>설정 → 디스플레이 → 화면 자동 꺼짐</b>을 길게 두세요. 배달이 끝나면 되돌리세요.</li>
+    <li>휴대폰은 <b>거치대에 꽂고 충전기</b>를 연결하세요.</li>
+    <li>다른 앱으로 가면 그 사이 기록이 빠져요. 돌아오면 빠진 시간을 알려 줘요.</li>
+    <li>밝기는 낮춰도 돼요. 화면만 켜져 있으면 돼요.</li>
+   </ol></details>
+  <details class="fold" open><summary>하루 사용 순서</summary>
+   <ol class="steps"><li>출발할 때 오늘 화면의 <b>점 공</b>을 눌러요.</li>
+   <li>끝나면 공을 <b>길게</b> 눌러요. 달린 길과 거리·시간이 바로 보여요. 쉬었다가 다시 달리면 공을 다시 누르세요. 오늘 기록에 이어져요.</li>
+   <li>앱 이름을 눌러 번 돈을 적어요. <b>꾹 눌러 말하거나</b> 수입 화면을 캡처해 올려도 돼요. 저장 단추는 없어요. 적으면 저장돼요.</li>
+   <li>지난날은 <b>내 기록</b>의 달력에서 날짜를 눌러 보고 고쳐요.</li>
+   <li class="app-only">블랙박스는 설정에서 한 번만 연결하면 위험했던 순간 영상을 알아서 가져와요. 시동을 끄기 전에 기록을 끝내면 바로 받아요.</li></ol></details>
+
+  <details class="fold app-only"><summary>위치 허용을 거절했을 때</summary>
+   <p class="sub">휴대폰 설정 → 애플리케이션 → 라이더월렛 → 권한 → 위치 → 앱 사용 중에만 허용. 알림도 같은 곳에서 허용할 수 있어요.</p></details>
+  <details class="fold web-only"><summary>위치 허용을 거절했을 때</summary>
+   <p class="sub">설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → 앱을 사용하는 동안. 동작 센서는 페이지를 다시 열고 시작을 누르면 다시 물어요.</p></details>
+  <details class="fold"><summary>자료는 어디에 저장되나요</summary>
+   <p class="sub">먼저 이 휴대폰 안에 저장돼요. ‘1분 실시간 전송’에 동의하면 운행 중 위치·충격·정차 기록이 1분마다 라이더월렛 서버(일본 도쿄 오라클 클라우드)로도 올라가요. 수입·사진·메모는 서버로 안 가요. 진동 원본은 설정에서 따로 켜야만 와이파이일 때 올라가요. 서버 기록은 올린 날부터 2년 보관하고, 설정 → 동의와 내 자료에서 그 전에도 지울 수 있어요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 있어요.</p></details>
+  </div>
+  <p class="sub small">지도 © <a href="https://www.vworld.kr">브이월드</a>(국토교통부) · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 · 점 공 <a href="https://www.npmjs.com/package/thinking-orbs" target="_blank" rel="noopener">thinking-orbs</a> (MIT) · 글꼴 <a href="https://github.com/orioncactus/pretendard" target="_blank" rel="noopener">Pretendard</a> (SIL OFL 1.1) · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
+  <div class="blk" id="apkCard">
   <p class="verLine">지금 앱 버전 <b class="appVerTxt" id="verTap">-</b></p>
   <p class="sub">최신 앱은 늘 같은 주소에서 받아요. <button type="button" class="qm" data-h="누르면 최신 앱을 내려받아요. 받은 파일을 눌러 설치하면 기록은 그대로 남아요. 새 버전이 나와도 주소는 늘 같아요. 앱 안 업데이트가 안 될 때도 여기서 받으세요.">?</button></p>
   <a class="btn lane full" href="https://github.com/tlsaud741-byte/rider-log/releases/download/app/golmok.apk"><svg class="ic"><use href="#i-download"/></svg>최신 앱 내려받기</a>
-  <div class="blk">
-   <h3>지우기</h3>
-   <button class="danger full" id="doorClear" type="button">입구 노트 모두 지우기</button>
-   <button class="danger full devEraseBtn" id="devErase" type="button">내 데이터 삭제 (서버에 올린 기록)</button>
-   <p class="sub devEraseSt" id="devEraseSt"></p>
-   <button class="full danger" id="wipe" type="button">모든 자료 지우기</button>
   </div>
   <details class="fold devOnly" id="advFold" hidden><summary>개발자</summary>
+   <div class="fin-in">
+  <label for="sens">충격(턱) 감지 민감도</label>
+  <select id="sens"><option value="12">높음 · 작은 턱도</option><option value="18">조금 민감</option><option value="22" selected>보통</option><option value="24">낮음 · 큰 충격만</option></select>
+  <div class="swRow"><span class="swLbl">흔들림 원시값 저장 (초당 100번) <button type="button" class="qm" data-h="한 시간에 6MB쯤 써요. 공간이 부족하면 끄세요.">?</button></span><input type="checkbox" id="rawOn" hidden><button type="button" class="swc" id="rawSw" role="switch"><i></i></button></div>
+  <label for="hzAskSel">운행 뒤 ‘덜컹거리는 길 맞나요?’ 질문 (최대 3개)</label>
+  <select id="hzAskSel"><option value="1">켜기</option><option value="0">끄기</option></select>
+   </div>
    <div class="fin-in" id="vwCard">
     <h3>지도 (브이월드)</h3>
     <p class="sub">인증키를 한 번 붙여 넣으면 브이월드 지도로 바뀌어요. 없으면 OpenStreetMap.</p>
@@ -1509,114 +875,41 @@ nav button svg{width:20px;height:20px}
   </details>
   <p class="sub small copy">© 2026 로드픽셀</p>
  </div>
-
- <div class="dg" data-g="help">
-  <h2 class="pt">사용법</h2>
-  <button class="pri full" id="tourAgain" type="button"><svg class="ic"><use href="#i-play-circle"/></svg>버튼 하나씩 둘러보기</button>
-  <div class="rows">
-  <details class="fold app-only" open><summary>화면을 꺼도 기록돼요</summary>
-   <ol class="steps">
-    <li>시작을 누르면 위쪽 알림에 <b>라이더월렛 · 기록 중</b>이 떠요. 알림이 있는 동안은 화면을 끄거나 배달앱을 써도 기록이 이어져요.</li>
-    <li>처음 한 번 <b>위치 허용(앱 사용 중)</b>과 <b>알림 허용</b>을 눌러 주세요.</li>
-    <li>운행 탭에 안내가 보이면 <b>배터리 예외</b>를 허용해 주세요.</li>
-    <li>유심이 없어도 GPS는 돼요. 처음 위치를 잡는 데 1~2분 걸릴 수 있어요.</li>
-    <li>주머니에 넣어도 기록돼요. 흔들림은 거치대에 고정했을 때 가장 정확해요.</li>
-   </ol></details>
-  <details class="fold web-only" open><summary>화면이 꺼지면 기록이 멈춰요</summary>
-   <p class="sub">인터넷 주소로 여는 방식이라, 화면이 꺼지거나 다른 앱으로 가면 폰이 위치 기록을 멈춰요. 설치한 앱은 화면을 꺼도 기록돼요.</p>
-   <ol class="steps">
-    <li><b>설정 → 디스플레이 → 화면 자동 꺼짐</b>을 길게 두세요. 배달이 끝나면 되돌리세요.</li>
-    <li>휴대폰은 <b>거치대에 꽂고 충전기</b>를 연결하세요.</li>
-    <li>다른 앱으로 가면 그 사이 기록이 빠져요. 돌아오면 빠진 시간을 알려 줘요.</li>
-    <li>밝기는 낮춰도 돼요. 화면만 켜져 있으면 돼요.</li>
-   </ol></details>
-  <details class="fold"><summary>하루 사용 순서</summary>
-   <ol class="steps"><li>출발할 때 <b>REC</b>를 눌러요. 처음에는 위치와 동작 센서를 허용해 주세요.</li>
-   <li>배달지에 도착하면 <b>도착 기록</b>으로 출입구·주차 사진을 찍고 짧게 적어요.</li>
-   <li>끝나면 REC를 <b>길게</b> 눌러 멈춰요. 정산 탭에 오늘 번 돈을 적어요.</li>
-   <li>블랙박스를 한 번 연결해 두면, 위험했던 순간 영상을 알아서 가져와요. 시동을 끄기 전에 기록을 끝내면 바로 받아요.</li>
-   <li>설정 → 내보내기에서 파일을 저장해요.</li></ol></details>
-  <details class="fold app-only"><summary>위치 허용을 거절했을 때</summary>
-   <p class="sub">휴대폰 설정 → 애플리케이션 → 라이더월렛 → 권한 → 위치 → 앱 사용 중에만 허용. 알림도 같은 곳에서 허용할 수 있어요.</p></details>
-  <details class="fold web-only"><summary>위치 허용을 거절했을 때</summary>
-   <p class="sub">설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → 앱을 사용하는 동안. 동작 센서는 페이지를 다시 열고 REC를 누르면 다시 물어요.</p></details>
-  <details class="fold"><summary>자료는 어디에 저장되나요</summary>
-   <p class="sub">먼저 이 휴대폰 안에 저장돼요. ‘1분 실시간 전송’에 동의하면 운행 중 위치·충격·정차 기록이 1분마다 라이더월렛 서버(일본 도쿄 오라클 클라우드)로도 올라가요. 수입·사진·메모는 서버로 안 가요. 진동 원본은 설정에서 따로 켜야만 와이파이일 때 올라가요. 서버 기록은 올린 날부터 2년 보관하고, 설정 → 앱 정보 · 지우기에서 그 전에도 지울 수 있어요. 앱을 지우면 함께 사라지니 내보내기로 백업하세요. 파일은 내 파일 → 다운로드 → 라이더월렛 폴더에 있어요.</p></details>
-  </div>
-  <p class="sub small">지도 © <a href="https://www.vworld.kr">브이월드</a>(국토교통부) · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 · 점 공 <a href="https://www.npmjs.com/package/thinking-orbs" target="_blank" rel="noopener">thinking-orbs</a> (MIT) · 글꼴 <a href="https://github.com/orioncactus/pretendard" target="_blank" rel="noopener">Pretendard</a> (SIL OFL 1.1) · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
- </div>
 </section>
 </main>
 
 <nav id="nav">
- <button data-t="home" type="button" class="sel" aria-current="page"><svg class="ic"><use href="#i-home"/></svg><span>홈</span></button>
- <button data-t="inc" type="button"><svg class="ic"><use href="#i-wallet"/></svg><span>정산</span></button>
- <button data-t="rec" class="recC" type="button" aria-label="운행 화면"><canvas class="orbT" aria-hidden="true"></canvas><span id="navRecLbl">운행</span></button>
- <button data-t="map" type="button"><svg class="ic"><use href="#i-map"/></svg><span>지도</span></button>
- <button data-t="all" type="button"><svg class="ic"><use href="#i-gear"/></svg><span>설정</span></button>
+ <button data-t="home" type="button" class="sel" aria-current="page"><svg class="ic"><use href="#i-scooter"/></svg><span id="navRecLbl">오늘</span></button>
+ <button data-t="inc" type="button"><svg class="ic"><use href="#i-calendar"/></svg><span>내 기록</span></button>
  <i id="navDot" aria-hidden="true"></i>
 </nav>
 
-<button type="button" class="liveDock" id="liveDock" hidden><i aria-hidden="true"></i><b>운행 중</b><span id="ldTime">0:00:00</span><span id="ldKm">0.0 km</span><em>보기</em></button>
-
+<!-- 하나뿐인 큰 지도와 말하기·캡처 칸. 보고 있는 화면의 자리로 옮겨 다닌다 (app.js mapOpen · toolsTo) -->
 <div id="src" hidden>
- <b id="todayEarn">0원</b><span id="todayCnt"></span><b id="todayDist">0.0</b><b id="todayTime">0:00</b><b id="todayHour">–</b>
- <div id="payCard" hidden></div>
- <b id="weekEarn">0원</b><span id="weekDelta" hidden></span><p id="weekNote"></p><div id="weekBars"></div>
- <div class="goal" id="goalBox" hidden><div class="bar"><i id="goalBar"></i></div><p id="goalTxt"></p></div>
- <div class="goal kg" id="kgBox" hidden><div class="bar"><i id="kgBar"></i></div><p id="kgTxt"></p></div>
- <button type="button" id="todayRec"></button><span id="todayRoutes"></span>
- <b id="dDist">0.0</b><b id="dTime">0:00</b><b id="dInc">0</b><p id="dMore"></p>
- <div class="goal kg" id="kgRec" hidden><div class="bar"><i id="kgRecBar"></i></div><p id="kgRecTxt"></p></div>
- <p id="kgHint">하루 km 목표를 정하면 알려 드려요. <a href="#" id="kgGo">목표 정하기</a></p>
- <input type="date" id="mapDate"><span id="mapDateTxt"></span><button id="dPrev" type="button"></button><button id="dNext" type="button"></button><button id="mapToday" type="button" hidden></button><button id="mapFold" type="button" aria-expanded="true"></button>
-</div>
-
-<div class="sheet" id="rptSheet"><div class="in rpt">
- <p class="hi">운행 마침</p>
- <h2 id="rT"></h2>
- <svg id="rMap" class="rMap" viewBox="0 0 320 170" role="img" aria-label="이번 운행 경로"></svg>
- <div class="rBig"><b id="rKm">0.0</b><span>km 달렸어요</span></div>
- <div class="rGrid">
-  <div><b id="rTime">0:00</b><span>운행 시간</span></div>
-  <div><b id="rSpd">–</b><span>평균 km/h</span></div>
-  <div><b id="rMax">–</b><span>최고 km/h</span></div>
-  <div><b id="rStop">0</b><span>도착 기록</span></div>
-  <div><b id="rDay">0.0</b><span>오늘 누적 km</span></div>
-  <div><b id="rCell">0</b><span>지나간 칸</span></div>
+ <div id="mapBox">
+  <div class="mapWrap">
+   <div id="map"></div>
+   <button id="mapSm" type="button" aria-label="지도 작게"><svg class="ic"><use href="#i-x"/></svg></button>
+   <div class="mapTools">
+    <button id="mapFit" type="button" aria-label="전체 보기"><svg class="ic"><use href="#i-fit"/></svg></button>
+    <button id="meBtn" type="button" aria-label="내 위치로 이동"><svg class="ic"><use href="#i-locate"/></svg></button>
+    <button id="doorBtn" type="button" aria-pressed="true" aria-label="문 입구 표시 끄기"><svg class="ic"><use href="#i-door"/></svg></button>
+    <button id="toneBtn" type="button" data-tone="dark"><svg class="ic ic-auto"><use href="#i-contrast"/></svg><svg class="ic ic-light"><use href="#i-sun"/></svg><svg class="ic ic-dark"><use href="#i-moon"/></svg><span id="toneTxt">자동</span></button>
+   </div>
+  </div>
+  <div class="legend" id="mapLegend"></div>
+  <p id="mapSum" class="sub"></p>
+  <ul class="list" id="stopList"></ul>
  </div>
- <div class="goal kg" id="rGoal" hidden><div class="bar"><i id="rGoalBar"></i></div><p id="rGoalTxt"></p></div>
- <p class="sub" id="rNote"></p>
- <p class="sub" id="rBb" role="status" aria-live="polite" hidden></p>
- <div class="rBack" id="rBack" hidden><p id="rBackTxt"></p><button class="lane full" id="rDrive" type="button"><svg class="ic"><use href="#i-cloud-up"/></svg>지금 드라이브로 올리기 (수입 뺌)</button></div>
- <div class="row" style="margin-top:12px"><button class="pri" id="rInc" type="button">수입 넣기</button><button id="rBrag" type="button">기록 이미지</button></div>
- <button class="full" id="rClose" type="button">닫기</button>
-</div></div>
-
-<div class="sheet" id="chkSheet"><div class="in rpt">
- <p class="hi">길 확인 <span id="chkN"></span></p>
- <h2>여기가 덜컹거리는 길이 맞나요?</h2>
- <div style="position:relative"><svg id="chkMap" class="rMap" viewBox="0 0 320 170" role="img" aria-label="확인할 곳 지도"></svg>
-  <div class="zoomCol"><button type="button" id="chkZi" aria-label="확대"><svg class="ic"><use href="#i-plus"/></svg></button><button type="button" id="chkZo" aria-label="축소"><svg class="ic"><use href="#i-minus"/></svg></button></div></div>
- <p class="sub" id="chkTxt"></p>
- <div class="row" style="margin-top:12px"><button class="pri" id="chkYes" type="button">맞다</button><button id="chkNo" type="button">아니다</button><button id="chkMaybe" type="button">모름</button></div>
- <button class="full" id="chkStop" type="button">그만하기</button>
- <p class="sub small">운행이 끝난 뒤에만 물어요. 답은 폰에만 저장돼요.</p>
-</div></div>
-
-<div class="sheet" id="stopSheet"><div class="in">
- <h2>도착 기록</h2>
- <p class="sub" id="stopLoc">위치 확인 중…</p>
- <label>사진</label>
- <div class="row"><label class="btn" for="photo" style="text-align:center;color:var(--ink);margin:0"><svg class="ic"><use href="#i-camera"/></svg> 사진 찍기</label></div>
- <input type="file" id="photo" accept="image/*" capture="environment" hidden>
- <img id="photoPrev" alt="찍은 사진">
- <label>무엇을 기록하나요 (여러 개 가능)</label>
- <div class="chips" id="tags"></div>
- <label for="sMemo">메모</label>
- <textarea id="sMemo" placeholder="예: 정문 말고 왼쪽 쪽문. 오토바이는 지하주차장 입구 옆"></textarea>
- <div class="row" style="margin-top:12px"><button id="sCancel" type="button">취소</button><button class="pri" id="sSave" type="button">저장</button></div>
-</div></div>
+ <div id="mTools">
+  <div id="vMsg" class="vMsg" role="status" aria-live="polite" hidden></div>
+  <div class="mBtns">
+   <button type="button" id="vHold" class="holdBtn app-only" aria-label="누르고 있는 동안 말하기"><svg class="ic"><use href="#i-mic"/></svg><canvas class="orbM" aria-hidden="true"></canvas><span>꾹 눌러 말하기</span></button>
+   <button type="button" id="shotBtn"><svg class="ic"><use href="#i-camera"/></svg><span>캡처로 적기</span></button>
+  </div>
+  <input type="file" id="shotFile" accept="image/*" multiple hidden>
+ </div>
+</div>
 
 <div class="sheet" id="bragSheet"><div class="in">
  <h2>기록 이미지</h2>
@@ -1629,37 +922,9 @@ nav button svg{width:20px;height:20px}
  <div class="row" style="margin-top:12px"><button id="bgClose" type="button">닫기</button><button class="app-only" id="bgSave" type="button">사진첩 저장</button><button class="pri" id="bgShare" type="button">공유하기</button></div>
 </div></div>
 
-<div class="sheet" id="editSheet"><div class="in">
- <div class="sheetHd"><h2>내역 고치기</h2><button type="button" id="eClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
- <label for="ePlat">앱</label><select id="ePlat"></select>
- <div class="row"><div><label for="eCnt">건수</label><input type="number" inputmode="numeric" id="eCnt" min="0"></div>
- <div><label for="eAmt">배달료 합계(원)</label><input type="number" inputmode="numeric" id="eAmt" min="0"></div></div>
- <div class="row"><div><label for="ePromo">미션·프로모션·팁(원)</label><input type="number" inputmode="numeric" id="ePromo" min="0" placeholder="없으면 비움"></div>
- <div><label for="eDate">날짜</label><input type="date" id="eDate"></div></div>
- <label for="eMemo">메모</label><input id="eMemo">
- <button class="pri full" id="eSave" type="button" style="margin-top:12px">저장</button>
- <button class="full danger" id="eDel" type="button">이 내역 지우기</button>
-</div></div>
-
-<div class="sheet" id="costSheet"><div class="in">
- <div class="sheetHd"><h2 id="kTitle">비용 고치기</h2><button type="button" id="kClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
- <div class="row"><div><label for="kCat">항목</label><select id="kCat"></select></div>
- <div><label for="kAmt">금액(원)</label><input type="number" inputmode="numeric" id="kAmt" min="0"></div></div>
- <div class="row"><div><label for="kDate">날짜</label><input type="date" id="kDate"></div>
- <div><label for="kMemo">메모</label><input id="kMemo" placeholder="예: 주유소 이름"></div></div>
- <button class="pri full" id="kSave" type="button" style="margin-top:12px">저장</button>
- <button class="full danger" id="kDel" type="button">이 비용 지우기</button>
-</div></div>
-
 <div class="sheet" id="askSheet"><div class="in">
  <h2 id="askT"></h2><p id="askB" style="white-space:pre-line"></p>
- <input id="askIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" hidden>
  <div class="row" style="margin-top:12px"><button id="askNo" type="button">취소</button><button class="pri" id="askYes" type="button">확인</button></div>
-</div></div>
-
-<div class="sheet" id="inboxSheet"><div class="in">
- <div class="sheetHd"><h2>알림함</h2><button type="button" id="ibClose" class="x" aria-label="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
- <div id="ibList"></div>
 </div></div>
 
 <div class="sheet" id="helpSheet"><div class="in">
@@ -1667,59 +932,20 @@ nav button svg{width:20px;height:20px}
  <button class="pri full" id="helpOk" type="button">알겠어요</button>
 </div></div>
 
-<div id="tour" hidden role="dialog" aria-label="둘러보기">
- <div class="tRing" id="tourRing"></div>
- <div class="tTip" id="tourTip">
-  <b id="tourT"></b><p id="tourB"></p>
-  <div class="tBt"><button type="button" id="tourSkip">건너뛰기</button><span id="tourN"></span><button type="button" class="pri" id="tourNext">다음</button></div>
+<div id="onb" role="dialog" aria-modal="true" aria-label="처음 시작">
+ <div class="pg on">
+  <h2>달린 길과 번 돈을<br>알아서 적어 드려요</h2>
+  <p class="lead">그러려면 위치가 필요해요. 시작을 누른 때부터 끝낼 때까지만 써요. 그동안은 화면을 꺼도 이어져요.</p>
+  <dl>
+   <dt>무엇을</dt><dd>위치(GPS 좌표·속도·정확도), 흔들림(가속도 센서)</dd>
+   <dt>왜</dt><dd>달린 길·거리·시간을 적고, 멈춘 곳과 위험한 순간을 찾고, 시간당 번 돈을 셈하려고</dd>
+   <dt>어디에</dt><dd>이 폰 안에만. 아래 ‘선택’을 켜면 서버에도 보내요</dd>
+   <dt>언제까지</dt><dd>직접 지울 때까지. 동의는 설정에서 언제든 거둘 수 있어요</dd>
+  </dl>
+  <label class="ck"><input type="checkbox" id="onbLive"><span><b>도로 자료로도 보낼게요 (선택)</b><small>달리는 동안 1분마다 위치·충격·정차 기록을 라이더월렛 서버(일본 도쿄의 오라클 클라우드, 국외 이전)로 보내고 2년 보관해요. 이름·전화번호 대신 무작위 기기 번호만 붙어요. 수입·사진·메모는 보내지 않아요. 안 켜도 앱은 똑같이 써요.</small></span></label>
  </div>
-</div>
-
-<div id="onb" role="dialog" aria-modal="true" aria-label="시작 안내">
- <button type="button" id="onbPrev" class="onbPrev" hidden aria-label="이전"><svg class="ic"><use href="#i-back"/></svg></button>
- <section class="pg on" data-p="0">
-  <span class="mark"><img src="icon-192.png" alt=""></span>
-  <h2>켜두기만 하면<br><em>저절로 기록</em>돼요</h2>
-  <p class="lead">거리·시간·배달한 곳·위험한 길까지. 달리는 동안 아무것도 누를 필요 없어요.</p>
-  <div class="rowx"><span class="oi"><svg class="ic"><use href="#i-wallet"/></svg></span><div><b>정산</b><span class="t">배민·쿠팡 수입과 세금, 비용을 일·주·월로 봐요.</span></div></div>
-  <div class="rowx"><span class="oi"><svg class="ic"><use href="#i-gauge"/></svg></span><div><b>운행 기록</b><span class="t">경로·거리·시간, 시간당·km당 수입까지 계산해요.</span></div></div>
-  <div class="rowx"><span class="oi"><svg class="ic"><use href="#i-map"/></svg></span><div><b>지도</b><span class="t">오늘 다녀온 길과 정차, 위험했던 곳을 봐요.</span></div></div>
- </section>
- <section class="pg" data-p="1">
-  <h2>위치를 <em>운행 중에만</em><br>써도 될까요?</h2>
-  <p class="lead">운행을 기록하려면 위치가 필요해요. 내용을 읽고 정해 주세요.</p>
-  <div class="info">
-   <div><b>수집 항목</b><span>위치(GPS 좌표·속도·정확도), 가속도 센서 값</span></div>
-   <div><b>이용 목적</b><span>운행 경로·거리·시간 기록, 정차·충격 분석, 시간당·km당 수입 계산</span></div>
-   <div><b>수집 시점</b><span>내가 ‘운행’을 시작한 때부터 끝낼 때까지만. 화면이 꺼져도 알림이 떠 있는 동안 이어져요.</span></div>
-   <div><b>보관</b><span>내 휴대폰 안. 아래 ‘선택’에 동의한 경우에만 운행 중 1분마다 라이더월렛 서버(일본 도쿄)로도 보내요.</span></div>
-   <div><b>멈추기</b><span>운행 화면에서 기록 끝내기, 또는 설정 → 내 정보 · 동의 → 수집 멈추기·동의 철회. 언제든 할 수 있어요.</span></div>
-  </div>
-  <div class="ckBar">
-  <label class="ck"><input type="checkbox" id="onbLoc"><span><b>[필수]</b> 위치정보 수집·이용에 동의해요 · <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#loc" target="_blank" rel="noopener">개인정보 처리방침</a></span></label>
-  <label class="ck"><input type="checkbox" id="onbLive"><span><b>[선택]</b> 운행 중 1분마다 기록을 전송해요<small>그 사이의 위치·충격·정차 기록을 라이더월렛 서버(일본 도쿄의 오라클 클라우드, 국외 이전)로 보내요. 이름·전화번호 없이 무작위 기기 번호만 붙어요. 수입·사진·메모는 보내지 않아요(진동 원본은 설정에서 따로 켜야만 올라가요). 동의하지 않아도 모든 기능을 써요. 서버에는 2년 보관해요. 설정에서 언제든 끄고, 서버에 올린 기록도 지울 수 있어요.</small></span></label>
-  </div>
- </section>
- <section class="pg" data-p="2">
-  <span class="mark sm"><svg class="ic"><use href="#i-pin"/></svg></span>
-  <h2>이것만 <em>허용</em>해 주세요</h2>
-  <p class="lead">화면을 꺼도 기록이 끊기지 않게 하는 설정이에요. 버튼을 누르면 창이 차례로 떠요.</p>
-  <div class="pr"><span class="oi"><svg class="ic"><use href="#i-pin"/></svg></span><div><b>위치</b><span>‘앱 사용 중에만 허용’이면 돼요. 경로 기록에 써요.</span></div><em class="pchip" id="cLoc">필요</em></div>
-  <div class="pr app-only"><span class="oi"><svg class="ic"><use href="#i-bell"/></svg></span><div><b>알림</b><span>기록 중임을 알림으로 보여 줘요. 이게 있어야 화면을 꺼도 안 멈춰요.</span></div><em class="pchip" id="cNot">필요</em></div>
-  <div class="pr app-only"><span class="oi"><svg class="ic"><use href="#i-scooter"/></svg></span><div><b>신체 활동</b><span>움직이기 시작하면 ‘기록 켤까요?’ 알림만 띄워요. 몸 정보는 안 써요.</span></div><em class="pchip" id="cAct">필요</em></div>
-  
-  <div class="pr app-only"><span class="oi"><svg class="ic"><use href="#i-sliders"/></svg></span><div><b>배터리 절약 예외</b><span>갤럭시가 오래 켠 앱을 멈추지 않게 해요.</span></div><em class="pchip" id="cBat">필요</em></div>
-  <button class="pri full" id="onbAsk" type="button">허용하기</button>
- </section>
- <section class="pg" data-p="3">
-  <span class="mark sm"><svg class="ic"><use href="#i-check-circle"/></svg></span>
-  <h2>준비됐어요</h2>
-  <p class="lead" id="onbDoneTxt"></p>
-  <div class="rowx"><span class="oi"><svg class="ic"><use href="#i-play-circle"/></svg></span><div><b>운행 시작</b><span class="t">가운데 ‘운행’ 탭에서 시작해요. 시작하기 전에는 위치를 쓰지 않아요.</span></div></div>
-  <div class="rowx"><span class="oi"><svg class="ic"><use href="#i-stop-circle"/></svg></span><div><b>멈추기</b><span class="t">운행 화면에서 끝내면 수집이 멈춰요. 동의 철회는 설정 탭에 있어요.</span></div></div>
- </section>
- <div class="dots" id="onbDots"><i class="on"></i><i></i><i></i><i></i></div>
- <div class="bt"><button class="pri full" id="onbNext" type="button">다음</button></div>
+ <div class="bt"><button class="pri full" id="onbYes" type="button">위치 사용에 동의하고 시작</button>
+ <p class="lk"><button type="button" id="onbX">나중에 할게요</button><a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#loc" target="_blank" rel="noopener">개인정보 처리방침</a></p></div>
 </div>
 
 <div id="toast"></div>
