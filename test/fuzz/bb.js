@@ -44,14 +44,20 @@ function check(seed) {
     for (const x of top) for (const y of top) if (x !== y && Math.abs(x.t - y.t) < 30000) E('30초 안의 두 순간을 따로 뽑음');
     if (mixed.some(e => e.kind === 'crash' && Number.isFinite(e.t)) && !top.some(e => e.kind === 'crash')) E('사고 의심을 두고 다른 것을 뽑음');
     const one = H.tryCut(files); if (one && !(one.to - one.from === 30000 && one.from >= 0 && files.some(f => f && f.name === one.name))) E('시험 구간이 이상함 ' + JSON.stringify(one));
-    // 5) '이미 물어봄' 기록
+    // 5) 아직 못 가져온 영상: 몫(3개) 안에서만, 받았거나 없다고 적힌 것은 빼고. 목록에 든 순간은 '없음'으로 보지 않음
+    const marked = mixed.map((e, i) => ({ ...e, id: i, ...(R.chance(0.3) ? { clips: [{}] } : R.chance(0.2) ? { noClip: true } : {}) })), quota = H.topEvents(marked, 3).map(e => e.id);
+    for (const e of H.pendingClips(marked.concat([null, {}]), () => 'd', 3)) if (!quota.includes(e.id) || e.clips || e.noClip) E('못 가져온 영상을 잘못 셈 ' + JSON.stringify(e));
+    for (const e of H.goneClips(files, marked, skew)) if (ranges.some(c => e.t + sk >= c.start && e.t + sk < c.end)) E('들어 있는 순간을 없다고 봄');
+    const cuts = H.clipCutsForEvents(files, marked.filter(e => Number.isFinite(e.t)), skew, 15000), lots = H.clipLots(cuts);
+    if (lots.reduce((n, l) => n + l.length, 0) !== cuts.length) E('묶으면서 받을 구간이 늘거나 줆');
+    // 6) '이미 물어봄' 기록
     let prev = R.pick(['', undefined, null, 'a', 'a,b', ['a', 'b']]);
     const day = R.pick(['2026-12-12', '2026-12-13', '', null]);
     const once = H.markAsked(prev, day), twice = H.markAsked(once, day);
     if (once !== twice) E('같은 날을 두 번 넣으면 달라짐');
     if (day && !H.askedOnDay([{ bbAsked: once }], day)) E('물어봤다고 적었는데 못 찾음');
     if (day && H.askedOnDay([{ bbAsked: H.dropAsked(once, day) }], day)) E('지웠는데 남아 있음');
-    H.failedRetryDays([null, { bbFail: true, bbAsked: once }, {}, { bbFailDays: 'a,b' }]); H.offerLine(day, 3, '2026-12-12'); H.closeOfferDays([1, NaN, 'x', 1.7e12], t => day);
+    H.offerLine(day, 3, '2026-12-12'); H.closeOfferDays([1, NaN, 'x', 1.7e12], t => day);
   } catch (e) { E('던짐: ' + e.message); }
   return errs;
 }

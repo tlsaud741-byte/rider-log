@@ -232,10 +232,7 @@ test('startup close of an open trip offers the clip prompt once', () => {
   const boot = app.slice(app.indexOf('갑자기 닫혀서 끝나지 않은 기록 정리'));
   assert.match(boot, /maybeOfferBlackbox\(/);
   assert.match(boot, /closeOfferDays\(/);
-  const retry = app.slice(app.indexOf('async function paintBbExtra'), app.indexOf('async function nudgeSkew'));
-  assert.match(retry, /failedRetryDays\(/);
-  assert.doesNotMatch(retry, /dayRange\('trips'/);
-  assert.doesNotMatch(retry, /maybeOfferBlackbox\(/);
+  assert.match(boot, /bbAuto\('open'\)/); // 앱을 열면 못 가져온 영상을 알아서 찾는다
 });
 
 test('recovery prompt names the hazard day and a no marks only that day', () => {
@@ -266,15 +263,32 @@ test('overnight recovery offers every hazard day once', () => {
   assert.match(boot, /for \(const day of offerDays\)/);
 });
 
-test('failed download on an overnight trip still shows retry for that day', () => {
-  const overnight = { id: 9, t: Date.UTC(2026, 11, 7, 15, 0, 0), bbFail: true, bbDone: false, bbAsked: '2026-12-07' };
-  assert.deepEqual(Array.from(H.failedRetryDays([overnight])), ['2026-12-07']);
-  assert.deepEqual(Array.from(H.failedRetryDays([{ id: 9, t: overnight.t, bbFail: true, bbDone: true, bbAsked: '2026-12-07' }])), []);
-  assert.deepEqual(Array.from(H.failedRetryDays([{ id: 1, t: Date.UTC(2026, 11, 8, 1, 0, 0), bbFail: false, bbDone: false }])), []);
+test('못 가져온 영상은 실패 표시가 아니라 기록에서 센다 (밤을 넘긴 운행도, 취소하거나 앱이 꺼져도 잊지 않음)', () => {
+  const day = t => new Date(t + 3 * 36e5).toISOString().slice(0, 10), T = Date.UTC(2026, 11, 7, 15, 0, 0), h = 36e5;
+  const ev = (id, t, x) => ({ id, t, kind: 'swerve', dps: 120, ...x });
+  const all = [ev(1, T), ev(2, T + h, { clips: [{ name: 'a.mp4' }] }), ev(3, T + 2 * h, { noClip: true }), ev(4, T + 24 * h), { id: 5, t: T + 25 * h, kind: 'bump', ms2: 40 }, null, { kind: 'brake', t: NaN }];
+  assert.deepEqual(Array.from(H.pendingClips(all, day, 3), e => e.id), [1, 4]);
+  // 받은 것이 있어도 하루 3개라는 몫은 그대로다: 네 번째로 센 것이 뒤늦게 올라오지 않는다
+  const four = [ev(1, T, { dps: 200, clips: [{}] }), ev(2, T + h, { dps: 190 }), ev(3, T + 2 * h, { dps: 180 }), ev(4, T + 3 * h, { dps: 120 })];
+  assert.deepEqual(Array.from(H.pendingClips(four, day, 3), e => e.id), [2, 3]);
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  const click = app.slice(app.indexOf("if ($('#bbRetry'))"), app.indexOf("if ($('#bbFast'))"));
-  assert.match(click, /failedRetryDays\(/);
-  assert.match(click, /dayRange\('bumps', day\)/);
-  assert.doesNotMatch(click, /dayRange\('bumps', today\(\)\)/);
+  assert.doesNotMatch(app, /bbFailDay|failedRetryDays|bbRetry/);
+  const stop = app.slice(app.indexOf('async function stopNativeRec'), app.indexOf('async function startRec'));
+  assert.ok(stop.indexOf('bbAfterRide()') > 0 && stop.indexOf('bbAfterRide()') < stop.indexOf('await rideReport('), '운행 마침 창을 닫기 전에 시작해야 시동을 끄기 전에 받는다');
+});
+
+test('블랙박스에 이미 없는 순간은 그만 찾고, 받을 것은 순간마다 묶는다', () => {
+  const k = t => new Date(t + 9 * 36e5).toISOString().slice(2, 19).replace(/-/g, '').replace('T', '-').replace(/:/g, '');
+  const T = Date.UTC(2026, 11, 23, 3, 0, 0), m = 60000, f = t => ({ name: 'REC_' + k(t) + '-009700F.TS', folder: 'Normal' });
+  const files = [0, 3, 6, 120].map(x => f(T + x * m)); // 3분짜리 셋, 두 시간 뒤 새 파일 (그 사이 꺼져 있었음)
+  const ids = (evs, skew) => Array.from(H.goneClips(files, evs, skew), e => e.id);
+  assert.deepEqual(ids([{ id: 'old', t: T - 30 * m }, { id: 'in', t: T + 4 * m }, { id: 'last', t: T + 8 * m }, { id: 'off', t: T + 60 * m }, { id: 'new', t: T + 200 * m }]), ['old', 'off']);
+  assert.deepEqual(ids([{ id: 'a', t: T - 1 * m }], 2 * m), []); // 블랙박스 시계가 2분 빠르면 들어 있는 것
+  assert.deepEqual(ids([{ id: 'x', t: T }].map(e => e)), []);
+  assert.equal(H.goneClips([], [{ id: 1, t: T }], 0).length, 0); // 목록이 비면 아무것도 단정하지 않는다
+  // 뒤가 안 이어진 마지막 파일도 3분짜리로 본다 (예전에는 1분으로 봐서 뒤 2분의 순간을 놓침)
+  assert.deepEqual(Array.from(H.clipCutsForEvents(files, [{ id: 1, t: T + 8 * m }], 0, 15000), c => [c.from, c.to]), [[105000, 135000]]);
+  const c = (ev, name) => ({ ev, name, folder: 'Normal' });
+  assert.deepEqual(Array.from(H.clipLots([c(1, 'a'), c(1, 'b'), c(2, 'c'), c(3, 'b'), c(4, 'd')]), l => Array.from(l, x => x.ev + x.name).join()), ['2c', '1a,1b,3b', '4d']);
 });
 

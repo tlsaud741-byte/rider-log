@@ -65,7 +65,8 @@ public class TsCutTest {
         byte[] f = ts(180, 1000, r);
         long[] n = { 0 };
         check(TsCut.plan(mem(new byte[500000], n), 500000, 0, 30000) == null, "TS 가 아니면 null");
-        check(TsCut.plan(mem(f, n), f.length, 200000, 230000) == null, "파일보다 뒤 시각이면 null");
+        TsCut.Plan late = TsCut.plan(mem(f, n), f.length, 200000, 230000);
+        check(late != null && late.past && late.to == 0, "파일이 끝난 뒤 시각이면 받을 것이 없다고 알려 준다 (통째로 받지 않게)");
         byte[] jump = new byte[f.length * 2]; byte[] g = ts(180, 900_000_000L, r);
         System.arraycopy(f, 0, jump, 0, f.length); jump = Arrays.copyOf(jump, f.length + g.length); System.arraycopy(g, 0, jump, f.length, g.length);
         TsCut.plan(mem(jump, n), jump.length, 60000, 90000); // 시각이 중간에 뛰어도 멈추거나 터지지 않는다
@@ -103,6 +104,7 @@ public class TsCutTest {
                 check(p != null && got.length < f.length / 3, "(" + mode + ") 통째의 1/3 보다 적게 받았다");
                 if (mode.equals("cut")) check(cuts[0] >= 2 && h.log.toString().contains("이어 받기"), "중간에 끊기면 받은 데서부터 이어 받는다");
             }
+            if (mode.equals("range")) { long b0 = sent[0]; BlackboxHttp.Part none = h.savePart(dir, en, 190000, 220000); check(none != null && none.past && none.file == null && sent[0] - b0 < 2_000_000, "끝난 뒤 시각이면 조금만 읽어 보고 그만둔다"); }
             s.stop(0);
         }
 

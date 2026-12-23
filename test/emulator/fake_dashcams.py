@@ -12,12 +12,17 @@ import queue
 import re
 import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 # 지금 시각 근처 이름이면 좋지만, 목록 읽기 시험이라 고정 날짜로 충분하다
 # AIT: 진짜 MotoDV_D7 목록과 같은 모양 (12/23 확인: 3분짜리 TS, 최근 것 먼저, 뒤에 번호, 손으로 잠근 KEY_ 파일이 섞임)
-AIT_N = [f"/SD/DCIM/F/REC_261212-{(600 + i * 3) // 60:02d}{(600 + i * 3) % 60:02d}00-00{9700 + i}F.TS" for i in range(18, -1, -1)] + ["/SD/DCIM/F/KEY_250127-124637-001587F.TS"]
+# 앱이 최근 7일의 위험 순간을 알아서 찾아 받는지도 보므로, 가장 새 파일은 이 서버를 띄운 시각에 시작한 것으로 한다
+CLOCK_AHEAD = 90  # 가짜 AIT 블랙박스 시계는 90초 빠르다 (앱이 읽어서 맞추는지 시험)
+KST = datetime.timezone(datetime.timedelta(hours=9))
+AIT_T0 = datetime.datetime.now(KST).replace(microsecond=0) + datetime.timedelta(seconds=CLOCK_AHEAD)
+AIT_N = [f"/SD/DCIM/F/REC_{AIT_T0 - datetime.timedelta(minutes=3 * (18 - i)):%y%m%d-%H%M%S}-00{9700 + i}F.TS" for i in range(18, -1, -1)] + ["/SD/DCIM/F/KEY_250127-124637-001587F.TS"]
 AIT_E = ["/SD/DCIM/E/EMR_261212-100530F.TS"]
 NOVA = ["/Novatek/Movie/2026_1212_101010_001F.MP4", "/Novatek/Movie/2026_1212_101110_002F.MP4", "/Novatek/Movie/RO/2026_1212_101210_003F.MP4"]
 HISI_N = ["sd//norm/2026_1212_101010_0001.MP4", "sd//norm/2026_1212_101110_0002.MP4"]
@@ -34,7 +39,6 @@ VIDEO = open(_vp, "rb").read() if _vp and os.path.exists(_vp) else b"\x00\x00\x0
 # 3분짜리 진짜 TS (필요한 부분만 받기 시험): BBSIM_TS
 _tp = os.environ.get("BBSIM_TS", "")
 TS = open(_tp, "rb").read() if _tp and os.path.exists(_tp) else VIDEO
-CLOCK_AHEAD = 90  # 가짜 AIT 블랙박스 시계는 90초 빠르다 (앱이 읽어서 맞추는지 시험)
 # 녹화를 멈추고 켜는 칩의 상태 (끝나면 녹화가 다시 켜졌는지 시험이 본다)
 STATE = {"novatek": {"rec": True, "mode": 0}, "hisi": {"rec": True}}
 
@@ -48,7 +52,7 @@ def ait_xml(prop, paths):
     for p in paths:
         n = p.rsplit("/", 1)[1]
         t = f"20{n[4:6]}-{n[6:8]}-{n[8:10]} {n[11:13]}:{n[13:15]}:{n[15:17]}"
-        out.append(f"<file>\n\t<name>{p}</name>\n\t<format>BAD</format>\n\t<size>{len(TS)}</size>\n\t<attr>RW</attr>\n\t<time>{t}</time>\n</file>")
+        out.append(f"<file>\n\t<name>{p}</name>\n\t<format>BAD</format>\n\t<size>{len(TS) + (int(time.time() * 1000) % 10**9 if p == AIT_N[0] else 0)}</size>\n\t<attr>RW</attr>\n\t<time>{t}</time>\n</file>")
     out.append(f"</{prop}>")
     return "\n".join(out)
 
@@ -96,7 +100,7 @@ def make(family):
                 if p == "/cgi-bin/Config.cgi" and q.get("action") == "get":
                     if q.get("property") != "Camera.Preview.MJPEG.TimeStamp.*":
                         return self.send(200, "703\nUnknown CGI-PARAM\n")
-                    t = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))) + datetime.timedelta(seconds=CLOCK_AHEAD)
+                    t = datetime.datetime.now(KST) + datetime.timedelta(seconds=CLOCK_AHEAD)
                     return self.send(200, "0\nOK\n" + "".join(f"Camera.Preview.MJPEG.TimeStamp.{k}={getattr(t, k)}\n" for k in ("year", "month", "day", "hour", "minute", "second")))
                 if p == "/cgi-bin/Config.cgi":
                     src = {"Normal": AIT_N, "Event": AIT_E}.get(q.get("property"))
@@ -226,6 +230,8 @@ def a78_ctrl():
 
 
 if __name__ == "__main__":
+    # 휴대폰 시계로 본, 가장 새 파일이 시작한 때 (bb_sim.sh 가 위험 순간 시각을 여기서 잰다)
+    print("T0", int((AIT_T0.timestamp() - CLOCK_AHEAD) * 1000), flush=True)
     for fam, port in PORTS.items():
         s = ThreadingHTTPServer(("0.0.0.0", port), make(fam))
         threading.Thread(target=s.serve_forever, daemon=True).start()

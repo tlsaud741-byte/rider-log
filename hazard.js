@@ -241,11 +241,19 @@
       if (a.folder !== b.folder) return a.folder < b.folder ? -1 : 1;
       return a.start - b.start;
     });
+    /* 뒤가 안 이어진 파일(시동을 끈 마지막 파일)의 길이는 모르니, 이 블랙박스의 보통 길이(D7 은 3분)로 본다 */
+    var gaps = [];
+    for (var g = 0; g + 1 < parsed.length; g++) {
+      var d = parsed[g + 1].start - parsed[g].start;
+      if (parsed[g + 1].cam === parsed[g].cam && parsed[g + 1].folder === parsed[g].folder && parsed[g].folder !== 'GSR' && d > 0 && d <= CLIP_CHAIN_MS) gaps.push(d);
+    }
+    gaps.sort(function (a, b) { return a - b; });
+    var usual = Math.max(CLIP_DEFAULT_MS, gaps.length ? gaps[gaps.length >> 1] : 0);
     for (var j = 0; j < parsed.length; j++) {
       var cur = parsed[j];
       var nxt = parsed[j + 1];
       var chained = nxt && nxt.cam === cur.cam && nxt.folder === cur.folder && nxt.start > cur.start && nxt.start - cur.start <= CLIP_CHAIN_MS;
-      cur.end = chained ? nxt.start : cur.start + CLIP_DEFAULT_MS;
+      cur.end = chained ? nxt.start : cur.start + (cur.folder === 'GSR' ? CLIP_DEFAULT_MS : usual);
     }
     return parsed;
   }
@@ -320,6 +328,45 @@
     return out.sort(function (a, b) { return a.t - b.t; });
   }
 
+  /* 아직 영상이 없는 위험 순간 (날마다 topEvents 로 고른 것 중 영상도 없고 '블랙박스에 없음'으로 확인되지도 않은 것), 시각순 */
+  function pendingClips(events, dayOf, max) {
+    var days = {}, out = [];
+    (events || []).forEach(function (e) {
+      if (!e || typeof e.t !== 'number' || !isFinite(e.t)) return;
+      var k = dayOf(e.t); (days[k] = days[k] || []).push(e);
+    });
+    Object.keys(days).sort().forEach(function (k) {
+      topEvents(days[k], max).forEach(function (e) { if (!(e.clips && e.clips.length) && !e.noClip) out.push(e); });
+    });
+    return out;
+  }
+
+  /* 블랙박스에 그 시각 영상이 없고 그 뒤에 찍은 파일은 있으면 (이미 덮어썼거나 꺼져 있던 때) 기다려도 안 생긴다 */
+  function goneClips(files, events, skewMs) {
+    var skew = typeof skewMs === 'number' && isFinite(skewMs) ? skewMs : 0;
+    var r = clipRanges(files || []);
+    return (events || []).filter(function (e) {
+      if (!e || typeof e.t !== 'number') return false;
+      var t = e.t + skew;
+      return !r.some(function (c) { return t >= c.start - 15000 && t < c.end + 15000; }) && r.some(function (c) { return c.start > t; });
+    });
+  }
+
+  /* 한 번에 받을 묶음: 같은 순간이거나 같은 파일을 쓰는 구간끼리. 묶음마다 저장해 두면 중간에 끊겨도 받은 것은 남는다 */
+  function clipLots(cuts) {
+    var lots = [];
+    (cuts || []).forEach(function (c) {
+      var mine = [c];
+      lots = lots.filter(function (l) {
+        var hit = l.some(function (x) { return (x.ev != null && x.ev === c.ev) || (x.name === c.name && x.folder === c.folder); });
+        if (hit) mine = l.concat(mine);
+        return !hit;
+      });
+      lots.push(mine);
+    });
+    return lots;
+  }
+
   /* '30초만 받아 보기' 에 쓸 파일과 구간: 다 찍힌(뒤에 새 파일이 있는) 가장 최근 앞 카메라 파일의 가운데 30초 */
   function tryCut(files) {
     var r = clipRanges(files || []);
@@ -328,9 +375,8 @@
     if (front.length) r = front;
     r.sort(function (a, b) { return b.start - a.start; });
     var pick = null;
-    for (var i = 1; i < r.length && !pick; i++) if (r[i].end - r[i].start >= 40000) pick = r[i];
+    for (var i = 1; i < r.length && !pick; i++) if (r[i].end - r[i].start >= 40000 && r.some(function (c) { return c.start === r[i].end; })) pick = r[i];
     if (!pick) pick = r[1] || r[0];
-    /* 이어지는 다음 파일이 없으면 길이를 몰라 앞쪽 10~40초를 쓴다 */
     var len = pick.end - pick.start, from = len > 60000 && len <= 600000 ? Math.round(len / 2) - 15000 : Math.max(0, Math.min(10000, len - 31000));
     return { name: pick.name, folder: pick.folder, src: pick.src, from: from, to: from + 30000 };
   }
@@ -392,30 +438,6 @@
     return days;
   }
 
-  function failedRetryDays(trips) {
-    var days = [];
-    var seen = {};
-    var list = trips || [];
-    function add(day) {
-      if (!day || seen[day]) return;
-      seen[day] = true;
-      days.push(day);
-    }
-    for (var i = 0; i < list.length; i++) {
-      var trip = list[i];
-      if (!trip) continue;
-      var listed = askedDays(trip.bbFailDays);
-      if (listed.length) {
-        for (var j = 0; j < listed.length; j++) add(listed[j]);
-        continue;
-      }
-      if (trip.bbFail && !trip.bbDone) {
-        var asked = askedDays(trip.bbAsked);
-        if (asked.length) add(asked[asked.length - 1]);
-      }
-    }
-    return days;
-  }
 
   function trackSpeed(gpsSpd, fallback) {
     if (typeof gpsSpd === 'number' && gpsSpd === gpsSpd && gpsSpd >= 0) return { spd: gpsSpd, gps: true };
@@ -943,6 +965,9 @@
     clipsForEvents: clipsForEvents,
     clipCutsForEvents: clipCutsForEvents,
     topEvents: topEvents,
+    pendingClips: pendingClips,
+    goneClips: goneClips,
+    clipLots: clipLots,
     tryCut: tryCut,
     askedOnDay: askedOnDay,
     markAsked: markAsked,
@@ -951,7 +976,6 @@
     trackSpeed: trackSpeed,
     shouldOfferClips: shouldOfferClips,
     closeOfferAt: closeOfferAt,
-    closeOfferDays: closeOfferDays,
-    failedRetryDays: failedRetryDays
+    closeOfferDays: closeOfferDays
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

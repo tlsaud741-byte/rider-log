@@ -43,10 +43,8 @@ test("'30초만 받아 보기': 녹화 중인 파일 말고 다 찍힌 가장 �
   const H = global.GolmokHazard;
   const f = n => ({ name: n, folder: 'Normal', src: '/SD/DCIM/F/' + n });
   const d7 = ['REC_261223-004211-009702F.TS', 'REC_261220-202246-009701F.TS', 'REC_261220-201946-009700F.TS', 'REC_261220-201646-009699F.TS', 'KEY_250127-124637-001587F.TS'].map(f);
-  // 가장 최근(00:42)은 녹화 중, 20:22 는 뒤가 안 이어져 길이를 모름 (60초로 침) → 앞쪽 10~40초
+  // 가장 최근(00:42)은 녹화 중, 20:22 는 뒤가 안 이어져 길이를 모름 → 뒤가 이어진 20:19 의 가운데
   let c = H.tryCut(d7);
-  assert.equal(c.name, 'REC_261220-202246-009701F.TS'); assert.deepEqual([c.from, c.to], [10000, 40000]);
-  c = H.tryCut(d7.filter(x => !/0097(01|02)/.test(x.name)).concat(f('REC_261220-202246-009701F.TS')));
   assert.equal(c.name, 'REC_261220-201946-009700F.TS'); assert.deepEqual([c.from, c.to], [75000, 105000]); assert.equal(c.src, '/SD/DCIM/F/' + c.name);
   assert.equal(H.tryCut([]), null);
   // 3분 파일 안의 위험 순간도 제 파일을 찾는다 (KEY = 손으로 잠근 옛 파일은 끼어들지 않음)
@@ -56,9 +54,9 @@ test("'30초만 받아 보기': 녹화 중인 파일 말고 다 찍힌 가장 �
 
 test('받는 동안 화면을 멈추지 않고(뒤에서 돌림), 목록 시각을 시계로 착각하지 않는다', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.match(app, /pulled = await bbJob\('pull'/);
-  assert.match(app, /begun = await bbJob\('begin'/);
-  assert.match(app, /clipCutsForEvents\(begun\.files \|\| \[\], events, bbSkew\(\), 15000\)/);
+  assert.match(app, /p = await bbJob\('pull'/);
+  assert.match(app, /begun = await bbJob\(quiet \? 'beginQuiet' : 'begin'/);
+  assert.match(app, /clipCutsForEvents\(files, events, bbSkew\(\), 15000\)/);
   assert.doesNotMatch(app, /cameraXml|cameraClock/);
   const bb = execFileSync('tar', ['-xOzf', path.join(root, 'android.tar.gz'), J + 'Blackbox.java'], { encoding: 'utf8' });
   assert.match(bb, /h\.stop = \(\) -> RecService\.running/); // 기록을 시작하면 받기를 멈춘다
