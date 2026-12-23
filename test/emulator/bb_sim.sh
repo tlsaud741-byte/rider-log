@@ -117,7 +117,7 @@ auto(){
 
   # 3) 다시 켜져서 폰이 블랙박스 와이파이에 붙으면: 아무것도 안 눌러도 저절로 받는다. 이미 없는 순간은 그만 찾는다
   adb shell svc wifi enable; sleep 4; adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1
-  for i in $(seq 1 45); do sleep 2; b=$(rbb); echo "$b" | grep -q "가져왔어요" && break; done
+  for i in $(seq 1 45); do sleep 2; b=$(rbb); echo "$b" | grep -q "개를 가져왔어요" && break; done
   sleep 1; shot 27-bb-auto-back; w=$(rows)
   echo "back: $((i*2))초 $b rows=$w" >> "$R"
   echo "$w" | grep -q -- "-630:1" && echo "$w" | grep -q -- "-18000:0x" && ok "블랙박스가 다시 켜지자 저절로 받음, 이미 덮어쓴 순간은 그만 찾음" || bad "다시 켜져도 저절로 못 받음 ($w / $b)"
