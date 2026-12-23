@@ -72,6 +72,8 @@ rows(){ js "(async()=>{$IDB const q=d.transaction('bumps').objectStore('bumps').
 rbb(){ js "(e=>e&&!e.hidden?e.textContent:'')(document.querySelector('#nowBb'))"; }
 trims(){ adb logcat -d -s BBPULL:I 2>/dev/null | grep -c "trim .*ok=true"; }
 dlg(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 && grep -qE 'text="(Connect|연결|Cancel|취소)"' "$OUT/ui.xml"; }
+# 앱이 기억한 블랙박스 이름을 바꾼다 (앱이 꺼진 동안). 파일 주인·이름표가 바뀌면 앱이 못 읽으니 되돌린다
+known(){ u=$(adb shell stat -c %u /data/data/$PKG | tr -d '\r'); adb shell "sed -i 's/>$1</>$2</' $D/bb.xml"; adb shell chown $u:$u $D/bb.xml; adb shell chmod 660 $D/bb.xml; adb shell restorecon $D/bb.xml; }
 auto(){
   pip install -q websocket-client 2>/dev/null || pip install -q --break-system-packages websocket-client
   T0=$(sed -n 's/^T0 //p' "$OUT/bb-fake-server.txt" | head -1)
@@ -96,15 +98,22 @@ auto(){
   echo "auto open: $((i*2))초 asked=$asked rows=$w near=$(adb logcat -d -s BBPROTO:I | grep -o 'near .*' | tail -1) $(adb logcat -d -s BBPROTO:I | grep -o 'joined=.*' | tail -1) $(adb logcat -d -s BBPULL:I | grep -o 'trim .*' | tail -1)" >> "$R"
   [ "$asked" = 0 ] && echo "$w" | grep -q -- "-2430:1" && ok "앱을 열기만 했는데 못 가져온 영상을 알아서 받음 (허락 창 없음, 폰은 다른 와이파이에 안 붙어 있음)" || bad "앱을 열어도 알아서 못 받음 (asked=$asked $w)"
 
-  # 2) 시동을 끄고 기록을 끝낸 경우 (친구 상황): 기다리게 하지 않고 오늘 화면에 한 줄
-  adb shell svc wifi disable; sleep 2
-  echo "seed: $(seed '[[-630,180],[-18000,140]]')" >> "$R"; adb logcat -c
-  js "document.querySelector('nav [data-t=home]').click()" >/dev/null; js "document.querySelector('#recBtn').click()" >/dev/null; sleep 16
-  adb shell dumpsys activity services $PKG 2>/dev/null | grep -q RecService && ok "자동 가져오기 시험: 기록 시작됨" || bad "자동 가져오기 시험: 기록이 안 켜짐"
-  js "document.querySelector('#recBtn').dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,button:0,bubbles:true}))" >/dev/null
-  b=""; for i in $(seq 1 15); do sleep 2; b=$(rbb); echo "$b" | grep -q "꺼져" && break; done
-  shot 26-bb-auto-off; echo "off: $((i*2))초 $b" >> "$R"
-  echo "$b" | grep -q "꺼져 있어.*2개" && ok "블랙박스가 꺼져 있으면 $((i*2))초 안에 한 줄로 알림" || bad "꺼져 있다는 안내가 없음 ($b)"
+  # 기록을 16초 켰다가 길게 눌러 끝내고, 오늘 화면의 블랙박스 줄이 나올 때까지 기다린다 ($1 = 기대하는 말)
+  ride(){ js "document.querySelector('nav [data-t=home]').click()" >/dev/null; js "document.querySelector('#recBtn').click()" >/dev/null; sleep 16
+    adb shell dumpsys activity services $PKG 2>/dev/null | grep -q RecService && ok "자동 가져오기 시험: 기록 시작됨" || bad "자동 가져오기 시험: 기록이 안 켜짐"
+    js "document.querySelector('#recBtn').dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,button:0,bubbles:true}))" >/dev/null
+    b=""; for i in $(seq 1 15); do sleep 2; b=$(rbb); echo "$b" | grep -q "$1" && break; done; }
+  # 2) 시동을 끄고 기록을 끝낸 경우 (친구 상황): 기다리게 하지 않고 오늘 화면에 한 줄. 가상 폰은 공유기를 못 끄므로 기억한 이름을 없는 것으로 바꿔 흉내 낸다
+  echo "seed: $(seed '[[-630,180],[-18000,140]]')" >> "$R"; sleep 2; adb shell am force-stop $PKG; sleep 1
+  known AndroidWifi MotoDV_OFF
+  adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 14
+  ride "꺼져"; shot 26-bb-auto-off; echo "off: $((i*2))초 $b" >> "$R"
+  echo "$b" | grep -q "블랙박스가 꺼져 있어.*2개" && ok "블랙박스가 꺼져 있으면 $((i*2))초 안에 한 줄로 알림" || bad "꺼져 있다는 안내가 없음 ($b)"
+  adb shell am force-stop $PKG; sleep 1
+  known MotoDV_OFF AndroidWifi; adb shell svc wifi disable; sleep 2
+  adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 14
+  ride "와이파이가 꺼져"; shot 26-bb-auto-wifioff; echo "wifi off: $((i*2))초 $b" >> "$R"
+  echo "$b" | grep -q "폰 와이파이가 꺼져.*2개" && ok "폰 와이파이가 꺼져 있으면 그렇게 알림" || bad "폰 와이파이가 꺼져 있다는 안내가 없음 ($b)"
 
   # 3) 다시 켜져서 폰이 블랙박스 와이파이에 붙으면: 아무것도 안 눌러도 저절로 받는다. 이미 없는 순간은 그만 찾는다
   adb shell svc wifi enable; sleep 4; adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1

@@ -632,7 +632,7 @@ async function bbNear(scan) {
 async function bbAuto(why) {
   if (!NATIVE || !window.Android || !Android.blackboxJob || bbBusy || S.rec || nstat().rec || !bbKnown()) return;
   const now = Date.now(), end = why === 'end';
-  if (!end && now - bbFailAt < 600000) return; // 조금 전에 실패했으면 쉬었다가
+  if (!end && now - bbFailAt < (why === 'wifi' ? 60000 : 600000)) return; // 조금 전에 실패했으면 쉬었다가 (와이파이에 새로 붙은 것은 좋은 신호라 조금만)
   if (why === 'open' && now - bbScanAt < 180000) return; // 와이파이 훑기는 자주 하면 안드로이드가 막는다
   const list = await bbPending();
   if (!list.length || bbBusy) return;
@@ -640,7 +640,7 @@ async function bbAuto(why) {
   const near = await bbNear(why !== 'wifi');
   if (!near || S.rec || nstat().rec) return;
   if (near.quiet || (end && near.can)) { await withBlackbox(true, list, true); return; }
-  if (end) bbSay(near.seen ? '폰 와이파이를 ' + bbKnown() + '에 붙이면 위험했던 순간 영상 ' + list.length + '개를 알아서 가져와요.' : bbOffLine(list.length));
+  if (end) bbSay(near.off ? '폰 와이파이가 꺼져 있어 위험했던 순간 영상 ' + list.length + '개를 못 가져왔어요. 시동이 켜져 있을 때 와이파이를 켜면 알아서 가져와요.' : near.seen ? '폰 와이파이를 ' + bbKnown() + '에 붙이면 위험했던 순간 영상 ' + list.length + '개를 알아서 가져와요.' : bbOffLine(list.length));
 }
 function bbOffLine(n) { return '블랙박스가 꺼져 있어 위험했던 순간 영상 ' + n + '개는 다음에 가져와요. 시동이 켜져 있을 때 앱을 열면 알아서 받고, 시동을 끄기 전에 기록을 끝내면 바로 받아요.'; }
 /* 폰이 와이파이에 막 붙었다고 앱(자바)이 알려 줌. 주소가 잡힐 틈을 조금 둔다 */
@@ -1895,13 +1895,12 @@ async function renderMap() {
   mapBounds = ll.length ? L.latLngBounds(ll) : null;
   if (fl.length) { map.fitBounds(L.latLngBounds(fl), { padding: [60, 60], maxZoom: 19 }); doorFocus = null; }
   else if (mapBounds) map.fitBounds(mapBounds, { padding: [30, 30], maxZoom: 17 }); else if (S.fix) map.setView([S.fix.lat, S.fix.lon], 16);
-  let dist = 0, last = null; for (const p of pts) { if (p.acc > 35) continue; if (last && p.trip === last.trip) { const d = hav(last, p); if (d < 500 && !(p.spd != null && p.spd >= 0 && p.spd < 0.5)) dist += d; } last = p; }
   const gm = gaps.reduce((a, g) => a + g.min, 0);
 
   const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length, nCr = bumps.filter(b => hzKind(b) === 'crash').length;
-  // 한 번도 없었던 것은 적지 않는다
-  $('#mapSum').textContent = pts.length ? ['약 ' + (dist / 1000).toFixed(1) + 'km', '최고 ' + A.vmax + 'km/h',
-    ...[['정차', A.halts.length, '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분)'], ['급감속', A.decels.length, '번'], ['충격', nBump, '번'], ['급제동', nBrake, '번'], ['급핸들', nSw, '번'], ['사고 의심', nCr, '번'], ['배달 방문 추정', V.length, '곳'], ['도착 기록', stops.length, '곳']].filter(x => x[1]).map(x => x[0] + ' ' + x[1] + x[2]),
+  // 거리는 바로 아래 카드에 있다. 한 번도 없었던 것은 적지 않는다
+  $('#mapSum').textContent = pts.length ? [
+    ...[['최고', A.vmax, 'km/h'], ['정차', A.halts.length, '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분)'], ['급감속', A.decels.length, '번'], ['충격', nBump, '번'], ['급제동', nBrake, '번'], ['급핸들', nSw, '번'], ['사고 의심', nCr, '번'], ['배달 방문 추정', V.length, '곳'], ['도착 기록', stops.length, '곳']].filter(x => x[1]).map(x => x[0] + ' ' + x[1] + x[2]),
     ...(gm ? ['빠진 시간 약 ' + Math.round(gm) + '분'] : [])].join(' · ') : '이 날은 경로 기록이 없어요.';
   if (nDoor) $('#mapSum').textContent += ' · 입구 노트 ' + nDoor + '곳(전체 날짜)';
   $('#stopList').innerHTML = stops.length ? stops.map(s => '<li>' + (s.photo ? '<img class="thumb" data-sid="' + s.id + '" alt="">' : '<span class="thumb"></span>') + '<div><b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br><span class="mut">' + esc(s.memo) + '</span>' : '') + '</div><button class="x" data-sdel="' + s.id + '">지우기</button></li>').join('') : '';
