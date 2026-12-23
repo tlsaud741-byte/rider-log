@@ -181,3 +181,16 @@ test('음성: 뭉개진 숫자·말이 안 되는 금액은 채우지 않는다'
   assert.deepEqual(P('쿠팡 6건 66,400원'), [['쿠팡이츠', 6, 66400, 0, false]]);
   assert.deepEqual(P('쿠팡 6건, 6만 4천원'), [['쿠팡이츠', 6, 64000, 0, false]]);
 });
+
+test('음성: 띄어 말한 숫자를 한 숫자로 붙이지 않고, 말한 건수를 다른 숫자가 덮지 않는다', () => {
+  const P = (t) => R.parseVoice(t, '2026-12-23').map(r => [r.cat, r.cnt, r.amt, r.promo, !!r.unclear]);
+  assert.deepEqual(P('배민 5 13,500원'), [['배민', 5, 13500, 0, false]]);
+  assert.deepEqual(P('배민 5 3500원'), [['배민', 5, 3500, 0, false]]);
+  assert.deepEqual(P('배민 13, 15000원'), [['배민', 13, 15000, 0, false]]);
+  assert.deepEqual(P('쿠팡 18건 66, 4원'), [['쿠팡이츠', 18, 66004, 0, false]]);
+  assert.deepEqual(P('쿠팡 18건 66 4원'), [['쿠팡이츠', 18, 0, 0, true]]);
+  assert.deepEqual(P('쿠팡 18건 66 004원'), [['쿠팡이츠', 18, 66004, 0, false]]);
+  assert.deepEqual(P('쿠팡 18건 육만육천사원 미션 칠천오백원'), [['쿠팡이츠', 18, 66004, 7500, false]]);
+  assert.deepEqual(P('쿠팡 3500, 5건'), [['쿠팡이츠', 5, 3500, 0, false]]);
+  assert.deepEqual(P('배달의 민족 13건 15,000원'), [['배민', 13, 15000, 0, false]]);
+});

@@ -229,18 +229,20 @@
   }
   function addDays(k, n) { var d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); }
   function parseVoice(text, todayKey) {
-    var t = String(text || '').replace(/[.!?]/g, ' ').replace(/(\d)\s*,\s*(\d{3})/g, '$1$2').replace(/(\d)\s*,\s*(\d{3})/g, '$1$2');
-    // 뭉개진 숫자(쉼표 뒤가 1~2자리)는 건수로 짐작하지 않는다
+    var t = String(text || '').replace(/[.!?]/g, ' ').replace(/(\d)\s*,\s*(\d{3})(?!\d)/g, '$1$2').replace(/(\d)\s*,\s*(\d{3})(?!\d)/g, '$1$2');
     // 폰이 ‘육만육천 사 원’을 ‘66,4원’으로 적는 일이 있어(가운데 0이 빠짐), 앞이 두 자리 이상이면 66,004원으로 읽고 ‘짐작’ 표시를 붙인다. 만·천·백·건이 붙으면 짐작하지 않는다
-    t = t.replace(/(\d+),(\d{1,2})(?!\d)((?:\s*(?:만|천|백))*)(\s*(?:원|건))?/g, function (all, a, b, big, u) {
-      if (big || a.length < 2 || (u && u.trim() === '건')) return ' §뭉 ';
+    t = t.replace(/(\d+),\s*(\d{1,2})(?!\d)((?:\s*(?:만|천|백))*)(\s*(?:원|건|개|콜|번|회))?/g, function (all, a, b, big, u) {
+      if (/,\s/.test(all) && (big || (u && u.trim() !== '원') || a.length < 2)) return all.replace(',', ' §끝 '); // ‘5, 3건’처럼 띄어 말한 쉼표는 그냥 끊어 읽기
+      if (big || a.length < 2 || (u && u.trim() !== '원')) return ' §뭉 ';
       return ' §추 ' + a + ('00' + b).slice(-3) + '원 ';
     });
+    // 단위 없이 띄어 쓴 숫자는 한 숫자로 붙이지 않는다: ‘배민 5 13,500원’이 513,500원이 되던 것. ‘66 004원’처럼 0으로 시작하는 세 자리만 붙인다
+    t = t.replace(/(\d)\s+(0\d{2})(?!\d)/g, '$1$2').replace(/(\d)\s+(?=\d)/g, '$1 §끝 ');
     // 음성 인식이 자주 틀리는 말 보정: 열세→열쇠·열셋, 건→권·견·껀 (숫자 뒤에서만)
     t = t.replace(/열\s*(쇠|쉐|쎄|셋|세)/g, '열세').replace(/열\s*(둘|두|뚜)/g, '열두').replace(/열\s*(하나|한)/g, '열한').replace(/열\s*(넷|네)/g, '열네')
       .replace(/(\d|열|스물|스무|서른|마흔|한|두|세|네|다섯|여섯|일곱|여덟|아홉|십|백|천|만|하나|둘|셋|넷)\s*(권|견|껀|겅|컨)(?![가-힣])/g, '$1건')
       .replace(/(\d|열|스물|스무|서른|마흔|한|두|세|네|다섯|여섯|일곱|여덟|아홉|십|백|천|하나|둘|셋|넷)\s*(개|콜|번|회)(?![가-힣])/g, '$1건')
-      .replace(/베\s*민|배\s*만|배\s*미인/g, '배민');
+      .replace(/배달\s*의\s*민족|베\s*민|배\s*만|배\s*미인/g, '배민');
     t = t.replace(/(스물|스무|서른|마흔|열)?\s*(한|두|세|네|다섯|여섯|일곱|여덟|아홉)?\s*건/g, function (all, a, b) {
       if (!a && !b) return all;
       var tens = { 열: 10, 스물: 20, 스무: 20, 서른: 30, 마흔: 40 }[a] || 0, ones = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9 }[b] || 0;
@@ -270,7 +272,7 @@
         var run = tk.w;
         while (ti + 1 < toks.length && toks[ti + 1].w && NUMW.test(toks[ti + 1].w) && /[만천백십]/.test(toks[ti + 1].w) && /[만천백십]/.test(run)) { ti++; run += toks[ti].w; }
         var nv = koNum(run);
-        if (!isNaN(nv)) { merged.push({ q: nv, u: nv >= 100 ? '원' : '건' }); continue; }
+        if (!isNaN(nv)) { merged.push({ q: nv, u: nv >= 100 ? '원' : '건', bare: true }); continue; }
       }
       merged.push(tk);
     }
@@ -281,7 +283,8 @@
     toks.forEach(function (k) {
       if (k.q != null) {
         // 말이 안 되는 값(100원 미만 금액, 300건 넘는 건수)은 채우지 않고 ‘못 알아들음’ 표시만 한다
-        if (k.u === '건' ? k.q > 300 : k.q < 100) { if (!cur) mk(''); cur.unclear = true; promoFlag = false; return; }
+        // 단위 없이 나온 작은 숫자가 이미 말한 건수를 덮지도 않는다
+        if (k.u === '건' ? k.q > 300 || (k.bare && cur && (cur.cnt || cur.amt)) : k.q < 100) { if (!cur) mk(''); cur.unclear = true; promoFlag = false; return; }
         if (k.u === '건') { if (!cur) mk(''); else if (cur.cnt && cur.amt) mk(cur.cat, cur.type); cur.cnt = k.q; }
         else {
           if (!cur) mk('');
@@ -293,6 +296,7 @@
         return;
       }
       var w = k.w, hit = false, i;
+      if (w === '§끝') return;
       if (w === '§추') { guess = true; return; }
       if (w === '§뭉') { if (!cur) mk(''); cur.unclear = true; promoFlag = false; return; }
       for (i = 0; i < V_DAY.length; i++) if (V_DAY[i][0].test(w)) { day = addDays(todayKey, V_DAY[i][1]); if (cur && !cur.amt && !cur.promo) cur.day = day; hit = true; break; }
