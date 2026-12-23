@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: '가상 폰에서 이것만 (bb = 블랙박스 칩별 연결만, 비우면 전체)'
+        description: '가상 폰에서 이것만 (bb = 블랙박스 칩별 연결만, bbfirst = 처음 연결 하나만, 비우면 전체)'
         required: false
         default: ''
 permissions:

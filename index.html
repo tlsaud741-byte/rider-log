@@ -122,6 +122,7 @@ textarea{min-height:88px}
 .bbStep{padding:12px 0;border-top:1px solid var(--line);font-size:18px;font-weight:800}
 .bbStep .ok{color:var(--lime)}
 .bbStep .bad{color:#FF8D90}
+.bbShot{display:block;width:100%;max-width:480px;border-radius:12px;margin-top:10px}
 .bbRaw{white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto;background:#12141A;border-radius:14px;padding:12px;font-size:14px;line-height:1.45;color:#C8CDD4}
 #bbSkewTxt{font-size:20px;font-weight:800;color:var(--ink);line-height:1.35}
 .list .amt{margin-left:auto;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -979,6 +980,9 @@ label.swLbl{margin:0}
 #chkMap:empty~*{display:none!important}
 .sub:empty{display:none}
 .swRow .swLbl{color:var(--ink);font-size:16px}
+#askSheet .in{display:flex;flex-direction:column;overflow:hidden}
+#askSheet .in>*{flex:none}
+#askB{flex:0 1 auto!important;min-height:3em;overflow:auto} /* 글이 길면 글만 밀리고 아래 단추는 늘 보인다 */
 #askB.plainB{font-size:14px!important;font-weight:400!important;color:var(--mut)!important}
 header{background:#090B13!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* v5: 실제 폰 점검 */
@@ -1385,16 +1389,21 @@ nav button svg{width:20px;height:20px}
 
  <div class="dg app-only" data-g="bb" id="bbCard">
   <h2 class="pt">블랙박스</h2>
-  <p class="sub">기록을 끝낸 뒤에만 연결해요. <button type="button" class="qm" data-h="위험 순간 앞뒤 약 15초만 받아 이 폰에서 잘라 남기고, 읽는 동안 멈춘 블랙박스 녹화는 끝나면 다시 켜요. 연결 테스트는 목록만 보고, 파일을 받거나 지우지 않아요.">?</button> <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#blackbox" target="_blank" rel="noopener">처리방침</a></p>
-  <label for="bbPass">블랙박스 와이파이 비밀번호 (없으면 비움)</label>
-  <input id="bbPass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 12345678">
-  <button class="pri full bigBtn" id="bbTest" type="button">블랙박스 연결하기</button>
+  <p id="bbKnownTxt" style="white-space:pre-line"></p>
+  <p class="sub">사고 의심·급제동·급핸들 순간을 하루 3개까지, 앞뒤 15초씩만 이 폰에 받아요. <button type="button" class="qm" data-h="기록 중에는 연결하지 않아요. 읽는 동안 블랙박스 녹화를 멈추는 기기는 끝나면 다시 켜요. 블랙박스 안의 영상은 지우지 않고, 원본은 이 폰에만 남아요. 블랙박스는 오래된 영상부터 덮어써서, 늦으면 못 가져올 수 있어요.">?</button> <a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#blackbox" target="_blank" rel="noopener">처리방침</a></p>
+  <div id="bbPassBox">
+   <label for="bbPass">블랙박스 와이파이 비밀번호 (폰이 이미 붙어 있으면 비워도 돼요)</label>
+   <input id="bbPass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 12345678">
+  </div>
+  <button class="pri full bigBtn" id="bbTest" type="button"><span id="bbTestTxt">블랙박스 연결하기</span></button>
+  <p id="bbProg" role="status" aria-live="polite" hidden></p>
+  <button class="full bigBtn" id="bbTry" type="button" hidden>30초만 받아 보기 (시험)</button>
   <div id="bbSteps"></div>
-  <p id="bbSkewTxt">두 시계를 같은 시각으로 봐요.</p>
-  <button class="full bigBtn" id="bbFast" type="button">블랙박스가 1분 빨라요</button>
-  <button class="full bigBtn" id="bbSlow" type="button">블랙박스가 1분 느려요</button>
-  <button class="pri full bigBtn" id="bbRetry" type="button" hidden>다시 가져오기</button>
-  <p class="sub" id="bbKnownTxt"></p>
+  <div id="bbClock" hidden>
+   <p id="bbSkewTxt">두 시계를 같은 시각으로 봐요.</p>
+   <button class="full bigBtn" id="bbFast" type="button">블랙박스가 1분 빨라요</button>
+   <button class="full bigBtn" id="bbSlow" type="button">블랙박스가 1분 느려요</button>
+  </div>
   <button class="lane full" id="bbForget" type="button" hidden>기억한 블랙박스 잊기</button>
   <div class="blk" id="clipCard" hidden>
    <h3>영상 모자이크 <button type="button" class="qm" data-h="가져온 위험 순간 영상에서 얼굴과 번호판을 이 폰 안에서 모자이크한 사본을 저절로 만들어요. 소리는 빼요. 원본은 이 폰에만 남고 어디에도 보내지 않아요. 멀리 작게 찍힌 번호판은 못 찾을 수 있어요.">?</button></h3>
@@ -1525,7 +1534,7 @@ nav button svg{width:20px;height:20px}
    <ol class="steps"><li>출발할 때 <b>REC</b>를 눌러요. 처음에는 위치와 동작 센서를 허용해 주세요.</li>
    <li>배달지에 도착하면 <b>도착 기록</b>으로 출입구·주차 사진을 찍고 짧게 적어요.</li>
    <li>끝나면 REC를 <b>길게</b> 눌러 멈춰요. 정산 탭에 오늘 번 돈을 적어요.</li>
-   <li>위험한 순간이 있으면, 기록을 끝낸 뒤에 블랙박스 영상을 가져올지 한 번만 물어요.</li>
+   <li>블랙박스를 한 번 연결해 두면, 위험했던 순간 영상을 알아서 가져와요. 시동을 끄기 전에 기록을 끝내면 바로 받아요.</li>
    <li>설정 → 내보내기에서 파일을 저장해요.</li></ol></details>
   <details class="fold app-only"><summary>위치 허용을 거절했을 때</summary>
    <p class="sub">휴대폰 설정 → 애플리케이션 → 라이더월렛 → 권한 → 위치 → 앱 사용 중에만 허용. 알림도 같은 곳에서 허용할 수 있어요.</p></details>
@@ -1578,6 +1587,7 @@ nav button svg{width:20px;height:20px}
  </div>
  <div class="goal kg" id="rGoal" hidden><div class="bar"><i id="rGoalBar"></i></div><p id="rGoalTxt"></p></div>
  <p class="sub" id="rNote"></p>
+ <p class="sub" id="rBb" role="status" aria-live="polite" hidden></p>
  <div class="rBack" id="rBack" hidden><p id="rBackTxt"></p><button class="lane full" id="rDrive" type="button"><svg class="ic"><use href="#i-cloud-up"/></svg>지금 드라이브로 올리기 (수입 뺌)</button></div>
  <div class="row" style="margin-top:12px"><button class="pri" id="rInc" type="button">수입 넣기</button><button id="rBrag" type="button">기록 이미지</button></div>
  <button class="full" id="rClose" type="button">닫기</button>

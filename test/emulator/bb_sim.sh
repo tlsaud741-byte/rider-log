@@ -18,7 +18,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 # 60초짜리 진짜 영상 (1초마다 키프레임) — 앞뒤 15초 자르기 시험용
 VID="$(mktemp -d)/bbsim.mp4"
 ffmpeg -loglevel error -f lavfi -i testsrc=size=320x240:rate=15 -t 60 -c:v libx264 -pix_fmt yuv420p -g 15 -movflags +faststart "$VID" && ok "시험 영상 60초 만듦" || bad "시험 영상 못 만듦"
-BBSIM_VIDEO="$VID" python3 "$HERE/fake_dashcams.py" > "$OUT/bb-fake-server.txt" 2>&1 &
+# 3분짜리 TS (진짜 D7 처럼 파일이 길 때 필요한 부분만 받는지 시험용. 화면에 초가 적힌다)
+TSV="$(dirname "$VID")/bbsim.ts"
+ffmpeg -loglevel error -f lavfi -i testsrc=size=640x360:rate=30 -f lavfi -i sine=440:sample_rate=16000 -t 180 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 30 -bf 0 -b:v 3M -minrate 3M -maxrate 3M -bufsize 3M -x264-params nal-hrd=cbr -c:a aac -b:a 32k -f mpegts "$TSV" && ok "시험 영상 TS 3분 $(($(stat -c %s "$TSV") / 1000000))MB 만듦" || bad "시험 TS 못 만듦"
+BBSIM_VIDEO="$VID" BBSIM_TS="$TSV" python3 "$HERE/fake_dashcams.py" > "$OUT/bb-fake-server.txt" 2>&1 &
 FAKE=$!
 trap 'kill $FAKE 2>/dev/null' EXIT
 sleep 2
@@ -62,7 +65,88 @@ nat(){ adb shell iptables -t nat -F BBSIM
   else
     adb shell iptables -t nat -A BBSIM -d ${IP[$1]} -p tcp --dport 80 -j DNAT --to-destination 10.0.2.2:${PORT[$1]}
   fi; }
-n=0
+# 단추 없이 알아서 가져오기 (v64). 위험 순간을 기록에 넣어 두고(cdp.py 로 화면 저장소에 직접), 아무것도 누르지 않고 받아지는지 본다
+D=/data/data/$PKG/shared_prefs
+js(){ python3 "$HERE/cdp.py" eval "$1" 2>&1 | tail -1; }
+IDB="const d=await new Promise(r=>{const q=indexedDB.open('golmok',1);q.onsuccess=()=>r(q.result)});"
+seed(){ js "(async()=>{$IDB const x=d.transaction('bumps','readwrite',{durability:'strict'});for(const [off,dps] of $1)x.objectStore('bumps').put({t:$T0+off*1000,kind:'swerve',dps,lat:37.5663,lon:126.9019,sim:off});await new Promise(r=>x.oncomplete=r);d.close();return 'seeded'})()"; }
+rows(){ js "(async()=>{$IDB const q=d.transaction('bumps').objectStore('bumps').getAll();await new Promise(r=>q.onsuccess=r);d.close();return q.result.filter(b=>b.sim).map(b=>b.sim+':'+(b.clips||[]).length+(b.noClip?'x':'')).join(' ')})()"; }
+rbb(){ js "(e=>e&&!e.hidden?e.textContent:'')(document.querySelector('#rBb'))"; }
+trims(){ adb logcat -d -s BBPULL:I 2>/dev/null | grep -c "trim .*ok=true"; }
+dlg(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 && grep -qE 'text="(Connect|연결|Cancel|취소)"' "$OUT/ui.xml"; }
+auto(){
+  pip install -q websocket-client 2>/dev/null || pip install -q --break-system-packages websocket-client
+  T0=$(sed -n 's/^T0 //p' "$OUT/bb-fake-server.txt" | head -1)
+  # 폰이 저절로 붙지 않게 지우고, 블랙박스도 잊은 채로 처음 연결 (여기까지만 손으로)
+  adb shell am force-stop $PKG; adb shell rm -f $D/bb.xml
+  id=$(adb shell cmd wifi list-networks 2>/dev/null | awk '/AndroidWifi/{print $1; exit}'); [ -n "$id" ] && adb shell cmd wifi forget-network $id >/dev/null; sleep 3
+  nat ait; adb logcat -c; adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 12
+  adb shell am start -n $PKG/kr.golmok.rider.MainActivity --ez bbTest true >/dev/null
+  got=""; for i in $(seq 1 40); do sleep 2
+    got=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'gw=.*' | tail -1); [ -n "$got" ] && break
+    dlg || [ -s "$OUT/ui.xml" ] || continue
+    tapText 'AndroidWifi' >> "$R" && continue; tapText '^(Connect|연결)$' >> "$R"
+  done; sleep 6
+  adb shell cat $D/bb.xml | tr -d '\r' | grep -oE 'name="(ssid|bssid)">[^<]*' | tr '\n' ' ' >> "$R"; echo " / 처음 연결: $got" >> "$R"
+  adb shell cat $D/bb.xml | grep -q 'name="bssid"' && ok "처음 연결한 블랙박스의 고유 주소를 기억함" || bad "블랙박스 고유 주소를 기억하지 못함 ($got)"
+
+  # 1) 못 가져온 순간이 있는 채로 앱을 열면: 창도 누르기도 없이 받는다
+  echo "seed: $(seed '[[-2430,150]]')" >> "$R"; sleep 2; adb shell am force-stop $PKG; sleep 2; adb logcat -c
+  adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null
+  asked=0; for i in $(seq 1 30); do sleep 2; [ "$(trims)" -ge 1 ] && break; [ $((i % 3)) = 0 ] && dlg && { asked=1; cp "$OUT/ui.xml" "$OUT/bb-auto-ui.xml"; shot 25-bb-auto-dialog; break; }; done
+  sleep 3; shot 25-bb-auto-open; w=$(rows)
+  echo "auto open: $((i*2))초 asked=$asked rows=$w near=$(adb logcat -d -s BBPROTO:I | grep -o 'near .*' | tail -1) $(adb logcat -d -s BBPROTO:I | grep -o 'joined=.*' | tail -1) $(adb logcat -d -s BBPULL:I | grep -o 'trim .*' | tail -1)" >> "$R"
+  [ "$asked" = 0 ] && echo "$w" | grep -q -- "-2430:1" && ok "앱을 열기만 했는데 못 가져온 영상을 알아서 받음 (허락 창 없음, 폰은 다른 와이파이에 안 붙어 있음)" || bad "앱을 열어도 알아서 못 받음 (asked=$asked $w)"
+
+  # 2) 시동을 끄고 기록을 끝낸 경우 (친구 상황): 기다리게 하지 않고 운행 마침 창에 한 줄
+  adb shell svc wifi disable; sleep 2
+  echo "seed: $(seed '[[-630,180],[-18000,140]]')" >> "$R"; adb logcat -c
+  js "document.querySelector('nav [data-t=rec], [data-t=rec]') && document.querySelector('[data-t=rec]').click()" >/dev/null; js "document.querySelector('#recBtn').click()" >/dev/null; sleep 16
+  adb shell dumpsys activity services $PKG 2>/dev/null | grep -q RecService && ok "자동 가져오기 시험: 기록 시작됨" || bad "자동 가져오기 시험: 기록이 안 켜짐"
+  js "document.querySelector('#recBtn').dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,button:0,bubbles:true}))" >/dev/null
+  b=""; for i in $(seq 1 15); do sleep 2; b=$(rbb); echo "$b" | grep -q "꺼져" && break; done
+  shot 26-bb-auto-off; echo "off: $((i*2))초 $b" >> "$R"
+  echo "$b" | grep -q "꺼져 있어.*2개" && ok "블랙박스가 꺼져 있으면 $((i*2))초 안에 한 줄로 알림" || bad "꺼져 있다는 안내가 없음 ($b)"
+
+  # 3) 다시 켜져서 폰이 블랙박스 와이파이에 붙으면: 그 창을 보고 있는 동안 저절로 받는다. 이미 없는 순간은 그만 찾는다
+  adb shell svc wifi enable; sleep 4; adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1
+  for i in $(seq 1 45); do sleep 2; b=$(rbb); echo "$b" | grep -q "저장했어요" && break; done
+  sleep 1; shot 27-bb-auto-back; w=$(rows)
+  echo "back: $((i*2))초 $b rows=$w" >> "$R"
+  echo "$w" | grep -q -- "-630:1" && echo "$w" | grep -q -- "-18000:0x" && ok "블랙박스가 다시 켜지자 저절로 받음, 이미 덮어쓴 순간은 그만 찾음" || bad "다시 켜져도 저절로 못 받음 ($w / $b)"
+  # 4) 받을 것이 없으면 앱을 다시 열어도 블랙박스에 붙지 않는다
+  adb logcat -c; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 10
+  adb logcat -d -s BBPROTO:I 2>/dev/null | grep -q "joined=" && bad "받을 것이 없는데도 블랙박스에 붙음" || ok "받을 것이 없으면 블랙박스를 건드리지 않음"
+}
+crash(){ adb logcat -d -b crash 2>/dev/null | grep -A20 "$PKG" | head -30 > "$OUT/bb-crash.txt"; [ -s "$OUT/bb-crash.txt" ] && bad "블랙박스 시험 중 앱 오류" || ok "블랙박스 시험 중 앱 오류 없음"; }
+if [ "${EMU_ONLY:-}" = bbauto ]; then auto; crash; exit 0; fi
+
+# 처음 쓰는 라이더인데 폰이 이미 블랙박스 와이파이에 붙어 있는 경우 (12/21 MotoDV_D7 에서 45초 멈춤):
+# 기억한 블랙박스가 없고, 비밀번호 칸도 비었고, 묻는 창 하나 없이 바로 목록까지 가야 한다.
+# 가상 폰 와이파이 이름(AndroidWifi)을 블랙박스 이름으로 치게 설정 파일에 넣고, 서버 설정이 덮어쓰지 못하게 인터넷(443)을 막는다.
+U=$(adb shell stat -c %u /data/data/$PKG 2>/dev/null | tr -d '\r')
+adb shell iptables -I OUTPUT -p tcp --dport 443 -j REJECT; adb shell ip6tables -I OUTPUT -p tcp --dport 443 -j REJECT
+adb shell am force-stop $PKG; sleep 1
+printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n    <string name="bbHints">[&quot;AndroidWifi&quot;]</string>\n</map>\n' > "$OUT/.rcfg.xml"
+adb push "$OUT/.rcfg.xml" $D/rcfg.xml >/dev/null 2>&1; adb shell chown $U:$U $D/rcfg.xml; adb shell chmod 660 $D/rcfg.xml; adb shell restorecon $D/rcfg.xml; adb shell rm -f $D/bb.xml
+nat ait; adb logcat -c
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 12
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity --ez bbTest true >/dev/null
+f=""; for i in $(seq 1 25); do sleep 2; f=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'gw=.*' | tail -1); [ -n "$f" ] && break; done
+J=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'joined=[a-z]*' | tail -1)
+sleep 4; shot 18-bb-first-joined; adb shell input swipe 540 1700 540 1100 600; sleep 1; shot 18-bb-first-joined2
+echo "first: $J ($((i*2))초) $f" >> "$R"
+[ "$J" = "joined=true" ] && echo "$f" | grep -q "picked=ait files=21" && ok "처음 연결 + 이미 붙은 와이파이: 비밀번호·허락 창 없이 $((i*2))초 만에 목록 21개" || bad "처음 연결 + 이미 붙은 와이파이: $J $f"
+adb shell iptables -D OUTPUT -p tcp --dport 443 -j REJECT; adb shell ip6tables -D OUTPUT -p tcp --dport 443 -j REJECT
+if [ "${EMU_ONLY:-}" = bbfirst ]; then
+  adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/bb-crash.txt"
+  [ -s "$OUT/bb-crash.txt" ] && bad "블랙박스 시험 중 앱 오류" || ok "블랙박스 시험 중 앱 오류 없음"
+  exit 0
+fi
+# 다음은 새 연결을 청하는 길부터 보도록 기억을 지운다
+adb shell am force-stop $PKG; adb shell rm -f $D/bb.xml $D/rcfg.xml; adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 12
+
+n=0; reuse=""
 for fam in ait novatek hisi yizhi amba blackvue amba7878; do
   n=$((n+1))
   nat $fam
@@ -72,6 +156,7 @@ for fam in ait novatek hisi yizhi amba blackvue amba7878; do
   for i in $(seq 1 45); do
     sleep 2
     got=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'gw=.*' | tail -1)
+    adb logcat -d -s BBPROTO:I 2>/dev/null | grep -q 'joined=true' && reuse="$reuse $fam"
     [ -n "$got" ] && break
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 || continue
     if grep -q '블랙박스 와이파이를 골라' "$OUT/ui.xml"; then cp "$OUT/ui.xml" "$OUT/bb-pick-ui.xml"; shot 20-bb-pick; tapText 'AndroidWifi' >> "$R" && continue; fi
@@ -93,6 +178,13 @@ for fam in ait novatek hisi yizhi amba blackvue amba7878; do
   fi
 done
 
+# 첫 연결 뒤에는 가상 폰이 같은 와이파이에 스스로 붙어 있으므로, 새로 청하지 않고 그 연결을 써야 한다
+R2=$(echo $reuse | tr ' ' '\n' | sort -u | tr '\n' ' ')
+echo "reuse: $R2" >> "$R"
+[ -n "${R2// /}" ] && ok "이미 붙은 와이파이를 그대로 씀: $R2" || bad "이미 붙은 와이파이를 한 번도 안 씀"
+adb shell dumpsys wifi 2>/dev/null | grep -m1 "Wi-Fi is" >> "$R"
+adb shell cmd wifi status 2>/dev/null | grep -q "connected to" && ok "블랙박스 연결을 끝낸 뒤에도 폰 와이파이는 그대로 붙어 있음" || bad "블랙박스 연결을 끝내니 폰 와이파이가 끊김"
+
 # 실제로 받아 앞뒤 15초 자르기 (녹화를 멈추는 두 칩): 목록의 첫 영상 20초 지점을 위험 순간으로 친다
 for fam in novatek hisi ait blackvue amba7878; do
   nat $fam
@@ -111,6 +203,12 @@ for fam in novatek hisi ait blackvue amba7878; do
   trim=$(adb logcat -d -s BBPULL:I 2>/dev/null | grep -o 'trim .*' | tail -2 | tr '\n' ' ')
   echo "pull $fam: $trim | ${res:-재개 로그 없음}" >> "$R"
   echo "$trim" | grep -q "ok=true" && ok "블랙박스 $fam: 받아서 앞뒤 15초 잘라 냄 ($trim)" || bad "블랙박스 $fam: 자르기 실패 ($trim)"
+  if [ "$fam" = ait ]; then
+    echo "$trim" | grep -q "part=true.*ok=true" && ok "블랙박스 ait: 3분 TS 에서 필요한 부분만 받음 ($(echo "$trim" | grep -o 'got=[0-9]*' | tail -1) / 전체 $(stat -c %s "$TSV"))" || bad "블랙박스 ait: 통째로 받음 ($trim)"
+    c=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'clock cam=.*' | tail -1); echo "clock: $c" >> "$R"
+    d=$(echo "$c" | sed -nE 's/.*cam=([0-9]+) phone=([0-9]+).*/\1 \2/p' | awk '{print int(($1-$2)/1000)}')
+    [ -n "$d" ] && [ "$d" -ge 80 ] && [ "$d" -le 100 ] && ok "블랙박스 시계를 읽음 (90초 빠른 시계를 ${d}초로 잼)" || bad "블랙박스 시계 못 읽음 ($c)"
+  fi
   if [ "$fam" = ait ] || [ "$fam" = blackvue ] || [ "$fam" = amba7878 ]; then
     echo "$res" | grep -qE "ok=skip" && ok "블랙박스 $fam: 녹화를 멈추지 않는 칩 (재개할 것 없음)" || bad "블랙박스 $fam: $res"
   else
@@ -118,8 +216,21 @@ for fam in novatek hisi ait blackvue amba7878; do
     echo "$res" | grep -q "ok=true" && echo "$last" | grep -q "rec=1" && ok "블랙박스 $fam: 받은 뒤 녹화 재개 확인 ($last)" || bad "블랙박스 $fam: 녹화 재개 실패 ($res / $last)"
   fi
 done
+# '30초만 받아 보기' 단추: 운행 없이 받기·자르기 확인. 받는 동안 화면이 살아 있는지도 사진으로 본다
+nat ait; adb logcat -c
+adb shell am start -n $PKG/kr.golmok.rider.MainActivity --ez bbTry true >/dev/null
+t=""; for i in $(seq 1 60); do
+  sleep 1; t=$(adb logcat -d -s BBPULL:I 2>/dev/null | grep -oE 'try (dur|fail).*' | tail -1); [ -n "$t" ] && break
+  [ $((i % 4)) = 0 ] && adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 && tapText '^(Connect|연결)$' >> "$R"
+done
+sleep 4; shot 24-bb-try; adb shell input swipe 540 1600 540 1000 600; sleep 1; shot 24-bb-try2
+echo "try: $t" >> "$R"
+d=$(echo "$t" | sed -nE 's/try dur=([0-9]+).*/\1/p')
+[ -n "$d" ] && [ "$d" -ge 28000 ] && [ "$d" -le 34000 ] && echo "$t" | grep -q "shot=true" && ok "30초만 받아 보기: $((d/1000))초 영상과 장면 사진 ($t)" || bad "30초만 받아 보기: $t"
+adb shell run-as $PKG ls cache/bbtry cache/bbtry-full 2>/dev/null | grep -i "ts\|mp4" >> "$R" && bad "시험 영상이 안 지워짐" || ok "시험 영상은 확인 뒤 지움"
 adb shell ls -l /sdcard/Android/data/$PKG/files/blackbox/*/ 2>/dev/null >> "$R"
 adb shell ls -l /sdcard/Android/data/$PKG/files/bbfull/*/ 2>/dev/null | head -5 >> "$R"
+auto
 adb shell iptables -t nat -F BBSIM
 grep -E "^(ait|novatek|hisi|yizhi|amba|blackvue|amba7878) " "$OUT/bb-fake-server.txt" | head -80 > "$OUT/bb-fake-hits.txt"
 adb logcat -d -s AndroidRuntime:E 2>/dev/null | head -30 > "$OUT/bb-crash.txt"

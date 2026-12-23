@@ -241,11 +241,19 @@
       if (a.folder !== b.folder) return a.folder < b.folder ? -1 : 1;
       return a.start - b.start;
     });
+    /* 뒤가 안 이어진 파일(시동을 끈 마지막 파일)의 길이는 모르니, 이 블랙박스의 보통 길이(D7 은 3분)로 본다 */
+    var gaps = [];
+    for (var g = 0; g + 1 < parsed.length; g++) {
+      var d = parsed[g + 1].start - parsed[g].start;
+      if (parsed[g + 1].cam === parsed[g].cam && parsed[g + 1].folder === parsed[g].folder && parsed[g].folder !== 'GSR' && d > 0 && d <= CLIP_CHAIN_MS) gaps.push(d);
+    }
+    gaps.sort(function (a, b) { return a - b; });
+    var usual = Math.max(CLIP_DEFAULT_MS, gaps.length ? gaps[gaps.length >> 1] : 0);
     for (var j = 0; j < parsed.length; j++) {
       var cur = parsed[j];
       var nxt = parsed[j + 1];
       var chained = nxt && nxt.cam === cur.cam && nxt.folder === cur.folder && nxt.start > cur.start && nxt.start - cur.start <= CLIP_CHAIN_MS;
-      cur.end = chained ? nxt.start : cur.start + CLIP_DEFAULT_MS;
+      cur.end = chained ? nxt.start : cur.start + (cur.folder === 'GSR' ? CLIP_DEFAULT_MS : usual);
     }
     return parsed;
   }
@@ -304,6 +312,75 @@
     return out;
   }
 
+  /* 영상을 가져올 위험 순간 고르기 (명환 12/23: 하루 3개쯤). 사고 의심 → 급제동 → 급핸들 순서, 같은 종류면 센 것부터 max 개.
+     노면 충격(bump)은 하루 수백 개라 영상은 받지 않고 노면 기록으로만 쓴다. 모자라도 채우지 않는다.
+     30초 안에 붙은 순간은 한 영상(앞뒤 15초)으로 친다. 돌려주는 순서는 시각순. */
+  function topEvents(events, max) {
+    var rank = { crash: 0, brake: 1, swerve: 2 };
+    function size(e) { var v = e.kind === 'brake' ? e.decel : e.kind === 'swerve' ? e.dps : e.ms2; return typeof v === 'number' && isFinite(v) ? v : typeof e.ms2 === 'number' && isFinite(e.ms2) ? e.ms2 : 0; }
+    var list = (events || []).filter(function (e) { return e && typeof e.t === 'number' && isFinite(e.t) && Object.prototype.hasOwnProperty.call(rank, e.kind); });
+    list.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || size(b) - size(a) || a.t - b.t; });
+    var out = [];
+    for (var j = 0; j < list.length && out.length < max; j++) {
+      var near = out.some(function (o) { return Math.abs(o.t - list[j].t) < 30000; });
+      if (!near) out.push(list[j]);
+    }
+    return out.sort(function (a, b) { return a.t - b.t; });
+  }
+
+  /* 아직 영상이 없는 위험 순간 (날마다 topEvents 로 고른 것 중 영상도 없고 '블랙박스에 없음'으로 확인되지도 않은 것), 시각순 */
+  function pendingClips(events, dayOf, max) {
+    var days = {}, out = [];
+    (events || []).forEach(function (e) {
+      if (!e || typeof e.t !== 'number' || !isFinite(e.t)) return;
+      var k = dayOf(e.t); (days[k] = days[k] || []).push(e);
+    });
+    Object.keys(days).sort().forEach(function (k) {
+      topEvents(days[k], max).forEach(function (e) { if (!(e.clips && e.clips.length) && !e.noClip) out.push(e); });
+    });
+    return out;
+  }
+
+  /* 블랙박스에 그 시각 영상이 없고 그 뒤에 찍은 파일은 있으면 (이미 덮어썼거나 꺼져 있던 때) 기다려도 안 생긴다 */
+  function goneClips(files, events, skewMs) {
+    var skew = typeof skewMs === 'number' && isFinite(skewMs) ? skewMs : 0;
+    var r = clipRanges(files || []);
+    return (events || []).filter(function (e) {
+      if (!e || typeof e.t !== 'number') return false;
+      var t = e.t + skew;
+      return !r.some(function (c) { return t >= c.start - 15000 && t < c.end + 15000; }) && r.some(function (c) { return c.start > t; });
+    });
+  }
+
+  /* 한 번에 받을 묶음: 같은 순간이거나 같은 파일을 쓰는 구간끼리. 묶음마다 저장해 두면 중간에 끊겨도 받은 것은 남는다 */
+  function clipLots(cuts) {
+    var lots = [];
+    (cuts || []).forEach(function (c) {
+      var mine = [c];
+      lots = lots.filter(function (l) {
+        var hit = l.some(function (x) { return (x.ev != null && x.ev === c.ev) || (x.name === c.name && x.folder === c.folder); });
+        if (hit) mine = l.concat(mine);
+        return !hit;
+      });
+      lots.push(mine);
+    });
+    return lots;
+  }
+
+  /* '30초만 받아 보기' 에 쓸 파일과 구간: 다 찍힌(뒤에 새 파일이 있는) 가장 최근 앞 카메라 파일의 가운데 30초 */
+  function tryCut(files) {
+    var r = clipRanges(files || []);
+    if (!r.length) return null;
+    var front = r.filter(function (c) { return c.cam === 'F'; });
+    if (front.length) r = front;
+    r.sort(function (a, b) { return b.start - a.start; });
+    var pick = null;
+    for (var i = 1; i < r.length && !pick; i++) if (r[i].end - r[i].start >= 40000 && r.some(function (c) { return c.start === r[i].end; })) pick = r[i];
+    if (!pick) pick = r[1] || r[0];
+    var len = pick.end - pick.start, from = len > 60000 && len <= 600000 ? Math.round(len / 2) - 15000 : Math.max(0, Math.min(10000, len - 31000));
+    return { name: pick.name, folder: pick.folder, src: pick.src, from: from, to: from + 30000 };
+  }
+
   function askedDays(value) {
     if (Array.isArray(value)) {
       var out = [];
@@ -341,7 +418,7 @@
       var p = String(day).split('-');
       when = p.length === 3 ? (Number(p[1]) + '월 ' + Number(p[2]) + '일') : String(day);
     }
-    return when + ' 위험 순간 ' + count + '개 블랙박스에서 가져올까요?';
+    return when + ' 위험했던 순간 ' + count + '개, 블랙박스 영상을 가져올까요?';
   }
 
   function closeOfferDays(hazardTimes, dayOf) {
@@ -361,30 +438,6 @@
     return days;
   }
 
-  function failedRetryDays(trips) {
-    var days = [];
-    var seen = {};
-    var list = trips || [];
-    function add(day) {
-      if (!day || seen[day]) return;
-      seen[day] = true;
-      days.push(day);
-    }
-    for (var i = 0; i < list.length; i++) {
-      var trip = list[i];
-      if (!trip) continue;
-      var listed = askedDays(trip.bbFailDays);
-      if (listed.length) {
-        for (var j = 0; j < listed.length; j++) add(listed[j]);
-        continue;
-      }
-      if (trip.bbFail && !trip.bbDone) {
-        var asked = askedDays(trip.bbAsked);
-        if (asked.length) add(asked[asked.length - 1]);
-      }
-    }
-    return days;
-  }
 
   function trackSpeed(gpsSpd, fallback) {
     if (typeof gpsSpd === 'number' && gpsSpd === gpsSpd && gpsSpd >= 0) return { spd: gpsSpd, gps: true };
@@ -790,19 +843,6 @@
     return n;
   }
 
-  function cameraClock(raw, files) {
-    var xml = null;
-    var text = raw == null ? '' : String(raw);
-    var tagged = /<(?:time|datetime|date|clock)[^>]*>\s*(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/i.exec(text);
-    if (tagged && validStamp(+tagged[1], +tagged[2], +tagged[3], +tagged[4], +tagged[5], +tagged[6])) xml = seoulMs(+tagged[1], +tagged[2], +tagged[3], +tagged[4], +tagged[5], +tagged[6]);
-    var newest = null;
-    var ranges = clipRanges(files || []);
-    for (var i = 0; i < ranges.length; i++) if (!newest || ranges[i].start > newest.start) newest = ranges[i];
-    if (xml != null) return { camera: xml, source: '목록의 시각', name: newest ? newest.name : '' };
-    if (newest) return { camera: newest.start, source: '파일 이름 ' + newest.name, name: newest.name };
-    return { camera: null, source: '응답에 시각 없음', name: '' };
-  }
-
   /* 확정 지점 계산 (tools/avprep.py 의 confirm_points 와 같은 규칙. test/spots.test.js 가 같은 결과가 나오는지 본다).
      pts: [{t,trip,lat,lon,acc,spd(m/s)}], bumps: [{t,trip,lat,lon,spd,ms2|g,kind}], o.dayOf(t)→'YYYY-MM-DD'
      반환: [{key,lat,lon,passes,hits,days,gmax,status}] status = confirmed(3번 이상·절반 넘게 찍힘) | weak | unknown(2번 이하) */
@@ -924,6 +964,11 @@
     clipRanges: clipRanges,
     clipsForEvents: clipsForEvents,
     clipCutsForEvents: clipCutsForEvents,
+    topEvents: topEvents,
+    pendingClips: pendingClips,
+    goneClips: goneClips,
+    clipLots: clipLots,
+    tryCut: tryCut,
     askedOnDay: askedOnDay,
     markAsked: markAsked,
     dropAsked: dropAsked,
@@ -931,8 +976,6 @@
     trackSpeed: trackSpeed,
     shouldOfferClips: shouldOfferClips,
     closeOfferAt: closeOfferAt,
-    closeOfferDays: closeOfferDays,
-    failedRetryDays: failedRetryDays,
-    cameraClock: cameraClock
+    closeOfferDays: closeOfferDays
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

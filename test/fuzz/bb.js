@@ -37,17 +37,27 @@ function check(seed) {
     if (new Set(have).size !== have.length) E('같은 영상이 두 번 뽑힘');
     for (const w of want) if (!have.includes(w)) E('위험 순간이 든 영상을 놓침 ' + w);
     for (const h of have) if (!want.has(h)) E('위험 순간이 없는 영상을 뽑음 ' + h);
-    // 4) 카메라 시계
-    const raws = [null, undefined, '', '<time>2026-12-12 10:00:00</time>', '<date>2026-13-45 99:99:99</date>', '<x>2026-12-12T10:00:00', R.pick(['a', 'b']).repeat(R.int(0, 5000))];
-    for (const raw of raws) { const c = H.cameraClock(raw, files); if (c.camera != null && !Number.isFinite(c.camera)) E('카메라 시각이 숫자가 아님'); if (/2026-13-45/.test(String(raw)) && c.source === '목록의 시각') E('없는 날짜(13월 45일)를 카메라 시각으로 믿음'); }
-    // 5) '이미 물어봄' 기록
+    // 4) 영상으로 받을 순간: 많아야 3개, 노면 충격은 없음, 30초 안에 둘 없음, 더 센 종류를 두고 약한 종류를 뽑지 않음
+    const mixed = events.map(e => ({ ...e, kind: R.pick(['bump', 'bump', 'brake', 'swerve', 'crash', undefined, 'constructor']), ms2: R.pick([null, NaN, 22, 40]), dps: R.pick([undefined, 120, 200]), decel: R.pick([undefined, 5, 9]) }));
+    const top = H.topEvents(mixed.concat([null, { kind: 'crash' }, { kind: 'brake', t: NaN }]), 3), rank = ['crash', 'brake', 'swerve'];
+    if (top.length > 3 || top.some(e => !rank.includes(e.kind))) E('영상으로 받을 순간이 3개를 넘거나 충격이 섞임');
+    for (const x of top) for (const y of top) if (x !== y && Math.abs(x.t - y.t) < 30000) E('30초 안의 두 순간을 따로 뽑음');
+    if (mixed.some(e => e.kind === 'crash' && Number.isFinite(e.t)) && !top.some(e => e.kind === 'crash')) E('사고 의심을 두고 다른 것을 뽑음');
+    const one = H.tryCut(files); if (one && !(one.to - one.from === 30000 && one.from >= 0 && files.some(f => f && f.name === one.name))) E('시험 구간이 이상함 ' + JSON.stringify(one));
+    // 5) 아직 못 가져온 영상: 몫(3개) 안에서만, 받았거나 없다고 적힌 것은 빼고. 목록에 든 순간은 '없음'으로 보지 않음
+    const marked = mixed.map((e, i) => ({ ...e, id: i, ...(R.chance(0.3) ? { clips: [{}] } : R.chance(0.2) ? { noClip: true } : {}) })), quota = H.topEvents(marked, 3).map(e => e.id);
+    for (const e of H.pendingClips(marked.concat([null, {}]), () => 'd', 3)) if (!quota.includes(e.id) || e.clips || e.noClip) E('못 가져온 영상을 잘못 셈 ' + JSON.stringify(e));
+    for (const e of H.goneClips(files, marked, skew)) if (ranges.some(c => e.t + sk >= c.start && e.t + sk < c.end)) E('들어 있는 순간을 없다고 봄');
+    const cuts = H.clipCutsForEvents(files, marked.filter(e => Number.isFinite(e.t)), skew, 15000), lots = H.clipLots(cuts);
+    if (lots.reduce((n, l) => n + l.length, 0) !== cuts.length) E('묶으면서 받을 구간이 늘거나 줆');
+    // 6) '이미 물어봄' 기록
     let prev = R.pick(['', undefined, null, 'a', 'a,b', ['a', 'b']]);
     const day = R.pick(['2026-12-12', '2026-12-13', '', null]);
     const once = H.markAsked(prev, day), twice = H.markAsked(once, day);
     if (once !== twice) E('같은 날을 두 번 넣으면 달라짐');
     if (day && !H.askedOnDay([{ bbAsked: once }], day)) E('물어봤다고 적었는데 못 찾음');
     if (day && H.askedOnDay([{ bbAsked: H.dropAsked(once, day) }], day)) E('지웠는데 남아 있음');
-    H.failedRetryDays([null, { bbFail: true, bbAsked: once }, {}, { bbFailDays: 'a,b' }]); H.offerLine(day, 3, '2026-12-12'); H.closeOfferDays([1, NaN, 'x', 1.7e12], t => day);
+    H.offerLine(day, 3, '2026-12-12'); H.closeOfferDays([1, NaN, 'x', 1.7e12], t => day);
   } catch (e) { E('던짐: ' + e.message); }
   return errs;
 }
