@@ -782,25 +782,47 @@ $('#iSave').onclick = once(async () => {
 /* ===== 정산 음성 입력: 폰 음성 인식(Android.voiceStart) → 글 → GolmokRules.parseVoice → 확인 후 저장 ===== */
 const V_INC = ['배민', '쿠팡이츠', '요기요', '땡겨요', '기타'], V_COST = ['기름값', '오토바이 렌트·리스', '보험(유상운송 등)', '수리·정비', '통신비', '식비', '기타'];
 let vItems = [];
+// 말한 것이 하나면 새 창 없이 아래 ‘수입 적기’·‘비용 적기’ 칸에 바로 채운다. 여러 건이거나 어디 것인지 모를 때만 목록으로 보여 준다
+let vFilled = false, vBaseDate = '';
+function vClearForm() { // 앞에서 말로 채운 값은 남기지 않는다
+  if (!vFilled) return; vFilled = false;
+  $('#iAmt').value = $('#iPromo').value = $('#cAmt').value = ''; $('#iCnt').value = 1; if (vBaseDate) $('#iDate').value = vBaseDate;
+}
+function vFill(r) {
+  vClearForm(); vFilled = true; vBaseDate = $('#iDate').value;
+  if (r.day && r.day !== today()) $('#iDate').value = r.day;
+  if (r.type === 'cost') { $('#cCat').value = r.cat; $('#cAmt').value = r.amt || ''; return; }
+  const chip = $$('#platChips .chip').find(c => c.dataset.p === r.cat); if (chip) chip.click();
+  $('#iCnt').value = r.cnt || (r.unclear ? '' : 1); $('#iAmt').value = r.amt || ''; $('#iPromo').value = r.promo || '';
+}
+const vNote = list => list.some(r => r.unclear) ? '숫자를 정확히 못 알아들은 칸은 비워 뒀어요. ‘쿠팡 6건 6만 4천 원’처럼 다시 말하거나 직접 적어 주세요.'
+  : list.some(r => r.guess) ? '금액 ' + list.filter(r => r.guess).map(r => won(r.amt) + '원').join(', ') + '은 짐작해서 읽었어요. 꼭 확인해 주세요.' : '';
 function paintVoice() {
   const opt = c => '<optgroup label="수입"><option value="">고르세요</option>' + V_INC.map(p => '<option value="i:' + p + '"' + (c === 'i:' + p ? ' selected' : '') + '>' + p + '</option>').join('') + '</optgroup><optgroup label="비용">' + V_COST.map(p => '<option value="c:' + p + '"' + (c === 'c:' + p ? ' selected' : '') + '>' + p + '</option>').join('') + '</optgroup>';
   $('#vRows').innerHTML = vItems.map((r, i) => {
     const key = r.cat ? (r.type === 'cost' ? 'c:' : 'i:') + r.cat : '', inc = !key.startsWith('c:');
     return '<li><select data-i="' + i + '" data-f="cat" aria-label="어디에 넣을까요">' + opt(key) + '</select> <input type="date" data-i="' + i + '" data-f="day" value="' + esc(r.day) + '" style="width:auto">'
-      + '<div class="row">' + (inc ? '<div><label>건수</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="cnt" value="' + r.cnt + '"></div>' : '')
-      + '<div><label>' + (inc ? '배달료(원)' : '금액(원)') + '</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="amt" value="' + r.amt + '"></div>'
+      + '<div class="row">' + (inc ? '<div><label>건수</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="cnt" value="' + (r.unclear && !r.cnt ? '' : r.cnt) + '"></div>' : '')
+      + '<div><label>' + (inc ? '배달료(원)' : '금액(원)') + '</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="amt" value="' + (r.unclear && !r.amt ? '' : r.amt) + '"></div>'
       + (inc ? '<div><label>미션(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="promo" value="' + r.promo + '"></div>' : '') + '</div></li>';
   }).join('');
   const unk = vItems.filter(r => !r.cat).length;
+  $('#vBtns').hidden = !vItems.length;
   $('#vSave').disabled = !vItems.some(r => r.amt || r.promo);
-  vMode('done');
-  $('#vMsg').textContent = !vItems.length ? '알아듣지 못했어요. 글을 고친 뒤 ‘다시 나누기’를 누르거나, 다시 말해 주세요.' : unk ? '어디에 넣을지 못 알아들은 줄이 ' + unk + '개 있어요. 골라 주세요.' : '맞는지 보고 저장하세요.';
+  vMode('done', !vItems.length ? '알아듣지 못했어요. 글을 고친 뒤 ‘수정’을 누르거나, 다시 말해 주세요.' : vNote(vItems) || (unk ? '어디에 넣을지 못 알아들은 줄이 ' + unk + '개 있어요. 골라 주세요.' : '맞는지 보고 저장하세요.'));
 }
-function parseVoiceText() { vItems = (GolmokRules.parseVoice($('#vText').value, today()) || []).map(r => ({ ...r })); paintVoice(); }
-window.onVoice = txt => {
-  if (txt != null && !txt.startsWith('!') && !txt.trim() && $('#vText').value.trim()) txt = $('#vText').value; // 최종이 비어 와도 화면에 나온 글자는 살린다 // Android가 인식 결과를 넘겨 준다 (null=취소, ''=못 들음, '!…'=오류)
-  if (txt == null) { if (!$('#vText').value) { $('#vMsg').textContent = '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'; vMode('idle'); $('#vMsg').textContent = '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'; } else parseVoiceText(); return; }
-  if (txt.startsWith('!')) { vMode('done'); $('#vTextBlk').hidden = false; $('#vMsg').textContent = txt.slice(1) + ' 아래 칸에 직접 적고 ‘다시 나누기’를 눌러도 돼요.'; return; }
+function parseVoiceText() {
+  vItems = (GolmokRules.parseVoice($('#vText').value, today()) || []).map(r => ({ ...r }));
+  if (vItems.length !== 1 || !vItems[0].cat) { vClearForm(); paintVoice(); vShow(); return; }
+  const r = vItems[0]; vFill(r); vItems = []; $('#vRows').innerHTML = ''; $('#vBtns').hidden = true;
+  vMode('done', vNote([r]) || '아래 ‘' + (r.type === 'cost' ? '비용' : '수입') + ' 적기’ 칸에 채웠어요. 확인하고 저장을 눌러 주세요.');
+  vShow();
+}
+window.onVoice = txt => { // Android가 인식 결과를 넘겨 준다 (null=취소, ''=못 들음, '!…'=오류)
+  if (!$('#addSheet').classList.contains('show')) return; // 창을 닫았으면 버린다
+  if (txt != null && !txt.startsWith('!') && !txt.trim() && $('#vText').value.trim()) txt = $('#vText').value; // 최종이 비어 와도 화면에 나온 글자는 살린다
+  if (txt == null) { if ($('#vText').value) parseVoiceText(); else vMode('idle', '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'); return; }
+  if (txt.startsWith('!')) { vMode('done', txt.slice(1) + ' 아래 칸에 직접 적고 ‘수정’을 눌러도 돼요.'); return; }
   if (!txt.trim()) { vMode('idle', '못 들었어요. 단추를 누른 채로 다시 말해 주세요.'); return; }
   $('#vText').value = txt; parseVoiceText();
 };
@@ -813,21 +835,29 @@ function voiceTipMaybe() {
   const off = () => { el.hidden = true; clearTimeout(vTipT); };
   el.onclick = off; vTipT = setTimeout(off, 9000);
 }
-// 말하기 창 글씨를 단계에 맞춘다: idle(말하기 전) · listen(듣는 중) · wait(정리 중) · done(말한 뒤 확인)
+// 말하기 칸 글씨를 단계에 맞춘다: idle(말하기 전) · listen(듣는 중) · wait(정리 중) · done(말한 뒤 확인)
 function vMode(m, msg) {
-  const T = { idle: '말로 입력', listen: '듣고 있어요', wait: '정리하고 있어요', done: '말한 내용 확인' }[m];
-  $('#vTitle').textContent = T;
+  const T = { idle: '', listen: '듣고 있어요', wait: '정리하고 있어요', done: '말한 내용 확인' }[m];
+  $('#vTitle').textContent = T; $('#vTitle').hidden = !T;
   $('#vTextBlk').hidden = (m === 'idle' && NATIVE) || (m === 'wait' && !$('#vText').value);
   $('#vTextLbl').textContent = m === 'done' ? '알아들은 말 (틀리면 고칠 수 있어요)' : '듣고 있는 말';
   $('#vParseRow').hidden = !(m === 'done' || !NATIVE);
-  $('#vHold span').textContent = vHolding ? '듣고 있어요' : (m === 'done' ? '다시 말하려면 누른 채로' : '누른 채로 말하기');
-  if (msg) $('#vMsg').textContent = msg;
+  $('#vHold span').textContent = vHolding ? '듣고 있어요' : (m === 'done' ? '다시 말하려면 꾹 누르기' : '꾹 눌러 말하기');
+  $('#vMsg').textContent = msg || '';
+  $('#shotCard').hidden = m === 'done' && NATIVE; // 결과를 볼 때는 아래 적는 칸이 한 화면에 들어오게
+}
+// 말한 결과의 안내 글이 맨 위에 보이게 창을 올린다
+const vShow = () => { $('#addSheet .in').scrollTop = Math.max(0, $('#voiceCard').offsetTop - 12); };
+function vReset() {
+  vClearForm(); vItems = []; $('#vText').value = ''; $('#vRows').innerHTML = ''; $('#vBtns').hidden = true; $('#vSave').disabled = true;
+  vMode(NATIVE ? 'idle' : 'done', NATIVE ? '예) 배민 13건 15000원' : '말한 글을 적고 ‘수정’을 눌러 주세요.');
 }
 let vHolding = false, vLevel = 0, vLevelS = 0;
 window.onVoiceLevel = v => { vLevel = Math.max(0, Math.min(1, (Number(v) + 2) / 12)); };
 let vLevelT = 0; // 말하는 동안에만 돈다
 function vLevelRun() { if (!vLevelT) vLevelT = setInterval(() => { vLevelS += ((vHolding ? vLevel : 0) - vLevelS) * .35; if (!vHolding && vLevelS < .01) { vLevelS = 0; clearInterval(vLevelT); vLevelT = 0; } }, 40); }
-window.onVoicePartial = txt => { if (vHolding) { $('#vTextBlk').hidden = false; $('#vText').value = txt; } };
+// 듣는 동안엔 예시 자리에 받아 적은 글자를 보여 준다 (단추가 손가락 밑에서 밀리지 않게 줄 수를 그대로 둔다)
+window.onVoicePartial = txt => { if (vHolding) { $('#vText').value = txt; $('#vMsg').textContent = '말을 다 하면 손을 떼세요.\n' + (txt.length > 24 ? '…' + txt.slice(-24) : txt); } };
 window.onVoiceState = st => { // 'perm' = 마이크 권한을 방금 물었음
   if (st === 'perm') vMode('idle', '마이크를 쓰게 허용해 주세요. 허용한 뒤 단추를 다시 누르고 말하세요.');
 };
@@ -835,44 +865,38 @@ function holdStart(e, el) {
   $('#voiceTip').hidden = true;
   e.preventDefault(); if (vHolding) return;
   if (!(NATIVE && typeof Android.voiceHold === 'function')) { vMode('done', '이 기기는 음성 인식을 못 불러와요. 아래 칸에 적고 ‘다시 나누기’를 눌러 주세요.'); return; }
-  vHolding = true; vLevelRun(); $('#vHold').classList.add('on'); $('#vHold span').textContent = '듣는 중… 손을 떼면 끝';
-  $('#vText').value = ''; vMode('listen', '말을 다 하면 손을 떼세요.\n예시) 배민 10건 15000원 미션 20000원'); $('#vTextBlk').hidden = true;
+  vReset(); // 앞에서 말한 결과는 지우고 새로 듣는다
+  vHolding = true; vLevelRun(); $('#vHold').classList.add('on'); $('#vHold span').textContent = '듣고 있어요';
+  vMode('listen', '말을 다 하면 손을 떼세요.\n예시) 배민 10건 15000원 미션 20000원'); $('#vTextBlk').hidden = true;
   try { (el || $('#vHold')).setPointerCapture(e.pointerId); } catch (x) { }
   try { Android.voiceHold(true); } catch (x) { }
 }
 function holdEnd(e) {
   if (e) e.preventDefault(); if (!vHolding) return;
-  vHolding = false; $('#vHold').classList.remove('on'); $('#vHold span').textContent = '누르고 말하기';
+  vHolding = false; $('#vHold').classList.remove('on');
   vMode('wait', '잠깐만요…');
   try { Android.voiceHold(false); } catch (x) { }
 }
-{ const b = $('#vHold'); b.addEventListener('pointerdown', e => holdStart(e, b)); b.addEventListener('pointerup', holdEnd); b.addEventListener('pointercancel', holdEnd); b.addEventListener('contextmenu', e => e.preventDefault()); }
-function openVoice(listen, keepAdd) {
-  vItems = []; $('#vSave').disabled = true; $('#vText').value = ''; $('#vRows').innerHTML = ''; if (!keepAdd) $('#addSheet').classList.remove('show'); $('#voiceSheet').classList.add('show');
-  vMode(NATIVE ? 'idle' : 'done', NATIVE ? '아래 단추를 누른 채로 말하세요.\n예시) 배민 10건 15000원 미션 20000원' : '말한 글을 적고 ‘다시 나누기’를 눌러 주세요.');
-}
+// '수입 넣기' 창 안의 말하기 단추: 누르고 있으면 그 자리에서 바로 듣고, 손을 떼면 끝
+{ const b = $('#vHold'); let tm = 0, long = false;
+  b.addEventListener('pointerdown', e => { long = false; clearTimeout(tm); e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { }
+    tm = setTimeout(() => { long = true; try { navigator.vibrate && navigator.vibrate(30); } catch (x) { } holdStart(e, b); }, 200); });
+  const up = e => { clearTimeout(tm); if (long) { long = false; holdEnd(e); } else if (e.type === 'pointerup') toast('누른 채로 말하고, 다 하면 손을 떼세요.'); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); }
 // '수입 넣기' 단추: 한 번 누르면 직접 입력, 꾹(0.45초) 누르고 있으면 말로 입력(손 떼면 끝)
 for (const f of [$('#fab'), $('#hAdd')]) { let tm = 0, long = false;
   f.addEventListener('pointerdown', e => { long = false; clearTimeout(tm); if (!(NATIVE && typeof Android.voiceHold === 'function')) return;
-    tm = setTimeout(() => { long = true; try { navigator.vibrate && navigator.vibrate(30); } catch (x) { } openVoice(false); holdStart(e, f); }, 450); });
+    tm = setTimeout(() => { long = true; try { navigator.vibrate && navigator.vibrate(30); } catch (x) { } openAdd(); $('#addSheet .in').scrollTop = 0; holdStart(e, f); }, 450); });
   const up = e => { clearTimeout(tm); if (long) { holdEnd(e); } };
   f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up); f.addEventListener('contextmenu', e => e.preventDefault());
   f.addEventListener('click', e => { if (long) { e.stopImmediatePropagation(); e.preventDefault(); long = false; } }, true); }
-// '수입 넣기' 창 안의 말하기 단추: 누르고 있으면 말하기 창이 뜨고 바로 듣기 시작, 손을 떼면 끝
-{ const b = $('#aHold'); let tm = 0, long = false;
-  b.addEventListener('pointerdown', e => { long = false; clearTimeout(tm); e.preventDefault();
-    if (!(NATIVE && typeof Android.voiceHold === 'function')) return;
-    tm = setTimeout(() => { long = true; try { navigator.vibrate && navigator.vibrate(30); } catch (x) { } openVoice(false, true); holdStart(e, b); }, 250); });
-  const up = e => { clearTimeout(tm); if (long) { long = false; holdEnd(e); setTimeout(() => $('#addSheet').classList.remove('show'), 300); } else if (e.type === 'pointerup') toast(NATIVE ? '누른 채로 말하고, 다 하면 손을 떼세요.' : '이 기기는 말로 입력을 못 써요.'); };
-  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); }
 $('#vParse').onclick = parseVoiceText;
 $('#vText').onkeydown = e => { if (e.key === 'Enter') parseVoiceText(); };
-$('#vClose').onclick = $('#vNo').onclick = () => { $('#voiceSheet').classList.remove('show'); };
-$('#voiceSheet').onclick = e => { if (e.target === $('#voiceSheet')) $('#voiceSheet').classList.remove('show'); };
+$('#vNo').onclick = vReset;
 $('#vRows').oninput = $('#vRows').onchange = e => {
   const t = e.target, r = vItems[Number(t.dataset.i)]; if (!r) return;
   if (t.dataset.f === 'cat') { const v = t.value; r.type = v.startsWith('c:') ? 'cost' : 'inc'; r.cat = v.slice(2); if (e.type === 'change') paintVoice(); }
-  else r[t.dataset.f] = t.dataset.f === 'day' ? t.value : (Number(t.value) || 0);
+  else { r[t.dataset.f] = t.dataset.f === 'day' ? t.value : (Number(t.value) || 0); $('#vSave').disabled = !vItems.some(x => x.amt || x.promo); }
 };
 $('#vSave').onclick = once(async () => {
   const ok = vItems.filter(r => r.amt || r.promo);
@@ -884,7 +908,7 @@ $('#vSave').onclick = once(async () => {
     if (r.type === 'cost') await put('income', { t: tOf(k), day: k, kind: 'cost', plat: r.cat, cnt: 0, amt: r.amt, promo: 0, memo: '음성' });
     else await put('income', { t: tOf(k), day: k, kind: 'inc', plat: r.cat, cnt: r.cnt || 0, amt: r.amt || 0, promo: r.promo || 0, memo: '음성' });
   }
-  $('#voiceSheet').classList.remove('show'); toast(ok.length + '건 저장했어요.'); renderIncome();
+  $('#addSheet').classList.remove('show'); toast(ok.length + '건 저장했어요.'); renderIncome();
   return true;
 });
 /* 스크린샷 수입 입력: 읽기는 shot.js, 저장 전에 사용자가 고친다 */
@@ -2580,7 +2604,7 @@ $('#shopCats').onclick = e => { const b = e.target.closest('button'); if (!b) re
 /* ---------- 새 화면: 홈 · 운행 중 막대 · 운행 마침 리포트 ---------- */
 document.body.appendChild($('#addSheet')); // 정산 탭 밖(홈·리포트)에서도 열리게
 // 열 때마다 날짜를 오늘(또는 고른 날)로 맞춘다. 앱을 켜 둔 채 날이 바뀌면 어제로 저장되던 것을 막는다
-const openAdd = k => { $('#iDate').value = typeof k === 'string' && k ? k : today(); $('#addSheet').classList.add('show'); };
+const openAdd = k => { vReset(); $('#iDate').value = typeof k === 'string' && k ? k : today(); $('#addSheet').classList.add('show'); };
 async function renderHome() {
   const [df, dt] = perRange('day');
   const [rows, trips] = await Promise.all([range('income', df, dt), range('trips', df, dt)]);
@@ -3138,7 +3162,7 @@ function navDir(a, b) {
 /* 뒤로가기: 폰의 뒤로가기를 눌러 한 단계씩 올라온다(창 → 안쪽 화면 → 홈). 홈에서만 앱이 내려간다.
    원리: 화면이 한 단계 깊어질 때마다 기록 한 칸을 쌓고(pushState), 뒤로가기가 오면 한 칸 줄이며 그 단계를 닫는다. */
 const NAV = { D: 0, skip: false };
-const SHEET_CLOSE = { rptSheet: '#rClose', chkSheet: '#chkStop', stopSheet: '#sCancel', bragSheet: '#bgClose', editSheet: '#eClose', costSheet: '#kClose', addSheet: '#addClose', voiceSheet: '#vClose', askSheet: '#askNo', helpSheet: '#helpOk' };
+const SHEET_CLOSE = { rptSheet: '#rClose', chkSheet: '#chkStop', stopSheet: '#sCancel', bragSheet: '#bgClose', editSheet: '#eClose', costSheet: '#kClose', addSheet: '#addClose', askSheet: '#askNo', helpSheet: '#helpOk' };
 const sheetsOpen = () => $$('.sheet.show');
 function navWant() {
   let d = tabDepth(curTab) + sheetsOpen().length;
@@ -3246,7 +3270,7 @@ if (NATIVE && $('#bellBtn')) {
   bellPaint(); setInterval(bellPaint, 5000);
 }
 /* 창 위쪽(손잡이·제목 줄)을 잡고 아래로 끌면 창이 따라 내려오고, 충분히 끌면 닫힌다. 적는 칸을 만지다 닫히지 않게 위쪽에서만 */
-for (const [id, x] of Object.entries({ addSheet: '#addClose', editSheet: '#eClose', costSheet: '#kClose', voiceSheet: '#vClose', bragSheet: '#bgClose', helpSheet: '#helpOk' })) {
+for (const [id, x] of Object.entries({ addSheet: '#addClose', editSheet: '#eClose', costSheet: '#kClose', bragSheet: '#bgClose', helpSheet: '#helpOk' })) {
   const inn = $('#' + id + ' .in'); let y0 = null, dy = 0;
   const back = () => { inn.style.transition = 'transform .2s ease'; inn.style.transform = ''; setTimeout(() => { inn.style.transition = ''; }, 220); };
   inn.addEventListener('touchstart', e => { const t = e.touches[0]; dy = 0; y0 = e.touches.length === 1 && inn.scrollTop <= 0 && t.clientY - inn.getBoundingClientRect().top < 72 && !e.target.closest('button,a,input,select,textarea') ? t.clientY : null; }, { passive: true });

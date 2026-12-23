@@ -31,7 +31,7 @@ test('마이너스 금액과 미래 날짜는 저장하지 않는다', () => {
 
 test('수입 넣기 창은 열 때마다 오늘 날짜로 시작한다', () => {
   const el = { value: '2026-12-21', classList: { add() { } } };
-  const openAdd = new Function('$', 'today', grab(/const openAdd = k => .*;\n/) + 'return openAdd;')(() => el, () => '2026-12-22');
+  const openAdd = new Function('$', 'today', 'vReset', grab(/const openAdd = k => .*;\n/) + 'return openAdd;')(() => el, () => '2026-12-22', () => { });
   openAdd(); assert.equal(el.value, '2026-12-22');
   openAdd('2026-12-05'); assert.equal(el.value, '2026-12-05');
 });

@@ -168,3 +168,16 @@ test('급핸들의 축별 회전 값이 bumps.csv 로 나가고 다시 불러와
   const back = R.importRows(Object.fromEntries(files)).bumps[0];
   assert.deepEqual([back.rra, back.rrb, back.rrg, back.dps], [12.3, -45.6, 121.4, 130.5]);
 });
+
+test('음성: 뭉개진 숫자·말이 안 되는 금액은 채우지 않는다', () => {
+  const P = (t) => R.parseVoice(t, '2026-12-23').map(r => [r.cat, r.cnt, r.amt, r.promo, !!r.unclear]);
+  assert.deepEqual(P('쿠팡 66,4원'), [['쿠팡이츠', 0, 66004, 0, false]]);
+  assert.deepEqual(P('쿠팡 18건 66,4'), [['쿠팡이츠', 18, 66004, 0, false]]);
+  assert.equal(R.parseVoice('쿠팡 18건 66,4원', '2026-12-23')[0].guess, true);
+  assert.deepEqual(P('쿠팡 18건 6,4원'), [['쿠팡이츠', 18, 0, 0, true]]);
+  assert.deepEqual(P('쿠팡 18건 66,4만원'), [['쿠팡이츠', 18, 0, 0, true]]);
+  assert.deepEqual(P('쿠팡 6건 4원'), [['쿠팡이츠', 6, 0, 0, true]]);
+  assert.deepEqual(P('배민 3건 9000원 미션 5원'), [['배민', 3, 9000, 0, true]]);
+  assert.deepEqual(P('쿠팡 6건 66,400원'), [['쿠팡이츠', 6, 66400, 0, false]]);
+  assert.deepEqual(P('쿠팡 6건, 6만 4천원'), [['쿠팡이츠', 6, 64000, 0, false]]);
+});
