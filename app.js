@@ -119,7 +119,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 60, APP_BUILD = 0;
+const APP_VER = 63, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -787,14 +787,14 @@ function paintVoice() {
   $('#vRows').innerHTML = vItems.map((r, i) => {
     const key = r.cat ? (r.type === 'cost' ? 'c:' : 'i:') + r.cat : '', inc = !key.startsWith('c:');
     return '<li><select data-i="' + i + '" data-f="cat" aria-label="어디에 넣을까요">' + opt(key) + '</select> <input type="date" data-i="' + i + '" data-f="day" value="' + esc(r.day) + '" style="width:auto">'
-      + '<div class="row">' + (inc ? '<div><label>건수</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="cnt" value="' + r.cnt + '"></div>' : '')
-      + '<div><label>' + (inc ? '배달료(원)' : '금액(원)') + '</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="amt" value="' + r.amt + '"></div>'
+      + '<div class="row">' + (inc ? '<div><label>건수</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="cnt" value="' + (r.unclear && !r.cnt ? '' : r.cnt) + '"></div>' : '')
+      + '<div><label>' + (inc ? '배달료(원)' : '금액(원)') + '</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="amt" value="' + (r.unclear && !r.amt ? '' : r.amt) + '"></div>'
       + (inc ? '<div><label>미션(원)</label><input type="number" inputmode="numeric" data-i="' + i + '" data-f="promo" value="' + r.promo + '"></div>' : '') + '</div></li>';
   }).join('');
   const unk = vItems.filter(r => !r.cat).length;
   $('#vSave').disabled = !vItems.some(r => r.amt || r.promo);
   vMode('done');
-  $('#vMsg').textContent = !vItems.length ? '알아듣지 못했어요. 글을 고친 뒤 ‘다시 나누기’를 누르거나, 다시 말해 주세요.' : unk ? '어디에 넣을지 못 알아들은 줄이 ' + unk + '개 있어요. 골라 주세요.' : '맞는지 보고 저장하세요.';
+  $('#vMsg').textContent = !vItems.length ? '알아듣지 못했어요. 글을 고친 뒤 ‘다시 나누기’를 누르거나, 다시 말해 주세요.' : vItems.some(r => r.unclear) ? '숫자를 정확히 못 알아들었어요. 빈 칸에 직접 적거나, 누른 채로 ‘쿠팡 6건 6만 4천 원’처럼 다시 말해 주세요.' : unk ? '어디에 넣을지 못 알아들은 줄이 ' + unk + '개 있어요. 골라 주세요.' : '맞는지 보고 저장하세요.';
 }
 function parseVoiceText() { vItems = (GolmokRules.parseVoice($('#vText').value, today()) || []).map(r => ({ ...r })); paintVoice(); }
 window.onVoice = txt => {
@@ -835,6 +835,7 @@ function holdStart(e, el) {
   $('#voiceTip').hidden = true;
   e.preventDefault(); if (vHolding) return;
   if (!(NATIVE && typeof Android.voiceHold === 'function')) { vMode('done', '이 기기는 음성 인식을 못 불러와요. 아래 칸에 적고 ‘다시 나누기’를 눌러 주세요.'); return; }
+  vItems = []; $('#vRows').innerHTML = ''; $('#vSave').disabled = true; // 앞에서 말한 결과는 지우고 새로 듣는다
   vHolding = true; vLevelRun(); $('#vHold').classList.add('on'); $('#vHold span').textContent = '듣는 중… 손을 떼면 끝';
   $('#vText').value = ''; vMode('listen', '말을 다 하면 손을 떼세요.\n예시) 배민 10건 15000원 미션 20000원'); $('#vTextBlk').hidden = true;
   try { (el || $('#vHold')).setPointerCapture(e.pointerId); } catch (x) { }
@@ -872,7 +873,7 @@ $('#voiceSheet').onclick = e => { if (e.target === $('#voiceSheet')) $('#voiceSh
 $('#vRows').oninput = $('#vRows').onchange = e => {
   const t = e.target, r = vItems[Number(t.dataset.i)]; if (!r) return;
   if (t.dataset.f === 'cat') { const v = t.value; r.type = v.startsWith('c:') ? 'cost' : 'inc'; r.cat = v.slice(2); if (e.type === 'change') paintVoice(); }
-  else r[t.dataset.f] = t.dataset.f === 'day' ? t.value : (Number(t.value) || 0);
+  else { r[t.dataset.f] = t.dataset.f === 'day' ? t.value : (Number(t.value) || 0); $('#vSave').disabled = !vItems.some(x => x.amt || x.promo); }
 };
 $('#vSave').onclick = once(async () => {
   const ok = vItems.filter(r => r.amt || r.promo);
@@ -2567,6 +2568,7 @@ $('#shopCats').onclick = e => { const b = e.target.closest('button'); if (!b) re
 
 /* ---------- 새 화면: 홈 · 운행 중 막대 · 운행 마침 리포트 ---------- */
 document.body.appendChild($('#addSheet')); // 정산 탭 밖(홈·리포트)에서도 열리게
+document.body.appendChild($('#voiceSheet')); // 말하기 창도 홈에서 보이게 (수입 넣기 창 뒤에 붙여 위에 뜨게)
 // 열 때마다 날짜를 오늘(또는 고른 날)로 맞춘다. 앱을 켜 둔 채 날이 바뀌면 어제로 저장되던 것을 막는다
 const openAdd = k => { $('#iDate').value = typeof k === 'string' && k ? k : today(); $('#addSheet').classList.add('show'); };
 async function renderHome() {
