@@ -611,13 +611,14 @@ const BB_MAX_EVENTS = 3; // 하루에 영상을 가져올 위험 순간 (사고 
 const BB_DAYS = 7; // 이보다 오래된 것은 블랙박스가 덮어썼다고 보고 찾지 않는다
 let bbScanAt = 0, bbFailAt = 0;
 async function bbPending() { return GolmokHazard.pendingClips(await range('bumps', dayStart(today()) - (BB_DAYS - 1) * 864e5), dayKey, BB_MAX_EVENTS); }
+let bbLook = false; // 기록을 막 끝내고 블랙박스를 찾는 동안. 아직 해 보지도 않고 '못 가져왔어요'라고 하지 않게
 let bbMsg = '', bbOffer = null; // bbOffer: 아직 연결한 적 없는 블랙박스가 옆에 보일 때 { k, n, joined }
 function bbSay(t) { bbMsg = t || ''; const el = $('#bbProg'); el.textContent = bbMsg; el.hidden = !t; paintBbLine().catch(() => { }); }
 /* 오늘 화면의 블랙박스 한 줄. 할 말이 있을 때만 보이고, 누르면 블랙박스 화면으로 간다 */
 async function paintBbLine() {
   let t = bbMsg;
   if (!t && bbOffer && !bbKnown()) t = GolmokHazard.offerLine(bbOffer.k, bbOffer.n, today()) + ' 눌러서 한 번만 연결해 주세요.';
-  if (!t && !S.rec && bbKnown()) { const n = (await bbPending()).length; if (n) t = '위험했던 순간 영상 ' + n + '개를 아직 못 가져왔어요. 시동이 켜져 있을 때 앱을 열면 알아서 가져와요.'; }
+  if (!t && !S.rec && bbKnown()) { const n = (await bbPending()).length; if (n) t = '위험했던 순간 영상 ' + n + (bbLook ? '개를 가져오려고 블랙박스를 찾고 있어요.' : '개를 아직 못 가져왔어요. 시동이 켜져 있을 때 앱을 열면 알아서 가져와요.'); }
   if (S.rec) t = '';
   $('#nowBb').hidden = !t; $('#nowBb span').textContent = t;
 }
@@ -652,8 +653,9 @@ let bbWifiT = 0;
 window.bbWifi = () => { clearTimeout(bbWifiT); bbWifiT = setTimeout(() => bbAuto('wifi').catch(() => { }), 2500); };
 /* 기록을 끝내자마자 (시동을 끄기 전에) 시작한다. 아직 기억한 블랙박스가 없으면 둘레에 있는지만 봐 둔다 */
 async function bbAfterRide() {
+  bbLook = !!bbKnown();
   bbSay('');
-  if (bbKnown()) { bbAuto('end').catch(() => { }); return null; }
+  if (bbKnown()) { bbAuto('end').catch(() => { }).then(() => { bbLook = false; return paintBbLine(); }).catch(() => { }); return null; }
   return (await bbPending()).length ? bbNear(true) : null;
 }
 // download: 위험 순간 영상까지 받기. quiet: 앱이 알아서 하는 것 (화면을 옮기지 않음). test: true = 가상 폰 시험, 'try' = '30초만 받아 보기'
@@ -675,7 +677,7 @@ async function withBlackbox1(download, events, quiet, test) {
   let begun;
   try { const bp = ($('#bbPass') && $('#bbPass').value || '').trim(); begun = await bbJob(quiet ? 'beginQuiet' : 'begin', bp); }
   catch (e) { begun = { ok: false, steps: [{ id: 'connect', title: '연결', ok: false, detail: '연결을 시작하지 못했어요.' }], files: [], raw: '' }; }
-  bbSay('');
+  if (!quiet || !begun.ok || !download) bbSay(''); // 알아서 받는 중이면 '가져오는 중' 줄을 지우지 않고 받은 양으로 이어 간다
   if (begun.ok) bbAutoSkew = typeof begun.camSkewMs === 'number' ? begun.camSkewMs : null;
   bbLast = begun.ok ? 'ok' : 'bad';
   showBbSteps(begun);
@@ -686,7 +688,7 @@ async function withBlackbox1(download, events, quiet, test) {
       if (!test) bbSay(download ? '블랙박스에 붙지 못했어요. 시동이나 블랙박스 전원이 켜져 있는지 봐 주세요. 못 가져온 영상 ' + events.length + '개는 다음에 알아서 가져와요.' : '블랙박스에 붙지 못했어요. 시동이나 블랙박스 전원이 켜져 있는지 봐 주세요.');
       return begun;
     }
-    if (!download || recNow()) return begun;
+    if (!download || recNow()) { bbSay(''); return begun; }
     if (test === 'try') return await bbTryOne(begun);
     const files = begun.files || [];
     if (test) {

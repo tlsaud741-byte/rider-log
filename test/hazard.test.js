@@ -281,6 +281,9 @@ test('못 가져온 영상은 실패 표시가 아니라 기록에서 센다 (�
   const auto = app.slice(app.indexOf('async function bbAuto('), app.indexOf('function bbOffLine('));
   const wait = auto.search(/for \(.*end && .*nstat\(\)\.rec/), give = auto.indexOf('if (bbBusy || S.rec || nstat().rec) return');
   assert.ok(wait > 0 && give > wait, '끝낸 순간에는 기다렸다가 확인해야 한다');
+  // 찾아보기도 전에 '아직 못 가져왔어요'라고 하지 않는다
+  const after = app.slice(app.indexOf('async function bbAfterRide('), app.indexOf('async function withBlackbox('));
+  assert.ok(after.indexOf('bbLook = !!bbKnown()') > 0 && after.indexOf('bbLook = !!bbKnown()') < after.indexOf("bbSay('')") && after.includes('bbLook = false'), '찾는 동안에는 찾는 중이라고 적는다');
 });
 
 test('블랙박스에 이미 없는 순간은 그만 찾고, 받을 것은 순간마다 묶는다', () => {
