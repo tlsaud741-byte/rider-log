@@ -119,7 +119,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 60, APP_BUILD = 0;
+const APP_VER = 62, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -1699,7 +1699,7 @@ async function drawBrag(d, o) {
     if (!o.plain) { try { mapOn = await paintTiles(g, view); } catch (e) { mapOn = false; } }
     strokeRoute(g, segs, view.project, !!o.hide);
     let places = [];
-    try { places = await routePlaces(segs); } catch (e) { places = []; }
+    if (!o.quick) try { places = await routePlaces(segs); } catch (e) { places = []; }
     if (places.length) drawPlaces(g, places, view.project);
     if (mapOn) drawAttrib(g);
   }
@@ -1744,6 +1744,12 @@ async function renderBrag() {
   const seq = ++bragSeq;
   try { await document.fonts.load('800 64px Pretendard'); } catch (e) { }
   const opt = { route: $('#bgRoute').checked, hide: $('#bgHide').checked, money: $('#bgMoney').checked };
+  if (!$('#bragImg').getAttribute('src')) { // 동 이름·지도를 받는 동안 빈 창으로 두지 않고, 받지 않아도 되는 그림을 먼저 보여 준다
+    const first = await drawBrag(bragD, { ...opt, plain: true, quick: true });
+    if (seq !== bragSeq) return;
+    await setBrag(first, seq);
+    if (seq !== bragSeq) return;
+  }
   let cv = await drawBrag(bragD, opt);
   if (seq !== bragSeq) return;
   let url;
@@ -1753,12 +1759,17 @@ async function renderBrag() {
     if (seq !== bragSeq) return;
     url = cv.toDataURL('image/png');
   }
-  $('#bragImg').src = url; bragB64 = url.split(',')[1];
-  bragFile = await new Promise(r => cv.toBlob(b => r(new File([b], 'golmok_' + bragK + '.png', { type: 'image/png' })), 'image/png'));
+  await setBrag(cv, seq, url);
+}
+async function setBrag(cv, seq, url = cv.toDataURL('image/png')) {
+  $('#bragWait').hidden = true; $('#bragImg').src = url; bragB64 = url.split(',')[1];
+  const file = await new Promise(r => cv.toBlob(b => r(new File([b], 'golmok_' + bragK + '.png', { type: 'image/png' })), 'image/png'));
+  if (seq === bragSeq) bragFile = file;
 }
 async function openBrag(k) {
-  bragK = k; $('#bragImg').removeAttribute('src'); $('#bragSheet').classList.add('show');
-  try { bragD = await bragData(k); if (!bragD.dist && !bragD.ms) toast('이날은 경로 기록이 없어요. 숫자만 넣어 만들었어요.'); await renderBrag(); } catch (e) { toast('이미지를 만들지 못했어요: ' + e.message); }
+  bragK = k; bragD = null; bragB64 = ''; bragFile = null; bragSeq++; // 앞서 만든 그림이 남아 공유되지 않게 비운다
+  $('#bragImg').removeAttribute('src'); $('#bragWait').hidden = false; $('#bragSheet').classList.add('show');
+  try { bragD = await bragData(k); if (!bragD.dist && !bragD.ms) toast('이날은 경로 기록이 없어요. 숫자만 넣어 만들었어요.'); await renderBrag(); } catch (e) { $('#bragWait').hidden = true; toast('이미지를 만들지 못했어요: ' + e.message); }
 }
 $('#brag1').onclick = () => openBrag(today());
 $('#brag2').onclick = () => openBrag(today());
@@ -2443,7 +2454,8 @@ async function autoBackup(why) {
     if (r.startsWith('ERR')) { if (why === 'ride') toast('자동 백업을 못 했어요: ' + r.slice(4) + '. 자료 탭에서 직접 내보내 주세요.', 6000); return; }
     localStorage.setItem('autoBk', String(now));
     paintBkLast();
-    toast(last ? '자동 백업했어요 (다운로드/라이더월렛).' : '지금까지 모든 기록을 휴대폰 다운로드/라이더월렛 폴더에 백업했어요.', 4500);
+    // 운행 끝날 때마다의 백업은 조용히 한다(창을 가려서). 마지막 시각은 자료 탭에 보인다. 처음 한 번과 실패만 알린다
+    if (!last) toast('지금까지 모든 기록을 휴대폰 다운로드/라이더월렛 폴더에 백업했어요.', 4500);
   } catch (e) { if (why === 'ride') toast('자동 백업을 못 했어요: ' + e.message, 6000); }
   finally { autoBkBusy = false; }
 }
