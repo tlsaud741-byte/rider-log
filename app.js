@@ -1069,7 +1069,7 @@ async function paintDay(el, k) {
   const seq = el._seq = (el._seq || 0) + 1, trips = await dayRange('trips', k), top = el.querySelector('.dTop'), rest = el.querySelector('.dRest');
   if (el._seq !== seq) return;
   el._k = k; el.classList.toggle('none', !trips.length);
-  paintClips(el.querySelector('.dVid'), c => dayKey(c.at) === k).catch(() => { });
+  paintClips(el.querySelector('.dVid'), c => dayKey(c.at) === k, true).catch(() => { });
   if (!trips.length) { el._key = ''; top.innerHTML = ''; rest.innerHTML = '<p class="mut">이 날은 기록한 길이 없어요.</p>'; return; }
   let ms = 0, dist = 0; for (const t of trips) { ms += rideMs(t); dist += S.rec && t.id === S.trip ? S.dist : t.dist || 0; }
   const o = sumUp(rowsOn(k)), h = ms / 36e5, q = spotQ && spotQ.k === k ? spotQ.list[spotQ.i] : null;
@@ -1195,13 +1195,13 @@ async function loadClips() {
 }
 const clipName = c => c.ev ? { crash: '사고 의심', brake: '급제동', swerve: '급핸들', bump: '충격' }[hzKind(c.ev)] : '블랙박스 영상';
 const clipHas = c => (c.s & (clipMask() ? 2 : 1)) > 0;
-const clipRow = c => '<div class="clip" data-d="' + esc(c.d) + '" data-n="' + esc(c.n) + '"><button type="button" class="cvw" data-c="play" aria-label="' + clipName(c) + ' 영상 보기"><img alt="" src="' + esc(clipUrl(c, 'shot')) + '" onerror="this.remove()">' + IC('play') + '</button><span><b>' + clipName(c) + '</b><small>' + mdTxt(dayKey(c.at)) + ' ' + tstr(c.at) + c.half + '</small></span><button type="button" class="lnk' + (clipHas(c) ? ' did' : '') + '" data-c="save">' + (clipHas(c) ? '저장됨' : '저장') + '</button><button type="button" class="lnk" data-c="share">보내기</button></div>';
+const clipRow = (c, day) => '<div class="clip" data-d="' + esc(c.d) + '" data-n="' + esc(c.n) + '"><button type="button" class="cvw" data-c="play" aria-label="' + clipName(c) + ' 영상 보기"><img alt="" src="' + esc(clipUrl(c, 'shot')) + '" onerror="this.remove()">' + IC('play') + '</button><span><b>' + clipName(c) + '</b><small>' + (day ? '' : mdTxt(dayKey(c.at)) + ' ') + tstr(c.at) + c.half + '</small></span><button type="button" class="lnk' + (clipHas(c) ? ' did' : '') + '" data-c="save">' + (clipHas(c) ? '저장됨' : '저장') + '</button><button type="button" class="lnk" data-c="share">보내기</button></div>';
 /* 상자 안의 영상 줄을 다시 그린다. 보고 있는 영상이 끊기지 않게, 같은 영상들이면 '저장됨' 표시만 바꾼다 */
-async function paintClips(box, pick) {
+async function paintClips(box, pick, day) {
   if (!NATIVE) return;
   await loadClips();
   const l = CLIPS.filter(pick), key = l.map(c => clipId(c) + c.at + c.half).join();
-  if (box._k !== key) { box._k = key; box.innerHTML = l.map(clipRow).join(''); return; }
+  if (box._k !== key) { box._k = key; box.innerHTML = l.map(c => clipRow(c, day)).join(''); return; }
   box.querySelectorAll('.clip').forEach((e, i) => { const b = e.querySelector('[data-c=save]'), on = clipHas(l[i]); b.classList.toggle('did', on); b.textContent = on ? '저장됨' : '저장'; });
 }
 async function paintVid() {

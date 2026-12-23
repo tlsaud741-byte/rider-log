@@ -126,13 +126,13 @@ start; sleep 5; tap 'nav [data-t=inc]' 3; is "$([ "$(has "$(U see '#outFile')" y
 tap '#outFile' 2; tap '#exDrive' 7; shot 13d-send; is "$(chooser)" "자료 보내기 = 보낼 앱 고르는 창"; adb shell input keyevent KEYCODE_BACK; sleep 2
 ZM=$(adb shell "ls -t $DL/golmok_*.zip" 2>/dev/null | head -1 | tr -d '\r'); ZL=$(zipin "$ZM"); is "$(echo "$ZL" | grep -q points && ! echo "$ZL" | grep -qiE 'income|수입' && echo 1 || echo 0)" "보내는 파일에 길은 있고 번 돈은 없음" "$ZM: $ZL"
 tap '#outVid' 3; shot 13e-vid; is "$([ "$(U text '#vidN')" = 1 ] && [ "$(U eval "(e=>e&&e.naturalWidth>0?1:0)(document.querySelector('.vLs .clip img'))")" = 1 ] && echo 1 || echo 0)" "가져온 영상이 장면 그림과 함께 보임" "$(U text '#vidBox')"
-tap '.vLs .cvw' 5; shot 13f-play; V=$(U eval "(v=>v?v.videoWidth+' '+v.currentTime.toFixed(1)+' '+v.readyState:'없음')(document.querySelector('.clipV video'))"); is "$(echo "$V" | awk '{print ($1==640 && $2>0.5)?1:0}')" "영상을 누르면 그 자리에서 나옴 ($V)"
+tap '.vLs .cvw' 5; shot 13f-play; V=$(U eval "(v=>v?v.videoWidth+' '+v.currentTime.toFixed(1)+' '+v.readyState:'없음')(document.querySelector('.clipV video'))" | tr -d '"'); is "$(echo "$V" | awk '{print ($1==640 && $2>0.5)?1:0}')" "영상을 누르면 그 자리에서 나옴 ($V)"
 tap '.vLs [data-c=save]' 4; M=$(adb shell "content query --uri content://media/external/video/media --projection _display_name:relative_path:is_pending:_size" 2>/dev/null | grep "$CN" | tr -d '\r'); shot 13g-saved
 is "$(echo "$M" | grep -q "relative_path=Movies/라이더월렛/, is_pending=0, _size=$CB" && [ "$(U text '.vLs [data-c=save]')" = 저장됨 ] && echo 1 || echo 0)" "영상 저장 = 갤러리(라이더월렛)에 그대로 들어감" "$M / $CB / $(U text '.vLs [data-c=save]')"
 tap '.vLs [data-c=share]' 4; shot 13h-share; is "$(chooser)" "영상 보내기 = 보낼 앱 고르는 창"; adb shell input keyevent KEYCODE_BACK; sleep 2
 [ "$(U eval "document.querySelector('.clipV')?1:0")" = 1 ] || tap '.vLs .cvw' 3; tap '.clipV [data-c=del]' 2; tap '#askYes' 3; is "$(adb shell "ls $CP/$CN" >/dev/null 2>&1; [ $? != 0 ] && adb shell "content query --uri content://media/external/video/media --projection _display_name" | grep -q "$CN" && echo 1 || echo 0)" "지우기 = 앱 안의 영상만 지워지고 갤러리 것은 남음"
 tap '#outFile' 2; tap '#exMake' 6; shot 13i-saved; ZM=$(adb shell "ls -t $DL/golmok_*.zip" 2>/dev/null | head -1 | tr -d '\r'); ZL=$(zipin "$ZM"); is "$([ "$(has "$(U text '#exMsg')" 저장했어요)" = 1 ] && echo "$ZL" | grep -q points && echo 1 || echo 0)" "자료를 폰에 저장함" "$(U text '#exMsg') $ZM: $ZL"; echo "(저장한 파일: $ZM: $ZL)" >> "$LOG"
-adb shell am force-stop $PKG; sleep 1
+adb shell am force-stop $PKG; sleep 1; start; sleep 12
 
 # 옛 앱 기록 불러오기: 버튼을 누르면 사진 창이 아니라 휴대폰 '파일' 창(다운로드)이 열려야 한다 (v37 실폰 버그)
 start --ez zipPickTest true; sleep 6
