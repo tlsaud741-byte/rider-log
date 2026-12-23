@@ -485,7 +485,7 @@ main,#onb{word-break:keep-all;overflow-wrap:anywhere}
 #recBtn{width:min(62vw,232px);margin:0;overflow:visible}
 .orbIn{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;text-shadow:0 0 14px #090B13,0 0 14px #090B13,0 0 7px #090B13,0 0 4px #090B13}
 .orbIn b{display:block;color:var(--ink);font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
-.oRun{display:none}#recBtn.on .oRun{display:block}#recBtn.on .oGo{display:none}
+.oRun{display:none;padding:26px 30px;margin:0 -30px;background:radial-gradient(closest-side,rgba(9,11,19,.94) 45%,rgba(9,11,19,0))}#recBtn::after{inset:2%!important;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 9px),#000 calc(100% - 8px));mask:radial-gradient(farthest-side,transparent calc(100% - 9px),#000 calc(100% - 8px))}#recBtn.on .oRun{display:block}#recBtn.on .oGo{display:none}
 .oRun b{font-size:40px;letter-spacing:-.05em}.oRun em{font-style:normal;font-size:18px;font-weight:700;color:var(--ink)}.oRun i{font-style:normal}
 .recSay{text-align:center;margin-top:2px}.recSay b{display:block;font-size:17px}.recSay span{color:var(--mut);font-size:14px;min-height:21px;display:block}
 .recStage.again{flex-direction:row;gap:14px;padding:6px 0}
@@ -943,7 +943,7 @@ main{max-width:1040px}
    <dt>어디에</dt><dd>이 폰 안에만. 아래 ‘선택’을 켜면 서버에도 보내요</dd>
    <dt>언제까지</dt><dd>직접 지울 때까지. 동의는 설정에서 언제든 거둘 수 있어요</dd>
   </dl>
-  <label class="ck"><input type="checkbox" id="onbLive"><span><b>도로 자료로도 보낼게요 (선택)</b><small>달리는 동안 1분마다 위치·충격·정차 기록을 라이더월렛 서버(일본 도쿄의 오라클 클라우드, 국외 이전)로 보내고 2년 보관해요. 이름·전화번호 대신 무작위 기기 번호만 붙어요. 수입·사진·메모는 보내지 않아요. 안 켜도 앱은 똑같이 써요.</small></span></label>
+  <label class="ck"><input type="checkbox" id="onbLive"><span><b>달린 기록을 라이더월렛 서버로도 보낼게요 (선택)</b><small>달리는 동안 1분마다 위치·충격·정차 기록을 라이더월렛 서버(일본 도쿄의 오라클 클라우드, 국외 이전)로 보내고 2년 보관해요. 이름·전화번호 대신 무작위 기기 번호만 붙어요. 수입·사진·메모는 보내지 않아요. 안 켜도 앱은 똑같이 써요.</small></span></label>
  </div>
  <div class="bt"><button class="pri full" id="onbYes" type="button">위치 사용에 동의하고 시작</button>
  <p class="lk"><button type="button" id="onbX">나중에 할게요</button><a href="https://tlsaud741-byte.github.io/rider-log/privacy.html#loc" target="_blank" rel="noopener">개인정보 처리방침</a></p></div>

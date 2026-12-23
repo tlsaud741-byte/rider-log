@@ -11,7 +11,7 @@ function money(rows = [], now = '2026-12-22') {
   let id = 0; const db = new Map(), says = [];
   for (const r of rows) db.set(++id, { ...r, id });
   const env = {
-    today: () => now, dayStart: k => Date.parse(k + 'T06:00:00+09:00'), won: n => Math.round(n).toLocaleString('ko-KR'), localStorage: { getItem: () => null }, D: () => ({ tax: 3.3, ins: 1, fee: 0 }),
+    today: () => now, pad: n => String(n).padStart(2, '0'), dayStart: k => Date.parse(k + 'T06:00:00+09:00'), won: n => Math.round(n).toLocaleString('ko-KR'), localStorage: { getItem: () => null }, D: () => ({ tax: 3.3, ins: 1, fee: 0 }),
     dayOf: r => r.day, isCost: r => r.kind === 'cost', rowAmt: r => (r.amt || 0) + (r.promo || 0), fail: false,
     range: async () => [...db.values()].map(r => ({ ...r })),
     swapRows: async (_, ids, add) => { if (env.fail) throw new Error('꽉 참'); await new Promise(r => setTimeout(r, 2)); for (const i of ids) db.delete(i); for (const r of add) { const k = r.id ?? ++id; db.set(k, { ...r, id: k }); } },
@@ -19,8 +19,8 @@ function money(rows = [], now = '2026-12-22') {
   };
   const src = 'let INC = {};' + grab(/const PLATS = .*;\n/) + grab(/const mdTxt = .*;\n/) + grab(/const tOf = .*;\n/) + grab(/async function loadMoney\(\) .*\n/) + grab(/const rowsOn = .*;\n/) + grab(/function stlDed\(g\) .*\n/) + grab(/function sumUp\(rows\) \{[\s\S]*?\n\}/)
     + grab(/async function putMoney\([\s\S]*?\n\}/) + ';' + grab(/async function moneyBack\(.*\n/) + grab(/const snapOf = .*;\n/) + grab(/let mQ = .*;\n/) + grab(/const moneyJob = .*;\n/) + grab(/async function moneyChanged\(\) .*\n/)
-    + 'const mDraft = {};' + grab(/const eul = .*;\n/) + grab(/const undoAct = .*;\n/) + grab(/const myApps = .*;\n/) + grab(/async function putVoice\([\s\S]*?\n\}/) + ';' + grab(/function takeVoice\([\s\S]*?\n\}/)
-    + ';return { putMoney, moneyJob, moneyBack, snapOf, loadMoney, rowsOn, sumUp, takeVoice, mDraft, idle: () => mQ };';
+    + 'const mDraft = {};' + grab(/const eul = .*;\n/) + grab(/const undoAct = .*;\n/) + grab(/const kOf = .*;\n/) + grab(/const kDate = .*;\n/) + grab(/const kAdd = .*;\n/) + grab(/const usedApps = .*;\n/) + grab(/const myApps = .*;\n/) + grab(/async function putVoice\([\s\S]*?\n\}/) + ';' + grab(/function takeVoice\([\s\S]*?\n\}/)
+    + ';return { putMoney, moneyJob, moneyBack, snapOf, loadMoney, rowsOn, sumUp, takeVoice, myApps, mDraft, idle: () => mQ };';
   const names = Object.keys(env).filter(n => n !== 'fail');
   return { ...new Function(...names, src)(...names.map(n => env[n])), env, db, says, sum: () => [...db.values()].reduce((a, r) => a + (r.amt || 0) + (r.promo || 0), 0) };
 }
@@ -37,6 +37,11 @@ test('같은 앱 금액을 몇 번 고쳐도 한 줄이고, 나눠 적은 것은
   assert.deepEqual(m.rowsOn('2026-12-22', 'i:배민').map(r => r.amt).sort(), [10000, 20000]); assert.equal(m.sum(), 35000);
   await m.moneyJob(() => m.putMoney('2026-12-22', 'inc', '쿠팡이츠', { amt: 0 })); // 0 으로 지우면 줄도 없어진다
   assert.equal(m.rowsOn('2026-12-22', 'i:쿠팡이츠').length, 0);
+});
+
+test('쓰는 앱은 적은 기록을 보고 앱이 알아서 고른다', async () => {
+  const m = money([inc(5000, { plat: '요기요', day: '2026-12-20' }), inc(5000, { plat: '땡겨요', day: '2026-10-01' }), inc(3000, { kind: 'cost', plat: '기타', day: '2026-12-21' })]); await m.loadMoney();
+  assert.deepEqual(m.myApps(), ['배민', '쿠팡이츠', '요기요']);
 });
 
 test('저장이 실패하면 알려 주고, 다음 저장은 다시 된다', async () => {

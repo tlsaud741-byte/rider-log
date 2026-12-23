@@ -267,7 +267,7 @@ function paintRecSay() {
     a = '끝낼 때는 공을 길게 누르세요';
     b = !S.gpsOk ? '위치를 찾는 중이에요' : g > 0 ? (left > 0 ? '오늘 목표까지 ' + kmS(left) + 'km' : '오늘 목표 ' + kmS(g) + 'km를 채웠어요')
       : NATIVE ? '화면을 꺼도 계속 기록해요' : '화면이 꺼지면 기록이 멈춰요';
-  } else if (again) { a = '다시 시작'; b = '더 달리면 오늘 기록에 이어져요'; }
+  } else if (again) { a = '다시 시작'; b = '저장했어요. 더 달리면 이어서 기록해요'; }
   $('.recStage').classList.toggle('again', again);
   for (const [q, t] of [['#recHint', a], ['#recSub', b]]) if ($(q).textContent !== t) $(q).textContent = t;
 }
@@ -343,7 +343,6 @@ async function stopNativeRec() {
   await put('trips', { ...(tr || { t: S.t0 }), id: S.trip, end: Date.now(), dist: Math.round(st.dist || S.dist || 0), src: 'android', ...skew, ...(S.pauses.length ? { pauses: S.pauses } : {}) });
   localStorage.removeItem('openTrip');
   setRecFace(false);
-  toast('저장했어요. ' + ((st.dist || 0) / 1000).toFixed(1) + 'km');
   setTimeout(() => autoBackup('ride').catch(() => { }), 3000);
   doorScanRecent(16 * 3600000).then(paintDoorCard).catch(() => { });
   const bb = bbAfterRide().catch(() => null); // 시동을 끄기 전이 가장 좋은 때라 화면보다 먼저
@@ -388,7 +387,6 @@ async function stopRec() {
   await put('trips', { ...tr0, id: S.trip, t: S.t0, end: Date.now(), dist: Math.round(S.dist), ...skew, ...pz });
   localStorage.removeItem('openTrip'); wakeOff();
   setRecFace(false);
-  toast('저장했어요. ' + (S.dist / 1000).toFixed(1) + 'km');
   doorScanRecent(16 * 3600000).then(paintDoorCard).catch(() => { });
   show('home');
   await askSpots().catch(() => { });
@@ -825,8 +823,9 @@ function sumUp(rows) {
   return o;
 }
 const netTxt = o => [o.g ? '번 돈 ' + won(o.g) : '', o.ded.sum ? '세금·보험 ' + won(o.ded.sum) : '', o.cost ? '쓴 돈 ' + won(o.cost) : ''].filter(Boolean).join(' − ');
-/* 내가 쓰는 앱(설정에서 고름). 그날 적은 다른 앱이 있으면 그것도 보여 준다 */
-const myApps = () => { try { const a = JSON.parse(localStorage.getItem('apps')); if (Array.isArray(a) && a.length) return PLATS.filter(p => a.includes(p)); } catch (e) { } return ['배민', '쿠팡이츠']; };
+/* 내가 쓰는 앱. 설정에서 고르지 않았으면 배민·쿠팡이츠와 지난 30일에 돈을 적은 앱. 그날 적은 다른 앱이 있으면 그것도 보여 준다 */
+const usedApps = () => { const from = kAdd(today(), -30), u = new Set(['배민', '쿠팡이츠']); for (const k in INC) if (k > from) for (const r of INC[k]) if (!isCost(r)) u.add(r.plat); return PLATS.filter(p => u.has(p)); };
+const myApps = () => { try { const a = JSON.parse(localStorage.getItem('apps')); if (Array.isArray(a) && a.length) return PLATS.filter(p => a.includes(p)); } catch (e) { } return usedApps(); };
 const appsOn = k => [...new Set([...myApps(), ...rowsOn(k).filter(r => !isCost(r)).map(r => r.plat)])];
 /* 그날 그 앱(또는 쓴 돈 항목)을 한 줄로 바꿔 적는다. 여러 번 나눠 적었던 것은 합친 줄의 parts 에 그대로 남긴다. 모두 0 이면 지운다 */
 async function putMoney(k, kind, plat, v) {
@@ -1019,7 +1018,7 @@ $('#shotFile').onchange = async () => {
       results.push(await GolmokShot.readParse(files[i], m => { if (m.status === 'recognizing text') vSay(at(i) + ' ' + Math.round(m.progress * 100) + '%'); }));
     }
   } catch (err) { vSay('글자를 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.'); return; }
-  const b = GolmokShot.build(results), rows = b.rows.map(r => r.dayKnown === false ? { ...r, day: vDay || r.day } : r).filter(r => (r.amt || r.promo) && r.day <= today());
+  const b = GolmokShot.build(results), rows = b.rows.map(r => r.dayKnown === false ? { ...r, day: vDay || shownDay() } : r).filter(r => (r.amt || r.promo) && r.day <= today());
   if (!rows.length) { vSay('배민·쿠팡 수입 화면을 찾지 못했어요. 화면 전체가 나오게 다시 캡처하거나, 위에서 앱을 눌러 직접 적어 주세요.'); return; }
   moneyJob(async () => {
     const snaps = [];
