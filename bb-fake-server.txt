@@ -1,0 +1,56 @@
+T0 1798056549000
+fake ait on 18081
+fake novatek on 18082
+fake hisi on 18083
+fake yizhi on 18084
+fake amba on 18085
+fake blackvue on 18086
+fake amba7878 on 18087 18088
+ait GET /cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from=16
+ait GET /cgi-bin/Config.cgi?action=dir&property=Event&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=GSR&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Video&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=DCIM&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Photo&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=get&property=Camera.Preview.MJPEG.TimeStamp.*
+ait GET /cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from=16
+ait GET /cgi-bin/Config.cgi?action=dir&property=Event&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=GSR&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Video&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=DCIM&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Photo&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=get&property=Camera.Preview.MJPEG.TimeStamp.*
+ait GET /SD/DCIM/F/REC_261224-042839-009704F.TS
+SENT ait 1024 of 71518020
+ait GET /SD/DCIM/F/REC_261224-042839-009704F.TS
+SENT ait 262144 of 71518020
+ait GET /SD/DCIM/F/REC_261224-042839-009704F.TS
+SENT ait 262144 of 71518020
+ait GET /SD/DCIM/F/REC_261224-042839-009704F.TS
+SENT ait 262144 of 71518020
+ait GET /SD/DCIM/F/REC_261224-042839-009704F.TS
+SENT ait 262144 of 71518020
+ait GET /SD/DCIM/F/REC_261224-042839-009704F.TS
+SENT ait 14709308 of 71518020
+ait GET /cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Normal&format=all&count=16&from=16
+ait GET /cgi-bin/Config.cgi?action=dir&property=Event&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=GSR&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Video&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=DCIM&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=dir&property=Photo&format=all&count=16&from=0
+ait GET /cgi-bin/Config.cgi?action=get&property=Camera.Preview.MJPEG.TimeStamp.*
+ait GET /SD/DCIM/F/REC_261224-045839-009714F.TS
+SENT ait 1024 of 71518020
+ait GET /SD/DCIM/F/REC_261224-045839-009714F.TS
+SENT ait 262144 of 71518020
+ait GET /SD/DCIM/F/REC_261224-045839-009714F.TS
+SENT ait 262144 of 71518020
+ait GET /SD/DCIM/F/REC_261224-045839-009714F.TS
+SENT ait 262144 of 71518020
+ait GET /SD/DCIM/F/REC_261224-045839-009714F.TS
+SENT ait 262144 of 71518020
+ait GET /SD/DCIM/F/REC_261224-045839-009714F.TS
+SENT ait 14668324 of 71518020
