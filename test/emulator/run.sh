@@ -79,12 +79,21 @@ tapf 0.10 0.925 "홈" 2
 # 기록 시작 (모든 출시 전 필수): 운행 탭에서 REC 를 눌러 기록이 시작돼야 한다
 tapf 0.5 0.925 "운행 탭" 3; shot 07-rec
 REC=$(python3 test/emulator/find_rec.py "$OUT/07-rec.png")
-if [ -n "$REC" ]; then adb shell input tap $REC; echo "(REC 누름: $REC)" >> "$LOG"; else tapf 0.5 0.40 "REC(추정)" 1; fi # 점 공(v23) 가운데는 화면 높이의 약 0.40
+if [ -n "$REC" ]; then adb shell input tap $REC; echo "(REC 누름: $REC)" >> "$LOG"; else tapf 0.5 0.40 "REC(추정)" 1; REC="540 960"; fi # 점 공(v23) 가운데는 화면 높이의 약 0.40
 sleep 8; shot 08-rec-on
 if adb shell dumpsys activity services $PKG 2>/dev/null | grep -q "RecService"; then ok "REC 누르면 기록 서비스가 뜸"; else bad "REC 눌러도 기록 서비스가 안 뜸 (시작 실패?)"; fi
 if adb logcat -d 2>/dev/null | grep -iE "before initialization|시작 실패|is not defined" | grep -qiE "chromium|console"; then bad "앱 화면 코드 오류(초기화 전 접근 등)"; else ok "앱 화면 코드 오류 없음"; fi
 tapf 0.10 0.925 "홈(기록 중)" 3; shot 09-home-rec
 tapf 0.70 0.925 "지도(기록 중)" 5; shot 10-map-rec
+# 운행 끝내기(v62): REC 를 길게 눌러 끝내고, '운행 마침' 창 → 기록 이미지까지 본다
+tapf 0.5 0.925 "운행 탭" 3
+if [ -n "$REC" ]; then
+  adb shell input swipe $REC $REC 1500; sleep 6; shot 10b-ride-end
+  sleep 8; shot 10c-ride-end-later
+  tapf 0.72 0.895 "기록 이미지" 1; shot 10d-brag-first
+  sleep 12; shot 10e-brag-done
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+fi
 tapf 0.90 0.925 "전체" 2
 tapf 0.5 0.645 "앱 정보 줄" 2; shot 11-app-info
 tapf 0.5 0.69 "(여유)" 1; shot 11b-more
