@@ -1,0 +1,52 @@
+Wifi is enabled
+Wifi scanning is always available
+==== ClientModeManager instance: ConcreteClientModeManager{id=20382 iface=wlan0 role=ROLE_CLIENT_PRIMARY} ====
+Wifi is connected to "AndroidWifi"
+WifiInfo: SSID: "AndroidWifi", BSSID: 02:15:b2:00:00:01, MAC: 02:15:b2:00:00:00, IP: /10.0.2.16, Security type: 0, Supplicant state: COMPLETED, Wi-Fi standard: 1, RSSI: -50, Link speed: 6Mbps, Tx Link speed: 6Mbps, Max Supported Tx Link speed: 54Mbps, Rx Link speed: 2Mbps, Max Supported Rx Link speed: 54Mbps, Frequency: 2437MHz, Net ID: 0, Metered hint: false, score: 60, isUsable: true, CarrierMerged: false, SubscriptionId: -1, IsPrimary: 1, Trusted: true, Restricted: false, Ephemeral: false, OEM paid: false, OEM private: false, OSU AP: false, FQDN: <none>, Provider friendly name: <none>, Requesting package name: <none>"AndroidWifi"openMLO Information: , Is TID-To-Link negotiation supported by the AP: false, AP MLD Address: <none>, AP MLO Link Id: <none>, AP MLO Affiliated links: <none>
+    inet 10.0.2.16/24 brd 10.0.2.255 scope global wlan0
+    inet6 fec0::f434:4f77:b780:b86/64 scope site temporary dynamic 
+    inet6 fec0::9ccd:9aca:22a6:5cd2/64 scope site dynamic mngtmpaddr stable-privacy 
+    inet6 fe80::55f:49d7:d7e3:3158/64 scope link stable-privacy 
+first: joined=true (4초) gw=10.0.2.2 picked=ait files=21 tried=[ait: 맞음]
+tapped AndroidWifi
+tapped Connect
+ait: gw=10.0.2.2 picked=ait files=21 tried=[ait: 맞음]
+novatek: gw=10.0.2.2 picked=novatek files=3 tried=[ait: 대답 없음 (SocketTimeoutException: failed to connect to /192.72.1.1 (port 80) from /10.0.2.16 (), novatek: 맞음]
+novatek state: STATE novatek rec=1 mode=0
+hisi: gw=10.0.2.2 picked=hisi files=3 tried=[novatek: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.1.254 (port 80) from /10.0.2.1), ait: 대답 없음 (SocketTimeoutException: failed to connect to /192.72.1.1 (port 80) from /10.0.2.16 (), hisi: 맞음]
+hisi state: STATE hisi rec=1
+yizhi: gw=10.0.2.2 picked=yizhi files=2 tried=[hisi: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.0.1 (port 80) from /10.0.2.16 ), ait: 대답 없음 (SocketTimeoutException: failed to connect to /192.72.1.1 (port 80) from /10.0.2.16 (), novatek: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.1.254 (port 80) from /10.0.2.1), hisi254: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.1.254 (port 80) from /10.0.2.1), yizhi: 맞음]
+amba: gw=10.0.2.2 picked=amba files=2 tried=[yizhi: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.169.1 (port 80) from /10.0.2.1), ait: 대답 없음 (SocketTimeoutException: failed to connect to /192.72.1.1 (port 80) from /10.0.2.16 (), novatek: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.1.254 (port 80) from /10.0.2.1), hisi: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.0.1 (port 80) from /10.0.2.16 ), hisi254: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.1.254 (port 80) from /10.0.2.1), blackvue: 대답 없음 (SocketTimeoutException: failed to connect to /10.99.77.1 (port 80) from /10.0.2.16 (), amba7878: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.42.1 (port 7878) from /10.0.2.), amba: 맞음]
+blackvue: gw=10.0.2.2 picked=blackvue files=3 tried=[amba: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.42.1 (port 80) from /10.0.2.16), ait: 대답 없음 (SocketTimeoutException: failed to connect to /192.72.1.1 (port 80) from /10.0.2.16 (), novatek: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.1.254 (port 80) from /10.0.2.1), hisi: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.0.1 (port 80) from /10.0.2.16 ), hisi254: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.1.254 (port 80) from /10.0.2.1), yizhi: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.169.1 (port 80) from /10.0.2.1), blackvue: 맞음]
+amba7878: gw=10.0.2.2 picked=amba7878 files=3 tried=[blackvue: 대답 없음 (SocketTimeoutException: failed to connect to /10.99.77.1 (port 80) from /10.0.2.16 (), ait: 대답 없음 (SocketTimeoutException: failed to connect to /192.72.1.1 (port 80) from /10.0.2.16 (), novatek: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.1.254 (port 80) from /10.0.2.1), hisi: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.0.1 (port 80) from /10.0.2.16 ), hisi254: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.1.254 (port 80) from /10.0.2.1), yizhi: 대답 없음 (SocketTimeoutException: failed to connect to /192.168.169.1 (port 80) from /10.0.2.1), amba7878: 맞음]
+reuse: amba amba7878 blackvue hisi novatek yizhi 
+Wi-Fi is enabled
+pull novatek: trim 2026_1212_101210_003F.MP4 5000-35000 base=0 part=false got=405940 ms=634 ok=true bytes=212137  | resume ok=true [시계 200, 시계 200, /?custom=1&cmd=3001&par=0 → 200, /?custom=1&cmd=2001&par=1 → 200, 확인 200]
+pull hisi: trim 2026_1212_101010_0001.MP4 35000-60000 base=0 part=false got=405940 ms=668 ok=true bytes=175071 trim 2026_1212_101110_0002.MP4 0-5000 base=0 part=false got=405940 ms=613 ok=true bytes=39486  | resume ok=true [/cgi-bin/hisnet/workmodecmd.cgi?-cmd=start → 200, 확인 200]
+pull ait: trim EMR_261212-100530F.TS 5000-35000 base=0 part=true got=15602796 ms=2319 ok=true bytes=11408570  | resume ok=skip (녹화를 멈추지 않음)
+clock: clock cam=1798037652000 phone=1798037562613 []
+pull blackvue: trim 20261212_101010_NF.mp4 35000-60000 base=0 part=false got=405940 ms=270 ok=true bytes=175071 trim 20261212_101110_NF.mp4 0-5000 base=0 part=false got=405940 ms=585 ok=true bytes=39486  | resume ok=skip (녹화를 멈추지 않음)
+pull amba7878: trim REC_0001.MP4 35000-60000 base=0 part=false got=0 ms=631 ok=true bytes=175071 trim REC_0002.MP4 0-5000 base=0 part=false got=0 ms=589 ok=true bytes=39486  | resume ok=skip (녹화를 멈추지 않음)
+try: try dur=30152 640x360 shot=true
+total 12680
+-rw-rw---- 1 u0_a192 ext_data_rw   175071 2026-12-23 14:53 20261212_101010_NF_35s.mp4
+-rw-rw---- 1 u0_a192 ext_data_rw   212137 2026-12-23 14:53 20261212_101040_EF_5s.mp4
+-rw-rw---- 1 u0_a192 ext_data_rw    39486 2026-12-23 14:53 20261212_101110_NF_0s.mp4
+-rw-rw---- 1 u0_a192 ext_data_rw   175071 2026-12-23 14:52 2026_1212_101010_0001_35s.mp4
+-rw-rw---- 1 u0_a192 ext_data_rw   212137 2026-12-23 14:52 2026_1212_101040_0003_5s.mp4
+-rw-rw---- 1 u0_a192 ext_data_rw    39486 2026-12-23 14:52 2026_1212_101110_0002_0s.mp4
+-rw-rw---- 1 u0_a192 ext_data_rw   212137 2026-12-23 14:52 2026_1212_101210_003F_5s.mp4
+-rw-rw---- 1 u0_a192 ext_data_rw 11408570 2026-12-23 14:52 EMR_261212-100530F_5s.mp4
+-rw-rw---- 1 u0_a192 ext_data_rw   212137 2026-12-23 14:53 EVT_0001_5s.mp4
+-rw-rw---- 1 u0_a192 ext_data_rw   175071 2026-12-23 14:53 REC_0001_35s.mp4
+-rw-rw---- 1 u0_a192 ext_data_rw    39486 2026-12-23 14:53 REC_0002_0s.mp4
+total 0
+tapped AndroidWifi
+tapped Connect
+name="bssid">02:15:b2:00:00:01 name="ssid">AndroidWifi  / 처음 연결: gw=10.0.2.2 picked=ait files=21 tried=[ait: 맞음]
+seed: "seeded"
+auto open: 14초 asked=0 rows="-2430:1" near=near {"unverified":true,"phone":1798037694259,"ok":true,"joined":false,"seen":true,"quiet":true,"can":true,"dash":"","off":false} joined=false trim REC_261223-230752-009704F.TS 75442-105442 base=70766 part=true got=15757216 ms=4076 ok=true bytes=11566301
+seed: "seeded"
+off: 8초 "블랙박스가 꺼져 있어 위험했던 순간 영상 2개는 다음에 가져와요. 시동이 켜져 있을 때 앱을 열면 알아서 받고, 시동을 끄기 전에 기록을 끝내면 바로 받아요."
+wifi off: 2초 "폰 와이파이가 꺼져 있어 위험했던 순간 영상 2개를 못 가져왔어요. 시동이 켜져 있을 때 와이파이를 켜면 알아서 가져와요."
+back: 10초 "위험했던 순간 영상 1개를 이 폰에 저장했어요." rows="-2430:1 -630:1 -18000:0x"
