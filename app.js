@@ -119,7 +119,7 @@ const S = { paused: false, pausedMs: 0, pauseAt: 0, pauses: [], rec: false, trip
 const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, on: false, lastBump: 0, bump: { last: 0, holdUntil: 0, prev: null } };
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
-const APP_VER = 60, APP_BUILD = 0;
+const APP_VER = 61, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -2598,6 +2598,8 @@ function fitBig() {
   if (g && g.offsetWidth) { g.classList.remove('two'); g.classList.toggle('two', [...g.querySelectorAll('b')].some(b => b.scrollWidth > b.clientWidth + 1)); }
   $$('.stlCal').forEach(c => { if (c.offsetWidth) { c.classList.remove('tight'); c.classList.toggle('tight', [...c.querySelectorAll('strong')].some(b => b.offsetWidth > b.parentElement.clientWidth)); } });
 }
+/* 접기·펼치기·분할로 창 크기가 바뀌면 숫자 맞춤을 다시 (v61부터 화면을 새로 열지 않음) */
+addEventListener('resize', () => { clearTimeout(fitBig.t); fitBig.t = setTimeout(fitBig, 150); });
 $('#hRide').onclick = () => show('rec');
 $('#hAdd').onclick = () => openAdd();
 $('#hBrag').onclick = () => openBrag(today());
