@@ -277,6 +277,10 @@ test('못 가져온 영상은 실패 표시가 아니라 기록에서 센다 (�
   assert.doesNotMatch(app, /bbFailDay|failedRetryDays|bbRetry/);
   const stop = app.slice(app.indexOf('async function stopNativeRec'), app.indexOf('async function startRec'));
   assert.ok(stop.indexOf('bbAfterRide()') > 0 && stop.indexOf('bbAfterRide()') < stop.indexOf("show('home')"), '결과를 보여 주기 전에 시작해야 시동을 끄기 전에 받는다');
+  // 기록 서비스가 늦게 멎는 폰에서도 그냥 지나치지 않는다: 기다린 다음에 '기록 중'인지 본다
+  const auto = app.slice(app.indexOf('async function bbAuto('), app.indexOf('function bbOffLine('));
+  const wait = auto.search(/for \(.*end && .*nstat\(\)\.rec/), give = auto.indexOf('if (bbBusy || S.rec || nstat().rec) return');
+  assert.ok(wait > 0 && give > wait, '끝낸 순간에는 기다렸다가 확인해야 한다');
 });
 
 test('블랙박스에 이미 없는 순간은 그만 찾고, 받을 것은 순간마다 묶는다', () => {

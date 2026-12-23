@@ -107,7 +107,7 @@ auto(){
   echo "seed: $(seed '[[-630,180],[-18000,140]]')" >> "$R"; sleep 2; adb shell am force-stop $PKG; sleep 1
   known AndroidWifi MotoDV_OFF
   adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 14
-  ride "꺼져"; shot 26-bb-auto-off; echo "off: $((i*2))초 $b" >> "$R"
+  ride "꺼져"; shot 26-bb-auto-off; echo "off: $((i*2))초 $b $(adb logcat -d -s BBPROTO:I | grep -o 'near .*' | tail -1)" >> "$R"
   echo "$b" | grep -q "블랙박스가 꺼져 있어.*2개" && ok "블랙박스가 꺼져 있으면 $((i*2))초 안에 한 줄로 알림" || bad "꺼져 있다는 안내가 없음 ($b)"
   adb shell am force-stop $PKG; sleep 1
   known MotoDV_OFF AndroidWifi; adb shell svc wifi disable; sleep 2

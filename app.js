@@ -630,8 +630,12 @@ async function bbNear(scan) {
 }
 /* why: 'end' 기록을 끝낸 순간 · 'open' 앱을 열었을 때 · 'wifi' 폰이 와이파이에 붙었을 때 */
 async function bbAuto(why) {
-  if (!NATIVE || !window.Android || !Android.blackboxJob || bbBusy || S.rec || nstat().rec || !bbKnown()) return;
-  const now = Date.now(), end = why === 'end';
+  if (!NATIVE || !window.Android || !Android.blackboxJob || !bbKnown()) return;
+  const end = why === 'end';
+  // 기록을 막 끝냈을 때는 놓치면 안 된다: 기록 서비스가 멎거나 앞의 훑기가 끝날 때까지 잠깐 기다린다 (느린 폰에서 그냥 지나치던 것)
+  for (let i = 0; end && i < 20 && !S.rec && (bbBusy || nstat().rec); i++) await new Promise(r => setTimeout(r, 500));
+  if (bbBusy || S.rec || nstat().rec) return;
+  const now = Date.now();
   if (!end && now - bbFailAt < (why === 'wifi' ? 60000 : 600000)) return; // 조금 전에 실패했으면 쉬었다가 (와이파이에 새로 붙은 것은 좋은 신호라 조금만)
   if (why === 'open' && now - bbScanAt < 180000) return; // 와이파이 훑기는 자주 하면 안드로이드가 막는다
   const list = await bbPending();
