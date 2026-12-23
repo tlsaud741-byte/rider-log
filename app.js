@@ -930,7 +930,7 @@ for (const el of [$('#nowMoney'), $('#logMoney')]) {
 document.addEventListener('visibilitychange', () => { if (document.hidden && mT) saveEd(); });
 /* 자판이 올라와 있는 동안 아래 메뉴와 광고가 적는 칸을 가리지 않게 */
 document.addEventListener('focusin', e => { if (e.target.matches('input:not([type=checkbox]),textarea')) document.body.classList.add('typing'); });
-document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('input:not([type=checkbox]),textarea')) document.body.classList.remove('typing'); }, 50));
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('input:not([type=checkbox]),textarea')) { document.body.classList.remove('typing'); navDotMove(); } }, 50));
 
 /* ===== 말로 적기 · 캡처로 적기: 읽은 것을 바로 그날 줄에 적고, 무엇을 했는지 한 줄로 알려 준다(되돌리기 있음) =====
    폰 음성 인식(Android.voiceHold) → 글 → GolmokRules.parseVoice */
@@ -3248,7 +3248,7 @@ addEventListener('pointerdown', () => { orbTouched = performance.now(); }, { pas
 addEventListener('click', () => { if (orbRaf === 1 && !document.hidden) orbNext(30); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) orbStop(); else orbStart(); });
 function navDotMove() {
-  const d = $('#navDot'), b = $('nav button.sel'), n = $('#nav'); if (!d) return; d.hidden = !b; if (!b) return;
+  const d = $('#navDot'), b = $('nav button.sel'), n = $('#nav'); if (!d || !n.offsetHeight) return; /* 적는 동안 메뉴 줄이 숨어 있으면 자리를 잴 수 없다 */ d.hidden = !b; if (!b) return;
   const r = b.getBoundingClientRect(), nr = n.getBoundingClientRect();
   if (!r.width) return;
   d.style.transform = 'translateX(' + (r.left - nr.left + r.width / 2 - d.offsetWidth / 2).toFixed(1) + 'px)';
