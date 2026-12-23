@@ -491,7 +491,8 @@ main,#onb{word-break:keep-all;overflow-wrap:anywhere}
 .recStage.again{flex-direction:row;gap:14px;padding:6px 0}
 .again #recBtn{width:68px;flex:none}.again .orbIn{display:none}
 .again .recSay{text-align:left;margin:0;flex:1;cursor:pointer}
-.pauseBtn{margin-top:10px}
+.pauseBtn{margin-top:12px;min-height:52px;padding:0 26px;font-size:17px}.pauseBtn.on{background:var(--lime);color:var(--ink-on)}
+body.is-paused .recBadge i,body.is-paused #recBtn.on{animation:none}body.is-paused .recBadge{background:var(--surface2);color:var(--ink)}
 /* 하루 카드 */
 .dTop{position:relative}.dMap{display:block;width:100%;min-height:0;padding:0;background:none;border-radius:18px;overflow:hidden}.dMap:active{transform:none}
 .dMap .rMap{margin:0;border-radius:18px}
@@ -514,7 +515,7 @@ main,#onb{word-break:keep-all;overflow-wrap:anywhere}
 .mRow.last{border-bottom:1px solid var(--line)}.mRow .ic{color:var(--dim);width:18px}
 .ed{display:grid;grid-template-columns:1.6fr 1fr 1.3fr;gap:0 14px;padding:0 2px 6px}.ed.c{grid-template-columns:repeat(3,1fr)}
 .ed label{margin:0;font-size:13px;font-weight:500}.ed input{font-size:20px;font-weight:700;padding-top:2px;padding-bottom:2px;min-height:46px}
-.ed .edSay{grid-column:1/-1;min-height:44px;margin:0;display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}.ed .lnk{justify-self:start}
+.ed .edSay{grid-column:1/span 2;min-height:44px;margin:0;display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}.ed .lnk{justify-self:start}.ed .lnk[data-ma=memo]{justify-self:end}.ed .mm{grid-column:1/-1;margin-bottom:8px}.ed .mm input{font-size:16px;font-weight:500}
 #mTools{position:relative;padding:14px 0 6px;border-top:1px solid var(--line)}
 #logMoney+#logTools{margin-bottom:10px}
 .mBtns{display:flex;gap:8px}.mBtns button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;margin:0;padding:0 6px;font-size:clamp(13px,4vw,15px);font-weight:700;border:0;border-radius:16px;background:var(--surface);color:var(--ink);white-space:nowrap}
@@ -532,8 +533,9 @@ main,#onb{word-break:keep-all;overflow-wrap:anywhere}
 .cal button b{font-size:clamp(12px,3.6vw,14px);line-height:18px;color:var(--ink);letter-spacing:-.03em}
 .cal .rode::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--lime)}
 .cal .now span{color:var(--lime);font-weight:800}.cal .sel{background:var(--surface2);box-shadow:inset 0 0 0 1.5px var(--lime)}
-.cal strong{font-size:clamp(11px,3.4vw,13px);color:var(--mut);font-weight:600;align-self:center;letter-spacing:-.03em}
-.unit{text-align:right;font-size:12px;margin:0}
+.cal .wkT{font-size:clamp(11px,3.4vw,13px);font-weight:600;justify-content:center;letter-spacing:-.03em}.cal .wkT[aria-expanded=true]{background:var(--surface2);color:var(--ink)}
+.unit{display:block;margin:0 0 0 auto;min-height:44px;padding:0 2px;background:none;color:var(--mut);font-size:13px;font-weight:500}.unit u{color:var(--lime);text-decoration:none;font-weight:700;margin-left:4px}
+.wk{border-top:1px solid var(--line);padding-top:4px}.wk h3{margin:10px 0 0}.wk p{margin:2px 0}.wk p b{font-size:19px}
 .yr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.yr button{min-height:72px;padding:6px;font-size:14px;font-weight:500;color:var(--mut)}.yr b{display:block;color:var(--ink);font-size:18px}.yr .now{box-shadow:inset 0 0 0 1.5px var(--lime)}
 .dHd{margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line);font-size:20px}.dHd small{display:block;font-size:14px;font-weight:400;color:var(--mut);letter-spacing:0}.dHd .ic{width:16px;height:16px}
 /* 설정 */
@@ -632,7 +634,7 @@ main{max-width:1040px}
   <span class="bl"><img src="icon-192.png" alt=""></span>
   <h1 id="hdTitle">라이더월렛</h1>
  </div>
- <div id="recBadge" class="recBadge" hidden><i></i>기록 중</div>
+ <div id="recBadge" class="recBadge" hidden><i></i><span>기록 중</span></div>
  <button type="button" id="hdGear" class="hdGear" aria-label="설정"><svg class="ic"><use href="#i-sliders"/></svg></button>
 </header>
 <div class="kgpop" id="kgPop" hidden></div>
@@ -786,6 +788,8 @@ main{max-width:1040px}
   <select id="mountSel"><option value="">고르지 않음</option><option value="handle">핸들</option><option value="chest">가슴</option><option value="bag">가방</option><option value="other">기타</option></select>
   <label for="bikeIn">오토바이 (선택)</label>
   <input id="bikeIn" type="text" maxlength="30" placeholder="예: PCX125">
+  <label for="hzAskSel">운행 뒤 ‘덜컹거리는 길 맞나요?’ 질문 (최대 3개)</label>
+  <select id="hzAskSel"><option value="1">켜기</option><option value="0">끄기</option></select>
   </div>
   <div class="blk"><h3>멈추기와 지우기</h3>
   <button class="lane full" id="cgStop" type="button">지금 기록 멈추기</button>
@@ -844,8 +848,6 @@ main{max-width:1040px}
   <label for="sens">충격(턱) 감지 민감도</label>
   <select id="sens"><option value="12">높음 · 작은 턱도</option><option value="18">조금 민감</option><option value="22" selected>보통</option><option value="24">낮음 · 큰 충격만</option></select>
   <div class="swRow"><span class="swLbl">흔들림 원시값 저장 (초당 100번) <button type="button" class="qm" data-h="한 시간에 6MB쯤 써요. 공간이 부족하면 끄세요.">?</button></span><input type="checkbox" id="rawOn" hidden><button type="button" class="swc" id="rawSw" role="switch"><i></i></button></div>
-  <label for="hzAskSel">운행 뒤 ‘덜컹거리는 길 맞나요?’ 질문 (최대 3개)</label>
-  <select id="hzAskSel"><option value="1">켜기</option><option value="0">끄기</option></select>
    </div>
    <div class="fin-in" id="vwCard">
     <h3>지도 (브이월드)</h3>

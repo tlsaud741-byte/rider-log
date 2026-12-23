@@ -18,9 +18,9 @@ function money(rows = [], now = '2026-12-22') {
     toast: m => says.push(m), vSay: m => says.push(m), paintTab: async () => { }, widgetPush() { }, kgCalcPer: async () => { }, shownDay: () => now, closeEd() { }, openMoney() { }
   };
   const src = 'let INC = {};' + grab(/const PLATS = .*;\n/) + grab(/const mdTxt = .*;\n/) + grab(/const tOf = .*;\n/) + grab(/async function loadMoney\(\) .*\n/) + grab(/const rowsOn = .*;\n/) + grab(/function stlDed\(g\) .*\n/) + grab(/function sumUp\(rows\) \{[\s\S]*?\n\}/)
-    + grab(/async function putMoney\([\s\S]*?\n\}/) + ';' + grab(/async function moneyBack\(.*\n/) + grab(/const snapOf = .*;\n/) + grab(/let mQ = .*;\n/) + grab(/const moneyJob = .*;\n/) + grab(/async function moneyChanged\(\) .*\n/)
+    + grab(/async function putMoney\([\s\S]*?\n\}/) + ';' + grab(/async function moneyBack\(.*\n/) + grab(/const memoOf = .*;\n/) + grab(/async function putMemo\(.*\n/) + grab(/const snapOf = .*;\n/) + grab(/let mQ = .*;\n/) + grab(/const moneyJob = .*;\n/) + grab(/async function moneyChanged\(\) .*\n/)
     + 'const mDraft = {};' + grab(/const eul = .*;\n/) + grab(/const undoAct = .*;\n/) + grab(/const kOf = .*;\n/) + grab(/const kDate = .*;\n/) + grab(/const kAdd = .*;\n/) + grab(/const usedApps = .*;\n/) + grab(/const myApps = .*;\n/) + grab(/async function putVoice\([\s\S]*?\n\}/) + ';' + grab(/function takeVoice\([\s\S]*?\n\}/)
-    + ';return { putMoney, moneyJob, moneyBack, snapOf, loadMoney, rowsOn, sumUp, takeVoice, myApps, mDraft, idle: () => mQ };';
+    + ';return { putMemo, memoOf, putMoney, moneyJob, moneyBack, snapOf, loadMoney, rowsOn, sumUp, takeVoice, myApps, mDraft, idle: () => mQ };';
   const names = Object.keys(env).filter(n => n !== 'fail');
   return { ...new Function(...names, src)(...names.map(n => env[n])), env, db, says, sum: () => [...db.values()].reduce((a, r) => a + (r.amt || 0) + (r.promo || 0), 0) };
 }
@@ -37,6 +37,14 @@ test('같은 앱 금액을 몇 번 고쳐도 한 줄이고, 나눠 적은 것은
   assert.deepEqual(m.rowsOn('2026-12-22', 'i:배민').map(r => r.amt).sort(), [10000, 20000]); assert.equal(m.sum(), 35000);
   await m.moneyJob(() => m.putMoney('2026-12-22', 'inc', '쿠팡이츠', { amt: 0 })); // 0 으로 지우면 줄도 없어진다
   assert.equal(m.rowsOn('2026-12-22', 'i:쿠팡이츠').length, 0);
+});
+
+test('메모: 나눠 적은 메모는 이어 보이고, 금액을 고쳐도 남고, 돈이 없는 줄에는 안 붙는다', async () => {
+  const m = money([inc(10000, { memo: '점심' }), inc(20000, { memo: '비' })]), k = '2026-12-22'; await m.loadMoney();
+  assert.equal(m.memoOf(k, 'i:배민'), '점심 / 비');
+  await m.moneyJob(() => m.putMemo(k, 'i:배민', '할증')); assert.equal(m.memoOf(k, 'i:배민'), '할증'); assert.equal(m.sum(), 30000); assert.equal(m.db.size, 2);
+  await m.moneyJob(() => m.putMoney(k, 'inc', '배민', { amt: 33000, cnt: 6 })); assert.equal(m.memoOf(k, 'i:배민'), '할증'); assert.equal(m.db.size, 1);
+  await m.moneyJob(() => m.putMemo(k, 'i:쿠팡이츠', '없는 줄')); assert.equal(m.db.size, 1);
 });
 
 test('쓰는 앱은 적은 기록을 보고 앱이 알아서 고른다', async () => {

@@ -71,6 +71,19 @@ for p in "969x2376 접음 07-fold-closed" "1856x2160 펼침 07-fold-open" "1856x
 done
 adb shell wm density $DN; adb shell wm size $SZ; sleep 5
 
+# 2-2. 일시정지: 멈춘 동안은 시간도 거리도 안 늘고, 잊고 달리면 알려 주고, 앱이 꺼졌다 켜져도 멈춘 채로 있다가 이어진다
+st(){ U eval "(s=>s.$1)(JSON.parse(Android.status()))"; }; ride(){ for i in $(seq $1 $2); do adb emu geo fix $(python3 -c "print(round(126.9019+$i*0.0002,6), round(37.5663+$i*0.00012,6))") >/dev/null 2>&1; sleep 1; done; }
+noti(){ adb shell dumpsys notification --noredact 2>/dev/null | grep -A60 "pkg=$PKG" | grep -E "android.(title|text)="; }
+is "$(has "$(U see '#pauseBtn')" yes)" "기록 중에 일시정지 단추가 다 보임"
+tap '#pauseBtn' 3; shot 07b-paused; is "$(st paused | grep -q true && echo 1 || echo 0)" "일시정지를 누르면 멈춤"; T1=$(U text '#nTime'); D1=$(st dist)
+is "$(noti | grep -q '일시정지 중' && echo 1 || echo 0)" "위쪽 알림에도 일시정지라고 나옴"
+ride 13 30; T2=$(U text '#nTime'); D2=$(st dist); is "$([ -n "$T1" ] && [ "$T1" = "$T2" ] && [ "$D1" = "$D2" ] && echo 1 || echo 0)" "멈춘 동안 시간과 거리가 그대로" "$T1 $D1 → $T2 $D2"
+adb shell input keyevent KEYCODE_HOME; sleep 1; start --ez moveTest true; sleep 3; is "$(noti | grep -q '일시정지한 채 달리고' && echo 1 || echo 0)" "일시정지한 채 달리면 알려 줌" "$(noti | head -4)"; adb shell cmd statusbar expand-notifications; sleep 2; shot 07c-paused-noti; adb shell cmd statusbar collapse; sleep 1
+adb shell am kill $PKG; adb shell am start -S -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 12; shot 07d-paused-again; echo "(다시 연 뒤: $(st rec) $(st paused) $(U text '#pauseBtn'))" >> "$LOG"
+is "$([ "$(st paused)" = true ] && [ "$(has "$(U text '#pauseBtn')" 이어서)" = 1 ] && echo 1 || echo 0)" "앱이 강제로 꺼졌다 켜져도 멈춘 채로 있음"
+tap '#pauseBtn' 3; is "$(st paused | grep -q false && echo 1 || echo 0)" "이어서 기록하기를 누르면 이어짐"; ride 31 42; sleep 4; T3=$(U text '#nTime'); D3=$(st dist); shot 07e-resumed
+is "$(python3 -c "print(1 if '$T3'>'$T2' and float('$D3')>float('$D2')+50 else 0)")" "이어서 달리면 같은 기록에 더해짐" "$T2 $D2 → $T3 $D3"
+
 # 3. 끝내기: 짧게 누르면 안 끝나고, 길게 누르면 창 없이 결과가 보인다
 tap '#recBtn' 1; is "$(rec_on)" "짧게 누르면 안 끝남"
 sleep 3; echo "(길게 누름: $(U hold '#recBtn' 1300))" >> "$LOG"; sleep 2; shot 08-ride-end; sleep 5; shot 08b-ride-end-later
@@ -86,6 +99,7 @@ adb shell input text 48000; sleep 2; shot 09-money
 is "$(has "$(U text '#nowMoney [data-m="i:배민"]')" 48,000)" "적는 대로 저장됨" "$(U text '#nowMoney')"
 is "$(U eval "(()=>{const r=document.querySelector('.ed input').getBoundingClientRect();return r.top>40&&r.bottom<=(window.visualViewport?visualViewport.height:innerHeight)?1:0})()")" "적는 칸이 자판에 안 가려짐"
 adb shell input keyevent KEYCODE_BACK; sleep 2; is "$(focus_ok)" "뒤로가기로 자판만 닫힘"
+tap '[data-ma=memo]' 3; adb shell input text rain; sleep 2; shot 09a-memo; is "$(has "$(U text '#nowMoney [data-m="i:배민"]')" rain)" "메모를 적으면 그 줄에 보임" "$(U text '#nowMoney [data-m="i:배민"]')"; adb shell input keyevent KEYCODE_BACK; sleep 2
 tap '[data-ma=undo]' 2; is "$(has "$(U text '#nowMoney [data-m="i:배민"]')" 적기)" "되돌리기"; shot 09b-undo
 echo "(말하기: $(U hold '#vHold' 1500))" >> "$LOG"; sleep 4; shot 10-voice # 가상 폰엔 마이크 소리가 없어 '못 들었어요'류 안내가 뜨면 정상
 V=$(U text '#vMsg'); is "$([ -n "$V" ] && [ "$(has "$V" 잠깐만요)" = 0 ] && echo 1 || echo 0)" "말하기 단추: 누르고 떼면 안내가 끝까지 나옴" "$V"; echo "(말하기 안내: $V)" >> "$LOG"
@@ -97,7 +111,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 2; is "$(U eval "document.querySele
 tap '.recSay' 7; is "$(rec_on)" "다시 시작을 누르면 이어서 기록"; shot 12-again; sleep 5; U hold '#recBtn' 1300 >/dev/null; sleep 4; is "$([ "$(rec_on)" = 0 ] && echo 1 || echo 0)" "다시 끝내기"; shot 12b-again-end
 
 # 6. 내 기록·설정·뒤로가기
-tap 'nav [data-t=inc]' 2; shot 13-log; tap '#hdGear' 2; shot 14-settings; tap '.allRow[data-g=bb]' 2; shot 15-blackbox
+tap 'nav [data-t=inc]' 2; shot 13-log; tap '.wkT:not([disabled])' 3; shot 13b-week; is "$(U eval "document.querySelector('.wk')?1:0")" "달력의 합계를 누르면 그 주 내역"; tap '#hdGear' 2; shot 14-settings; tap '.allRow[data-g=bb]' 2; shot 15-blackbox
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1; is "$(U eval "document.querySelector('#t-inc').classList.contains('show')?1:0")" "뒤로가기 두 번 = 설정을 나와 보던 내 기록으로"
 tap '#hdGear' 1; for g in fin me help; do tap ".allRow[data-g=$g]" 2; shot 16-set-$g; adb shell input keyevent KEYCODE_BACK; sleep 1; done; adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell input keyevent KEYCODE_BACK; sleep 2; is "$( [ "$(focus_ok)" = 1 ] && [ "$(U eval "document.querySelector('#t-home').classList.contains('show')?1:0")" = 1 ] && echo 1 || echo 0)" "내 기록에서 뒤로가기 = 오늘"

@@ -51,6 +51,13 @@ test('출시용 앱에는 실제 폰 부품만, 시험용에는 가상 폰 부�
   assert.match(fs.readFileSync(path.join(root, '.github/workflows/apk.yml'), 'utf8'), /RP_ABIS: \$\{\{ github\.ref == 'refs\/heads\/main' && github\.event_name == 'push' && 'arm64-v8a,armeabi-v7a' \|\| '' \}\}/);
 });
 
+test('기록 중에는 늘 일시정지할 수 있고, 멈춘 채 달리면 알려 준다', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8'), paint = app.slice(app.indexOf('function paintPause()'), app.indexOf('function resetPause()'));
+  assert.match(paint, /pb\.hidden = !S\.rec;/); assert.match(paint, /'일시정지'/); assert.match(paint, /이어서 기록하기/);
+  assert.match(app, /nativeOpenRec = \(\) => \{ if \(S\.rec && !S\.paused\) return;/);
+  const mv = src('MoveWatch.java'); assert.match(mv, /boolean paused = RecService\.running && RecService\.paused;\s+if \(RecService\.running && !paused\) return;/);
+});
+
 test('일시정지한 시간은 운행 시간과 시간당 수입에서 뺀다', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const line = app.match(/^const rideMs = .*$/m)[0];

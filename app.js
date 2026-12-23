@@ -262,20 +262,23 @@ const gpsOk = v => { if (S.gpsOk !== v) { S.gpsOk = v; paintRecSay(); } };
 function paintRecSay() {
   const again = !S.rec && !$('#nowDay').hidden, g = KG().km * 1000, left = g - S.tot;
   let a = '누르면 달린 길을 기록해요', b = NATIVE ? '' : '화면을 켜 둔 채로 다니세요';
-  if (S.rec && S.paused) { a = '잠깐 멈춰 두었어요'; b = '멈춘 동안은 기록하지 않아요'; }
+  if (S.rec && S.paused) { a = '일시정지했어요'; b = '멈춘 동안은 길도 시간도 재지 않아요'; }
   else if (S.rec) {
     a = '끝낼 때는 공을 길게 누르세요';
     b = !S.gpsOk ? '위치를 찾는 중이에요' : g > 0 ? (left > 0 ? '오늘 목표까지 ' + kmS(left) + 'km' : '오늘 목표 ' + kmS(g) + 'km를 채웠어요')
       : NATIVE ? '화면을 꺼도 계속 기록해요' : '화면이 꺼지면 기록이 멈춰요';
-  } else if (again) { a = '다시 시작'; b = '저장했어요. 더 달리면 이어서 기록해요'; }
+  } else if (again) { a = '다시 시작'; b = g > 0 && left > 0 ? '저장했어요. 오늘 목표까지 ' + kmS(left) + 'km' : '저장했어요. 더 달리면 이어서 기록해요'; }
   $('.recStage').classList.toggle('again', again);
   for (const [q, t] of [['#recHint', a], ['#recSub', b]]) if ($(q).textContent !== t) $(q).textContent = t;
 }
-/* 앱에는 일시정지 단추가 없다(길게 눌러 끝내고 다시 시작하면 오늘 기록에 이어진다). 예전 판에서 멈춰 둔 채 넘어온 기록만 다시 잇게 한다 */
+/* 일시정지: 기록 중에만 공 아래에 보인다. 쉬는 동안은 위치도 시간도 재지 않고, 다시 누르면 같은 기록으로 이어진다 */
 function paintPause() {
-  const pb = $('#pauseBtn');
-  document.body.classList.toggle('is-paused', !!(S.rec && S.paused));
-  pb.hidden = !(S.rec && S.paused); pb.innerHTML = IC('play') + '<span>이어서 기록하기</span>';
+  const pb = $('#pauseBtn'), on = !!(S.rec && S.paused);
+  document.body.classList.toggle('is-paused', on);
+  pb.hidden = !S.rec; pb.classList.toggle('on', on);
+  pb.innerHTML = IC(on ? 'play' : 'pause') + '<span>' + (on ? '이어서 기록하기' : '일시정지') + '</span>';
+  const say = on ? '일시정지' : S.rec ? '기록 중' : '오늘'; // 다른 화면에서도 멈춰 둔 것이 보이게
+  $('#navRecLbl').textContent = say; $('#recBadge span').textContent = on ? say : '기록 중';
   paintRecSay();
 }
 function resetPause() { Object.assign(S, { paused: false, pausedMs: 0, pauseAt: 0, pauses: [] }); }
@@ -286,7 +289,7 @@ function togglePause() {
   if (!S.paused) { S.paused = true; S.pauseAt = n; S.lastGood = null; S.last = null; HZ.prev = null; }
   else endPause();
   if (NATIVE) { try { Android.pause && Android.pause(S.paused); } catch (e) { } }
-  paintPause();
+  buzz(40); $('#nTime').textContent = hmsLive(activeMs()); paintPause();
 }
 function setRecFace(on) {
   const b = $('#recBtn');
@@ -296,7 +299,6 @@ function setRecFace(on) {
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
   b.setAttribute('aria-label', on ? '기록 중. 길게 누르면 끝나요' : '기록 시작');
   document.body.classList.toggle('is-rec', !!on);
-  $('#navRecLbl').textContent = on ? '기록 중' : '오늘';
   if (on) { bbOffer = null; bbSay(''); $('#nowDay').hidden = true; mapClose(); }
   paintHead();
   paintPause();
@@ -313,7 +315,7 @@ function nativeUiOn(t0, st) {
 }
 window.nativeMsg = m => toast(m, 7000);
 /* '기록 켤까요?' 알림을 눌러 열면 오늘 화면으로 (시작은 공을 눌러서) */
-window.nativeOpenRec = () => { if (!S.rec) { show('home'); toast('움직이고 있어요. 공을 누르면 기록이 시작돼요.', 5000); } };
+window.nativeOpenRec = () => { if (S.rec && !S.paused) return; show('home'); toast(S.rec ? '일시정지한 채 움직이고 있어요. ‘이어서 기록하기’를 눌러 주세요.' : '움직이고 있어요. 공을 누르면 기록이 시작돼요.', 5000); };
 window.nativeStarted = () => { nativeUiOn(Date.now()); };
 window.nativeResume = () => { if (curTab === 'all') paintSet().catch(() => { }); if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); else bbAuto('open').catch(() => { }); } battWarn(nstat()); };
 async function restoreNative(st) {
@@ -836,13 +838,16 @@ const appsOn = k => [...new Set([...myApps(), ...rowsOn(k).filter(r => !isCost(r
 /* 그날 그 앱(또는 쓴 돈 항목)을 한 줄로 바꿔 적는다. 여러 번 나눠 적었던 것은 합친 줄의 parts 에 그대로 남긴다. 모두 0 이면 지운다 */
 async function putMoney(k, kind, plat, v) {
   const old = rowsOn(k).filter(r => isCost(r) === (kind === 'cost') && r.plat === plat), one = old.length === 1 ? old[0] : null;
-  const row = { ...(one || { t: old.length ? old[0].t : tOf(k), memo: '' }), day: k, kind, plat, cnt: v.cnt || 0, amt: v.amt || 0, promo: v.promo || 0 };
+  const row = { ...(one || { t: old.length ? old[0].t : tOf(k), memo: '' }), ...(old.length > 1 ? { memo: [...new Set(old.map(r => (r.memo || '').trim()).filter(Boolean))].join(' / ') } : {}), day: k, kind, plat, cnt: v.cnt || 0, amt: v.amt || 0, promo: v.promo || 0 };
   if (old.length > 1) row.parts = old.flatMap(r => r.parts || [{ t: r.t, cnt: r.cnt || 0, amt: r.amt || 0, promo: r.promo || 0, memo: r.memo || '' }]);
   await swapRows('income', old.map(r => r.id), row.amt || row.promo || row.cnt ? [row] : []);
   await loadMoney();
 }
 /* 되돌리기: 그때 줄들(snap)로 바꾼다 */
 async function moneyBack(snaps) { for (const s of snaps) { await swapRows('income', rowsOn(s.k, s.key).map(r => r.id), s.rows); await loadMoney(); } }
+const memoOf = (k, key) => [...new Set(rowsOn(k, key).map(r => (r.memo || '').trim()).filter(Boolean))].join(' / ');
+/* 메모는 그 줄의 첫 기록에 둔다 (돈을 적은 줄에만 붙는다) */
+async function putMemo(k, key, t) { const old = rowsOn(k, key); if (!old.length) return; await swapRows('income', old.map(r => r.id), old.map((r, i) => ({ ...r, memo: i ? '' : t }))); await loadMoney(); }
 const snapOf = (k, key) => ({ k, key, rows: rowsOn(k, key).map(r => ({ ...r })) });
 /* 돈 저장은 앞의 것이 끝난 뒤 차례로 (빠르게 고칠 때 섞이지 않게) */
 let mQ = Promise.resolve();
@@ -852,23 +857,24 @@ async function moneyChanged() { await loadMoney(); await paintTab(); widgetPush(
 /* 그날 돈: 큰 숫자 하나 + 앱마다 한 줄 + 쓴 돈 한 줄. 줄을 누르면 바로 아래에 적는 칸이 열린다 */
 let mOpen = null, mT = 0; // mOpen: 지금 열린 칸 { k, key, snap, more, say, chg }
 const mDraft = {}; // 말한 것을 짐작해서 읽었을 때: 확인하기 전에는 저장하지 않고 칸에만 넣어 둔다. 'k|key' → { v, say }
-const openMoney = (k, key) => { mOpen = { k, key, snap: snapOf(k, key), more: false, say: '', chg: false }; };
+const openMoney = (k, key) => { mOpen = { k, key, snap: snapOf(k, key), more: false, memo: !!memoOf(k, key), say: '', chg: false }; };
 const costCats = (k, more) => COSTS.filter((c, i) => more || i < COST_MAIN || rowsOn(k, 'cost').some(r => r.plat === c)).concat([...new Set(rowsOn(k, 'cost').map(r => r.plat))].filter(c => !COSTS.includes(c)));
-function edHtml(k, key, more) {
+function edHtml(k, key, more, memo) {
   const box = (f, l) => '<label>' + esc(l) + '<input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" data-f="' + esc(f) + '" placeholder="0"></label>';
-  if (key !== 'cost') return '<div class="ed">' + box('amt', '배달료(원)') + box('cnt', '건수') + box('promo', '미션(원)') + '<p class="edSay" role="status"></p></div>';
+  const end = '<p class="edSay" role="status"></p>' + (memo ? '<label class="mm">메모<input type="text" autocomplete="off" enterkeyhint="done" data-memo maxlength="80"></label>' : '<button type="button" class="lnk" data-ma="memo">메모</button>') + '</div>';
+  if (key !== 'cost') return '<div class="ed">' + box('amt', '배달료(원)') + box('cnt', '건수') + box('promo', '미션(원)') + end;
   const cats = costCats(k, more);
-  return '<div class="ed c">' + cats.map(c => box('c:' + c, c)).join('') + (cats.length < COSTS.length ? '<button type="button" class="lnk" data-ma="more">다른 항목</button>' : '') + '<p class="edSay" role="status"></p></div>';
+  return '<div class="ed c">' + cats.map(c => box('c:' + c, c)).join('') + (cats.length < COSTS.length ? '<button type="button" class="lnk" data-ma="more">다른 항목</button>' : '') + end;
 }
 function renderMoney(el, k) {
   const op = mOpen && mOpen.k === k ? mOpen : null, apps = appsOn(k);
-  const key = JSON.stringify([k, apps, op && op.key, op && op.key === 'cost' && costCats(k, op.more)]);
+  const key = JSON.stringify([k, apps, op && op.key, op && op.memo, op && op.key === 'cost' && costCats(k, op.more)]);
   el._k = k;
   if (el._key !== key) {
     el._key = key;
     el.innerHTML = '<div class="mHero"><span></span><b></b><em></em></div>' + [...apps.map(p => ['i:' + p, p]), ['cost', '쓴 돈']].map(([m, l]) => {
       const on = !!op && op.key === m;
-      return '<button type="button" class="mRow' + (on ? ' on' : '') + '" data-m="' + esc(m) + '" aria-expanded="' + on + '"><span><b>' + esc(l) + '</b><small></small></span><i></i></button>' + (on ? edHtml(k, m, op.more) : '');
+      return '<button type="button" class="mRow' + (on ? ' on' : '') + '" data-m="' + esc(m) + '" aria-expanded="' + on + '"><span><b>' + esc(l) + '</b><small></small></span><i></i></button>' + (on ? edHtml(k, m, op.more, op.memo) : '');
     }).join('');
   }
   // 숫자만 채운다 (적는 중인 칸은 건드리지 않는다)
@@ -878,13 +884,15 @@ function renderMoney(el, k) {
   h[2].textContent = netTxt(o) || '앱을 눌러 번 돈을 적어 보세요';
   el.querySelectorAll('.mRow').forEach(b => {
     const m = b.dataset.m, s = sumUp(rowsOn(k, m)), has = m === 'cost' ? s.cost : s.g || s.c, dr = mDraft[k + '|' + m];
-    b.querySelector('small').textContent = dr ? '맞는지 확인해 주세요' : m === 'cost' ? Object.keys(s.byC).join(' · ') : s.c ? s.c + '건' : '';
+    b.querySelector('small').textContent = dr ? '맞는지 확인해 주세요' : [m === 'cost' ? Object.keys(s.byC).join(' · ') : s.c ? s.c + '건 · 건당 ' + won(s.g / s.c) + '원' : '', memoOf(k, m)].filter(Boolean).join(' · ');
     const v = b.querySelector('i'); v.textContent = !has ? '적기' : m === 'cost' ? '−' + won(s.cost) + '원' : won(s.g) + '원'; v.className = has ? '' : 'w';
   });
   if (!op) return;
   const dr = mDraft[k + '|' + op.key], s = sumUp(rowsOn(k, op.key)), now = { amt: s.a, cnt: s.c, promo: s.p };
-  el.querySelectorAll('.ed input').forEach(i => { if (i === document.activeElement && !dr) return; const f = i.dataset.f, n = dr && f in dr.v ? dr.v[f] : f.startsWith('c:') ? s.byC[f.slice(2)] : now[f]; i.value = n ? won(n) : ''; });
-  const p = el.querySelector('.edSay'), n = rowsOn(k, op.key).length;
+  el.querySelectorAll('.ed input[data-f]').forEach(i => { if (i === document.activeElement && !dr) return; const f = i.dataset.f, n = dr && f in dr.v ? dr.v[f] : f.startsWith('c:') ? s.byC[f.slice(2)] : now[f]; i.value = n ? won(n) : ''; });
+  const p = el.querySelector('.edSay'), n = rowsOn(k, op.key).length, mi = el.querySelector('[data-memo]'), ml = el.querySelector('[data-ma=memo]');
+  if (mi && mi !== document.activeElement) mi.value = memoOf(k, op.key);
+  if (ml) ml.hidden = !n || !!dr; // 메모는 돈을 적은 줄에 붙는다
   p.innerHTML = dr ? esc(dr.say) + ' <button type="button" class="lnk" data-ma="ok">맞아요</button>'
     : op.say ? esc(op.say) + (op.chg ? ' <button type="button" class="lnk" data-ma="undo">되돌리기</button>' : '')
       : op.key !== 'cost' && n > 1 ? n + '번에 나눠 적은 것을 더한 금액이에요' : '';
@@ -894,12 +902,14 @@ const moneyEl = () => $(curTab === 'inc' ? '#logMoney' : '#nowMoney');
 function saveEd() {
   clearTimeout(mT); mT = 0;
   const op = mOpen, ed = moneyEl().querySelector('.ed'); if (!op || !ed) return;
-  const v = {}; ed.querySelectorAll('input').forEach(i => { v[i.dataset.f] = Number(i.value.replace(/\D/g, '')) || 0; });
+  const mi = ed.querySelector('[data-memo]'), memo = mi && mi.value.trim();
+  const v = {}; ed.querySelectorAll('input[data-f]').forEach(i => { v[i.dataset.f] = Number(i.value.replace(/\D/g, '')) || 0; });
   delete mDraft[op.k + '|' + op.key];
   moneyJob(async () => {
     const s = sumUp(rowsOn(op.k, op.key)); let did = false;
     if (op.key === 'cost') { for (const f in v) if (v[f] !== (s.byC[f.slice(2)] || 0)) { await putMoney(op.k, 'cost', f.slice(2), { amt: v[f] }); did = true; } }
     else if (v.amt !== s.a || v.promo !== s.p || v.cnt !== s.c) { await putMoney(op.k, 'inc', op.key.slice(2), v); did = true; }
+    if (mi && memo !== memoOf(op.k, op.key) && rowsOn(op.k, op.key).length) { await putMemo(op.k, op.key, memo); did = true; }
     if (did) { op.say = '저장됐어요'; op.chg = true; }
   });
 }
@@ -912,9 +922,9 @@ function commaIn(i) {
   try { i.setSelectionRange(p, p); } catch (e) { }
 }
 for (const el of [$('#nowMoney'), $('#logMoney')]) {
-  el.addEventListener('input', e => { if (!e.target.dataset.f) return; commaIn(e.target); clearTimeout(mT); mT = setTimeout(saveEd, 600); });
+  el.addEventListener('input', e => { if (e.target.dataset.f) commaIn(e.target); else if (!('memo' in e.target.dataset)) return; clearTimeout(mT); mT = setTimeout(saveEd, 600); });
   el.addEventListener('change', () => { if (mT) saveEd(); });
-  el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.f) e.target.blur(); });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const op = mOpen;
@@ -924,6 +934,7 @@ for (const el of [$('#nowMoney'), $('#logMoney')]) {
       renderMoney(el, el._k);
       if (!same) { const i = el.querySelector('.ed input'); i.focus({ preventScroll: true }); i.closest('.ed').scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     }
+    else if (b.dataset.ma === 'memo') { if (mT) saveEd(); op.memo = true; renderMoney(el, el._k); el.querySelector('[data-memo]').focus(); }
     else if (b.dataset.ma === 'more') { if (mT) saveEd(); op.more = true; renderMoney(el, el._k); }
     else if (b.dataset.ma === 'ok') { vSay(''); saveEd(); }
     else if (b.dataset.ma === 'undo') moneyJob(async () => { await moneyBack([op.snap]); op.chg = false; op.say = '되돌렸어요'; });
@@ -1049,7 +1060,7 @@ async function renderNow() {
   $('#wkDue').textContent = due.length ? dueTxt(due[0].k) + ' ' + won(due[0].sum) + '원이 들어와요' : '달력에서 지난날도 볼 수 있어요';
   paintRecSay(); paintBbLine().catch(() => { });
 }
-$('#nowWeek').onclick = () => { logMon = today().slice(0, 7); logSel = today(); show('inc'); };
+$('#nowWeek').onclick = () => { logMon = today().slice(0, 7); logSel = today(); logYear = 0; logWk = weekOf(logSel); show('inc'); seeWk(); };
 $('.recSay').onclick = () => { if (!S.rec && $('.recStage').classList.contains('again')) $('#recBtn').click(); };
 /* 하루 카드: 달린 길 그림(누르면 그 자리에서 큰 지도) · 거리·시간·시간당 · 궁금한 자리 한 줄. 오늘과 내 기록이 같은 것을 쓴다 */
 async function paintDay(el, k) {
@@ -1084,9 +1095,33 @@ function payList() {
 const dueTxt = k => { const n = Math.round((kDate(k) - kDate(today())) / 864e5); return n === 0 ? '오늘' : n === 1 ? '내일' : n < 7 ? DOW[kDate(k).getDay()] + '요일에' : mdTxt(k) + '에'; };
 
 /* ---------- 내 기록: 달력 하나와 고른 날 하나 ---------- */
-let logMon = today().slice(0, 7), logSel = today(), logYear = 0, logMore = false, logPay = false, wxAt = 0;
+let logMon = today().slice(0, 7), logSel = today(), logYear = 0, logMore = false, logPay = false, logWk = '', logUnit = 'amt', wxAt = 0; // logWk: 펼친 주의 월요일
 const manTxt = v => !v ? '' : v >= 1e6 ? String(Math.round(v / 1e4)) : (v / 1e4).toFixed(1).replace(/\.0$/, '');
 const monAdd = (m, n) => { const [y, x] = m.split('-').map(Number); return kOf(new Date(y, x - 1 + n, 1)).slice(0, 7); };
+/* 달력과 1년 보기의 숫자: 번 돈(만 원) · 건수 · 건당 */
+const UNITS = { amt: ['번 돈이에요 (만 원)', o => manTxt(o.g), 'cnt'], cnt: ['배달 건수예요', o => o.c ? String(o.c) : '', 'unit'], unit: ['건당 금액이에요 (천 원)', o => o.c ? (o.g / o.c / 1000).toFixed(1) : '', 'amt'] };
+const unitTxt = o => UNITS[logUnit][1](o);
+const unitBtn = () => '<button type="button" class="unit" data-l="unit">숫자는 ' + UNITS[logUnit][0] + ' <u>바꾸기</u></button>';
+/* 한 주·한 달·한 해를 펼쳤을 때의 내역. 세 곳이 같은 것을 쓴다 */
+function lisOf(o, trips, days) {
+  const d = D(); let ms = 0, dist = 0; for (const t of trips) { ms += rideMs(t); dist += S.rec && t.id === S.trip ? S.dist : t.dist || 0; }
+  const n = Object.keys(o.byP).length, h = ms / 36e5, km = dist / 1000;
+  return '<div class="lis">' + Object.entries(o.byP).sort((p, q) => q[1].g - p[1].g).map(([p, v]) => li(esc(p) + (v.c ? ' <small>' + v.c + '건 · 건당 ' + won(v.g / v.c) + '원</small>' : ''), won(v.g) + '원')).join('')
+    + (n > 1 && o.c ? li('모두 ' + o.c + '건', '건당 ' + won(o.g / o.c) + '원', 'mut') : '') + (o.p ? li('그중 미션', won(o.p) + '원', 'mut') : '')
+    + (o.ded.tax ? li('원천세 ' + d.tax + '%', '−' + won(o.ded.tax) + '원') : '') + (o.ded.ins ? li('고용·산재보험 ' + d.ins + '%', '−' + won(o.ded.ins) + '원') : '') + (o.ded.fee ? li('수수료 ' + d.fee + '%', '−' + won(o.ded.fee) + '원') : '')
+    + Object.entries(o.byC).map(([c, v]) => li(esc(c), '−' + won(v) + '원')).join('')
+    + (trips.length ? li('달린 거리와 시간', km.toFixed(0) + 'km · ' + hms(ms)) : '') + (o.g && h > .5 ? li('시간당', won(o.net / h) + '원') : '') + (o.g && km > 5 ? li('1km당', won(o.net / km) + '원') : '') + (days > 1 ? li('하루 평균 번 돈 <small>' + days + '일</small>', won(o.g / days) + '원') : '') + '</div>';
+}
+/* 펼친 주가 광고나 메뉴에 가리지 않게 보이는 데까지 올린다 */
+const seeWk = () => renderLog().then(() => setTimeout(() => { const e = $('.wk'); if (e && e.getBoundingClientRect().bottom > innerHeight - 140) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60));
+const daysIn = (a, z) => Object.keys(INC).filter(k => k >= a && k <= z && sumUp(INC[k]).g > 0).length;
+const tripsIn = (a, z) => range('trips', dayStart(a), dayStart(z) + 864e5 - 1);
+/* 펼친 한 주. 이번 주는 지난주의 같은 요일까지와 견준다 */
+async function wkHtml(w) {
+  const z = kAdd(w, 6), tk = today(), o = sumUp(rowsIn(w, z)), now = tk >= w && tk <= z, was = sumUp(rowsIn(kAdd(w, -7), kAdd(now ? tk : z, -7))).g, p = was ? Math.round((o.g - was) / was * 100) : 0;
+  return '<div class="wk"><h3>' + mdTxt(w) + ' ~ ' + mdTxt(z) + '</h3><p>남은 돈 <b>' + won(o.net) + '원</b></p>' + (was && o.g ? '<p class="mut">번 돈이 지난주' + (now ? ' 이맘때' : '') + (p ? '보다 ' + Math.abs(p) + '% ' + (p > 0 ? '많아요' : '적어요') : '와 같아요') + '</p>' : '')
+    + (o.g || o.cost ? '' : '<p class="mut">이 주에는 적은 돈이 없어요.</p>') + lisOf(o, await tripsIn(w, z), daysIn(w, z)) + '</div>';
+}
 const li = (l, v, c = '') => '<div class="li ' + c + '"><span>' + l + '</span><b>' + v + '</b></div>';
 async function renderLog() {
   const box = $('#logTop'), tk = today(), cur = tk.slice(0, 7);
@@ -1094,31 +1129,31 @@ async function renderLog() {
   $('#logSel').hidden = !!logYear;
   if (logYear) {
     const y = String(logYear), ms = [...Array(12)].map((_, i) => y + '-' + pad(i + 1)), o = sumUp(rowsIn(y + '-01-01', y + '-12-31'));
+    const ya = y + '-01-01', yz = y + '-12-31', last = sumUp(rowsIn((logYear - 1) + '-01-01', (logYear - 1) + '-12-31')).g, trips = logMore ? await tripsIn(ya, yz) : [];
+    if (String(logYear) !== y) return; // 기다리는 사이에 다른 해로 넘어갔다
     box.innerHTML = head(y + '년', 'yprev', 'ynext', y >= cur.slice(0, 4), 'mon', '달력 보기')
-      + '<div class="mHero"><span>' + y + '년에 남은 돈</span><b>' + won(o.net) + '<small>원</small></b><em>' + netTxt(o) + '</em></div>'
-      + '<div class="yr">' + ms.map(m => { const v = sumUp(rowsIn(m + '-01', m + '-31')).g; return '<button type="button" data-mon="' + m + '"' + (m > cur ? ' disabled' : '') + (m === cur ? ' class="now"' : '') + '>' + (+m.slice(5)) + '월<b>' + (v ? manTxt(v) + '만' : '–') + '</b></button>'; }).join('') + '</div><p class="mut unit">번 돈이에요</p>';
+      + '<button type="button" class="mHero" data-l="more" aria-expanded="' + logMore + '"><span>' + y + '년에 남은 돈 ' + IC('chev-d') + '</span><b>' + won(o.net) + '<small>원</small></b><em>' + (netTxt(o) || '아직 적은 돈이 없어요') + '</em></button>'
+      + (logMore ? lisOf(o, trips, daysIn(ya, yz)) : '') + (last ? '<p class="mut">' + (logYear - 1) + '년에는 ' + won(last) + '원을 벌었어요</p>' : '')
+      + '<div class="yr">' + ms.map(m => { const v = unitTxt(sumUp(rowsIn(m + '-01', m + '-31'))); return '<button type="button" data-mon="' + m + '"' + (m > cur ? ' disabled' : '') + (m === cur ? ' class="now"' : '') + '>' + (+m.slice(5)) + '월<b>' + (v ? v + { amt: '만', cnt: '건', unit: '천' }[logUnit] : '–') + '</b></button>'; }).join('') + '</div>' + unitBtn();
     return;
   }
   const [y, m] = logMon.split('-').map(Number), n = new Date(y, m, 0).getDate(), first = (new Date(y, m - 1, 1).getDay() + 6) % 7, a = logMon + '-01', z = logMon + '-' + pad(n);
-  const trips = await range('trips', dayStart(a), dayStart(z) + 864e5 - 1), rode = new Set(trips.map(t => dayKey(t.t)));
-  const o = sumUp(rowsIn(a, z)), goal = D().goal, due = payList(), d = D();
-  let ms = 0, dist = 0; for (const t of trips) { ms += rideMs(t); dist += t.dist || 0; }
+  const trips = await tripsIn(a, z), wkBox = logWk ? await wkHtml(logWk) : '', rode = new Set(trips.map(t => dayKey(t.t)));
+  const o = sumUp(rowsIn(a, z)), goal = D().goal, due = payList(), left = Math.round((dayStart(z) - dayStart(tk)) / 864e5) + (sumUp(rowsOn(tk)).g ? 0 : 1); // left: 이달에 남은 날
   let h = head((y === +cur.slice(0, 4) ? '' : y + '년 ') + m + '월', 'prev', 'next', logMon >= cur, 'year', '1년 보기')
     + '<button type="button" class="mHero" data-l="more" aria-expanded="' + logMore + '"><span>' + (logMon === cur ? '이번 달' : m + '월에') + ' 남은 돈 ' + IC('chev-d') + '</span><b>' + won(o.net) + '<small>원</small></b><em>' + (netTxt(o) || '아직 적은 돈이 없어요') + '</em></button>';
-  if (logMore) h += '<div class="lis">' + Object.entries(o.byP).sort((p, q) => q[1].g - p[1].g).map(([p, v]) => li(esc(p) + (v.c ? ' <small>' + v.c + '건 · 건당 ' + won(v.g / v.c) + '원</small>' : ''), won(v.g) + '원')).join('')
-    + (o.p ? li('그중 미션', won(o.p) + '원', 'mut') : '') + (o.ded.tax ? li('원천세 ' + d.tax + '%', '−' + won(o.ded.tax) + '원') : '') + (o.ded.ins ? li('고용·산재보험 ' + d.ins + '%', '−' + won(o.ded.ins) + '원') : '') + (o.ded.fee ? li('수수료 ' + d.fee + '%', '−' + won(o.ded.fee) + '원') : '')
-    + Object.entries(o.byC).map(([c, v]) => li(esc(c), '−' + won(v) + '원')).join('') + (trips.length ? li('달린 거리와 시간', (dist / 1000).toFixed(0) + 'km · ' + hms(ms)) + (o.g && ms > 18e5 ? li('시간당', won(o.net / (ms / 36e5)) + '원') : '') : '') + '</div>';
-  if (goal > 0 && logMon === cur) { const p = Math.min(100, o.g / goal * 100); h += '<div class="gb"><i style="width:' + p.toFixed(1) + '%"></i></div><p class="mut">' + (o.g < goal ? '이번 달 목표까지 ' + won(goal - o.g) + '원' : '이번 달 목표 ' + won(goal) + '원을 채웠어요') + '</p>'; }
+  if (logMore) h += lisOf(o, trips, daysIn(a, z));
+  if (goal > 0 && logMon === cur) { const p = Math.min(100, o.g / goal * 100); h += '<div class="gb"><i style="width:' + p.toFixed(1) + '%"></i></div><p class="mut">' + (o.g < goal ? '이번 달 목표까지 ' + won(goal - o.g) + '원' + (left > 0 ? ' · 남은 ' + left + '일 동안 하루 ' + won((goal - o.g) / left) + '원' : '') : '이번 달 목표 ' + won(goal) + '원을 채웠어요') + '</p>'; }
   if (due.length && logMon === cur) h += '<button type="button" class="mRow last" data-l="pay" aria-expanded="' + logPay + '"><span><b>들어올 돈</b><small>' + dueTxt(due[0].k) + ' ' + won(due[0].sum) + '원</small></span><i>' + won(due.reduce((s, x) => s + x.sum, 0)) + '원</i></button>'
     + (logPay ? '<div class="lis">' + due.map(x => li(dayTxt(x.k) + ' <small>' + Object.keys(x.by).map(esc).join(' · ') + '</small>', won(x.sum) + '원')).join('') + '</div>' : '');
   h += '<div class="cal">' + ['월', '화', '수', '목', '금', '토', '일', '합계'].map(w => '<em>' + w + '</em>').join('') + '<span></span>'.repeat(first);
-  let wk = 0;
+  let wk = [];
   for (let i = 1; i <= n; i++) {
-    const k = logMon + '-' + pad(i), v = sumUp(rowsOn(k)).g, wx = wxOfDay(k), dw = (first + i - 1) % 7; wk += v;
-    h += '<button type="button" data-k="' + k + '" class="' + (k === logSel ? 'sel ' : '') + (k === tk ? 'now ' : '') + (rode.has(k) ? 'rode' : '') + '"' + (k > tk ? ' disabled' : '') + ' aria-label="' + mdTxt(k) + (v ? ' ' + won(v) + '원' : '') + '"><span>' + i + (wx && wx.code > 0 ? wxIcon(wx) : '') + '</span><b>' + manTxt(v) + '</b></button>';
-    if (dw === 6 || i === n) { h += '<span></span>'.repeat(6 - dw) + '<strong>' + manTxt(wk) + '</strong>'; wk = 0; }
+    const k = logMon + '-' + pad(i), o1 = sumUp(rowsOn(k)), v = o1.g, wx = wxOfDay(k), dw = (first + i - 1) % 7; wk.push(...rowsOn(k));
+    h += '<button type="button" data-k="' + k + '" class="' + (k === logSel ? 'sel ' : '') + (k === tk ? 'now ' : '') + (rode.has(k) ? 'rode' : '') + '"' + (k > tk ? ' disabled' : '') + ' aria-label="' + mdTxt(k) + (v ? ' ' + won(v) + '원' : '') + '"><span>' + i + (wx && wx.code > 0 ? wxIcon(wx) : '') + '</span><b>' + unitTxt(o1) + '</b></button>';
+    if (dw === 6 || i === n) { const w = weekOf(k), t = unitTxt(sumUp(wk)); h += '<span></span>'.repeat(6 - dw) + '<button type="button" class="wkT" data-w="' + w + '" aria-expanded="' + (w === logWk) + '" aria-label="' + mdTxt(w) + '부터 한 주 보기"' + (w > tk ? ' disabled' : '') + '>' + (t || (w > tk ? '' : '–')) + '</button>'; wk = []; }
   }
-  box.innerHTML = h + '</div><p class="mut unit">달력 숫자는 번 돈이에요 (만 원)</p>';
+  box.innerHTML = h + '</div>' + unitBtn() + wkBox;
   $('#logDate').textContent = dayTxt(logSel); $('#logWx').innerHTML = wxLine(logSel);
   renderMoney($('#logMoney'), logSel);
   paintDay($('#logDay'), logSel).catch(() => { });
@@ -1126,17 +1161,19 @@ async function renderLog() {
 }
 function logGo(mon) { // 달을 바꾸면 그달에서 돈이나 기록이 있는 마지막 날을 고른다
   if (mon > today().slice(0, 7)) return;
-  logYear = 0; logMon = mon; logMore = logPay = false; closeEd(); mapClose(); vSay('');
+  logYear = 0; logMon = mon; logMore = logPay = false; logWk = ''; closeEd(); mapClose(); vSay('');
   logSel = mon === today().slice(0, 7) ? today() : Object.keys(INC).filter(k => k.startsWith(mon) && INC[k].length).sort().pop() || mon + '-01';
   renderLog();
 }
 $('#logTop').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  const { l, k, mon } = b.dataset;
+  const { l, k, mon, w } = b.dataset;
   if (mon) logGo(mon);
+  else if (w) { logWk = logWk === w ? '' : w; seeWk(); }
+  else if (l === 'unit') { logUnit = UNITS[logUnit][2]; renderLog(); }
   else if (k) { closeEd(); mapClose(); vSay(''); logSel = k; renderLog(); if ($('#logSel').getBoundingClientRect().top > innerHeight * .75) $('#logSel').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   else if (l === 'prev' || l === 'next') logGo(monAdd(logMon, l === 'prev' ? -1 : 1));
-  else if (l === 'year') { closeEd(); mapClose(); logYear = +logMon.slice(0, 4); renderLog(); }
+  else if (l === 'year') { closeEd(); mapClose(); logYear = +logMon.slice(0, 4); logMore = false; renderLog(); }
   else if (l === 'mon') logGo(logMon);
   else if (l === 'yprev' || l === 'ynext') { logYear += l === 'yprev' ? -1 : 1; renderLog(); }
   else if (l === 'more') { logMore = !logMore; renderLog(); }
@@ -1852,7 +1889,7 @@ async function renderMap() {
   ensureMap(); setTimeout(() => map.invalidateSize(), 50);
   const k = mapDay;
   if (ptsDay.k !== k) $('#mapSum').textContent = '기록을 불러오는 중이에요…';
-  const [pts, bumps, stops, gaps] = await Promise.all([dayPoints(k), dayRange('bumps', k), dayRange('stops', k), dayRange('gaps', k)]);
+  const [pts, bumps, stops, gaps, trips] = await Promise.all([dayPoints(k), dayRange('bumps', k), dayRange('stops', k), dayRange('gaps', k), dayRange('trips', k)]);
   if (k !== mapDay) return;
   if (k === today()) pts.push(...buf);
   layer.clearLayers(); const ll = [];
@@ -1905,8 +1942,10 @@ async function renderMap() {
 
   const nBump = bumps.filter(b => hzKind(b) === 'bump').length, nBrake = bumps.filter(b => hzKind(b) === 'brake').length, nSw = bumps.filter(b => hzKind(b) === 'swerve').length, nCr = bumps.filter(b => hzKind(b) === 'crash').length;
   // 거리는 바로 아래 카드에 있다. 한 번도 없었던 것은 적지 않는다
+  const tMs = trips.reduce((x, t) => x + rideMs(t), 0), tM = trips.reduce((x, t) => x + (S.rec && t.id === S.trip ? S.dist : t.dist || 0), 0), tEnd = trips.map(t => t.end || Date.now());
   $('#mapSum').textContent = pts.length ? [
-    ...[['최고', A.vmax, 'km/h'], ['정차', A.halts.length, '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분)'], ['급감속', A.decels.length, '번'], ['충격', nBump, '번'], ['급제동', nBrake, '번'], ['급핸들', nSw, '번'], ['사고 의심', nCr, '번'], ['배달 방문 추정', V.length, '곳'], ['도착 기록', stops.length, '곳']].filter(x => x[1]).map(x => x[0] + ' ' + x[1] + x[2]),
+    ...(trips.length ? [tstr(trips[0].t) + '~' + tstr(Math.max(...tEnd)) + (trips.length > 1 ? ' (' + trips.length + '번)' : '')] : []),
+    ...[['평균', tMs > 6e4 && tM > 50 ? Math.round(tM / 1000 / (tMs / 36e5)) : 0, 'km/h'], ['최고', A.vmax, 'km/h'], ['정차', A.halts.length, '번(' + Math.round(A.halts.reduce((a, h) => a + h.sec, 0) / 60) + '분)'], ['급감속', A.decels.length, '번'], ['충격', nBump, '번'], ['급제동', nBrake, '번'], ['급핸들', nSw, '번'], ['사고 의심', nCr, '번'], ['배달 방문 추정', V.length, '곳'], ['도착 기록', stops.length, '곳']].filter(x => x[1]).map(x => x[0] + ' ' + x[1] + x[2]),
     ...(gm ? ['빠진 시간 약 ' + Math.round(gm) + '분'] : [])].join(' · ') : '이 날은 경로 기록이 없어요.';
   if (nDoor) $('#mapSum').textContent += ' · 입구 노트 ' + nDoor + '곳(전체 날짜)';
   $('#stopList').innerHTML = stops.length ? stops.map(s => '<li>' + (s.photo ? '<img class="thumb" data-sid="' + s.id + '" alt="">' : '<span class="thumb"></span>') + '<div><b>' + tstr(s.t) + '</b> ' + esc(s.tags.join(', ')) + (s.memo ? '<br><span class="mut">' + esc(s.memo) + '</span>' : '') + '</div><button class="x" data-sdel="' + s.id + '">지우기</button></li>').join('') : '';
