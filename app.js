@@ -643,7 +643,7 @@ async function bbNear(scan) {
 async function bbAuto(why) {
   if (!NATIVE || !window.Android || !Android.blackboxJob || bbBusy || S.rec || nstat().rec || !bbKnown()) return;
   const now = Date.now(), end = why === 'end';
-  if (!end && now - bbFailAt < 600000) return; // 조금 전에 실패했으면 쉬었다가
+  if (!end && now - bbFailAt < (why === 'wifi' ? 60000 : 600000)) return; // 조금 전에 실패했으면 쉬었다가 (와이파이에 새로 붙은 것은 좋은 신호라 조금만)
   if (why === 'open' && now - bbScanAt < 180000) return; // 와이파이 훑기는 자주 하면 안드로이드가 막는다
   const list = await bbPending();
   if (!list.length || bbBusy) return;
@@ -651,7 +651,7 @@ async function bbAuto(why) {
   const near = await bbNear(why !== 'wifi');
   if (!near || S.rec || nstat().rec) return;
   if (near.quiet || (end && near.can)) { await withBlackbox(true, list, true); return; }
-  if (end) bbSay(near.seen ? '폰 와이파이를 ' + bbKnown() + '에 붙이면 위험했던 순간 영상 ' + list.length + '개를 알아서 가져와요.' : bbOffLine(list.length));
+  if (end) bbSay(near.off ? '폰 와이파이가 꺼져 있어 위험했던 순간 영상 ' + list.length + '개를 못 가져왔어요. 시동이 켜져 있을 때 와이파이를 켜면 알아서 가져와요.' : near.seen ? '폰 와이파이를 ' + bbKnown() + '에 붙이면 위험했던 순간 영상 ' + list.length + '개를 알아서 가져와요.' : bbOffLine(list.length));
 }
 function bbOffLine(n) { return '블랙박스가 꺼져 있어 위험했던 순간 영상 ' + n + '개는 다음에 가져와요. 시동이 켜져 있을 때 앱을 열면 알아서 받고, 시동을 끄기 전에 기록을 끝내면 바로 받아요.'; }
 /* 폰이 와이파이에 막 붙었다고 앱(자바)이 알려 줌. 주소가 잡힐 틈을 조금 둔다 */
