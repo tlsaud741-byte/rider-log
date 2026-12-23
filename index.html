@@ -607,7 +607,7 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 .chip.sel{background:var(--lime);color:var(--ink-on)}
 .addBtn{min-height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--lime);color:var(--ink-on);display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;position:static;box-shadow:none}
 .addBtn .ic{width:20px;height:20px;stroke-width:2.2}
-.addBtn,#hAdd{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.addBtn,#hAdd{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .addBtn{min-height:52px}
 .addBtn .ic.mic{width:25px;height:25px;opacity:1;margin-left:-2px}
 #hdQ{width:28px;height:28px;margin-left:8px}
@@ -627,10 +627,15 @@ input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:#C6FF3D
 #addSheet .holdBtn.on{background:var(--surface2,#1c2030);color:#fff;box-shadow:0 0 0 8px rgba(190,255,60,.22)}
 #addSheet .holdBtn.on .ic{display:none}
 #addSheet .holdBtn.on .orbM{display:block}
-#vBox{min-height:86px;display:flex;flex-direction:column;justify-content:flex-end}
+#vBox{min-height:56px;display:flex;flex-direction:column;justify-content:flex-end}
 #vBox .sub{margin:4px 0}
+#vBox .sub.live{color:#fff}
+.vLine{display:flex;gap:10px;align-items:center;margin-bottom:6px}.vLine input{flex:1;min-width:0}.vLine button{flex:none;min-height:44px;padding:0 16px}
 #vTitle{font-size:18px}
 #addSheet{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#addSheet.vlist .blk:not(#voiceCard){display:none}
+#voiceCard h3[hidden]{display:none}
+#voiceCard h3[hidden]+#vBox{min-height:86px}
 #addSheet input{-webkit-user-select:text;user-select:text}
 #voiceCard .vq{color:var(--sub,#999);font-size:13px}
 .fab{position:static}
@@ -1277,10 +1282,9 @@ body.is-paused .recHint{color:var(--mut)}
     <b id="vTitle" hidden></b>
     <p class="sub" id="vMsg"></p>
     <div id="vTextBlk" hidden><label for="vText" id="vTextLbl">알아들은 말 (틀리면 고칠 수 있어요)</label>
-    <input id="vText"></div>
+    <div class="vLine"><input id="vText"><button type="button" id="vParse">수정</button></div></div>
    </div>
    <button type="button" id="vHold" class="holdBtn" aria-label="누르고 있는 동안 말하기"><svg class="ic"><use href="#i-mic"/></svg><canvas class="orbM" aria-hidden="true"></canvas><span>꾹 눌러 말하기</span></button>
-   <div class="row" id="vParseRow" style="margin-top:8px" hidden><button type="button" id="vParse" class="full">수정</button></div>
    <ul class="list" id="vRows"></ul>
    <div class="row" id="vBtns" style="margin-top:14px;gap:20px" hidden><button id="vNo" type="button">취소</button><button class="pri" id="vSave" type="button" disabled>이대로 저장</button></div>
   </div>
