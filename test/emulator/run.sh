@@ -75,13 +75,13 @@ adb shell wm density $DN; adb shell wm size $SZ; sleep 5
 st(){ U eval "(s=>s.$1)(JSON.parse(Android.status()))"; }; ride(){ for i in $(seq $1 $2); do adb emu geo fix $(python3 -c "print(round(126.9019+$i*0.0002,6), round(37.5663+$i*0.00012,6))") >/dev/null 2>&1; sleep 1; done; }
 noti(){ adb shell dumpsys notification --noredact 2>/dev/null | grep -A60 "pkg=$PKG" | grep -E "android.(title|text)="; }
 is "$(has "$(U see '#pauseBtn')" yes)" "기록 중에 일시정지 단추가 다 보임"
-tap '#pauseBtn' 3; shot 07b-paused; is "$(st paused | grep -q true && echo 1 || echo 0)" "일시정지를 누르면 멈춤"; T1=$(U text '#nTime'); D1=$(st dist)
+now(){ echo $(( $(adb shell date +%s | tr -d '\r') * 1000 )); }; P0=$(now); tap '#pauseBtn' 3; shot 07b-paused; is "$(st paused | grep -q true && echo 1 || echo 0)" "일시정지를 누르면 멈춤"; T1=$(U text '#nTime'); D1=$(st dist)
 is "$(noti | grep -q '일시정지 중' && echo 1 || echo 0)" "위쪽 알림에도 일시정지라고 나옴"
 ride 13 30; T2=$(U text '#nTime'); D2=$(st dist); is "$([ -n "$T1" ] && [ "$T1" = "$T2" ] && [ "$D1" = "$D2" ] && echo 1 || echo 0)" "멈춘 동안 시간과 거리가 그대로" "$T1 $D1 → $T2 $D2"
 adb shell input keyevent KEYCODE_HOME; sleep 1; start --ez moveTest true; sleep 3; is "$(noti | grep -q '일시정지한 채 달리고' && echo 1 || echo 0)" "일시정지한 채 달리면 알려 줌" "$(noti | head -4)"; adb shell cmd statusbar expand-notifications; sleep 2; shot 07c-paused-noti; adb shell cmd statusbar collapse; sleep 1
 adb shell am kill $PKG; adb shell am start -S -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 12; shot 07d-paused-again; echo "(다시 연 뒤: $(st rec) $(st paused) $(U text '#pauseBtn'))" >> "$LOG"
 is "$([ "$(st paused)" = true ] && [ "$(has "$(U text '#pauseBtn')" 이어서)" = 1 ] && echo 1 || echo 0)" "앱이 강제로 꺼졌다 켜져도 멈춘 채로 있음"
-tap '#pauseBtn' 3; is "$(st paused | grep -q false && echo 1 || echo 0)" "이어서 기록하기를 누르면 이어짐"; ride 31 42; sleep 4; T3=$(U text '#nTime'); D3=$(st dist); shot 07e-resumed
+P1=$(now); tap '#pauseBtn' 3; is "$(st paused | grep -q false && echo 1 || echo 0)" "이어서 기록하기를 누르면 이어짐"; ride 31 42; sleep 4; T3=$(U text '#nTime'); D3=$(st dist); shot 07e-resumed
 is "$(python3 -c "print(1 if '$T3'>'$T2' and float('$D3')>float('$D2')+50 else 0)")" "이어서 달리면 같은 기록에 더해짐" "$T2 $D2 → $T3 $D3"
 
 # 3. 끝내기: 짧게 누르면 안 끝나고, 길게 누르면 창 없이 결과가 보인다
@@ -137,8 +137,11 @@ if [ -n "$RAWF" ]; then
   adb exec-out cat "$RAWF" > "$OUT/.raw.csv"
   RAWR=$(python3 -c "
 import sys; sys.path.insert(0, 'tools'); import orient
-r = orient.read_raw(sys.argv[1]); s = (r[-1][0] - r[0][0]) / 1000 if r else 0; g = max((b[0] - a[0] for a, b in zip(r, r[1:])), default=0)
-print(open(sys.argv[1]).read(6) == '# raw2' and s > 5 and len(r) / s > 80, '%d줄 %.0f초 1초 %.0f줄, 가장 긴 틈 %dms' % (len(r), s, len(r) / s if s else 0, g))" "$OUT/.raw.csv" 2>&1 | tail -1)
+r = orient.read_raw(sys.argv[1]); p0, p1 = int(sys.argv[2]), int(sys.argv[3])   # 일시정지 때는 일부러 안 적는다: 그 틈만 빼고 센다
+gaps = [(b[0] - a[0], a[0], b[0]) for a, b in zip(r, r[1:])]
+rest = [g for g, a, b in gaps if g > 2000 and a >= p0 - 1000 and b <= p1 + 8000]
+s = (r[-1][0] - r[0][0] - sum(rest)) / 1000 if r else 0; g = max((g for g, a, b in gaps if g not in rest), default=0)
+print(open(sys.argv[1]).read(6) == '# raw2' and s > 5 and len(r) / s > 80 and len(rest) == 1, '%d줄 %.0f초 1초 %.0f줄, 가장 긴 틈 %dms, 일시정지로 쉰 틈 %s초' % (len(r), s, len(r) / s if s else 0, g, [round(x / 1000) for x in rest]))" "$OUT/.raw.csv" "${P0:-0}" "${P1:-0}" 2>&1 | tail -1)
   case "$RAWR" in True*) ok "흔들림 원본이 촘촘히 적힘 (${RAWR#True })";; *) bad "흔들림 원본 (${RAWR#False })";; esac; rm -f "$OUT/.raw.csv"
 else bad "흔들림 원본 파일이 없음"; fi
 adb push "$OUT/.ov.xml" /data/data/$PKG/shared_prefs/overlay.xml >/dev/null 2>&1
