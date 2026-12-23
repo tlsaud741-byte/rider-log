@@ -84,8 +84,8 @@ auto(){
   adb shell am start -n $PKG/kr.golmok.rider.MainActivity --ez bbTest true >/dev/null
   got=""; for i in $(seq 1 40); do sleep 2
     got=$(adb logcat -d -s BBPROTO:I 2>/dev/null | grep -o 'gw=.*' | tail -1); [ -n "$got" ] && break
-    dlg || [ -s "$OUT/ui.xml" ] || continue
-    tapText 'AndroidWifi' >> "$R" && continue; tapText '^(Connect|연결)$' >> "$R"
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 || continue
+    if grep -q '블랙박스 와이파이를 골라' "$OUT/ui.xml"; then tapText 'AndroidWifi' >> "$R"; else tapText '^(Connect|연결)$' >> "$R"; fi
   done; sleep 6
   adb shell cat $D/bb.xml | tr -d '\r' | grep -oE 'name="(ssid|bssid)">[^<]*' | tr '\n' ' ' >> "$R"; echo " / 처음 연결: $got" >> "$R"
   adb shell cat $D/bb.xml | grep -q 'name="bssid"' && ok "처음 연결한 블랙박스의 고유 주소를 기억함" || bad "블랙박스 고유 주소를 기억하지 못함 ($got)"
