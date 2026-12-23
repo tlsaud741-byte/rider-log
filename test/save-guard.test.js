@@ -82,3 +82,30 @@ test('위치 저장이 실패하면 버리지 않고 다음에 다시 저장한�
   await assert.rejects(run.flush());
   assert.deepEqual(run.left(), [1, 2]);
 });
+
+test('한 줄로 합쳐 적은 날의 옛 zip 을 다시 불러와도 두 번 들어가지 않고, 새 줄은 모두 들어간다', async () => {
+  const body = grab(/const key = i => \[i\.day[\s\S]*?return ni;/);
+  const p = [{ cnt: 2, amt: 10000, promo: 0, memo: '점심' }, { cnt: 3, amt: 20000, promo: 0, memo: '' }];
+  const rows = [{ day: '2026-12-20', kind: 'inc', plat: '배민', cnt: 6, amt: 33000, promo: 0, memo: '점심', parts: p }];
+  const day = (d, x) => ({ day: d, kind: 'inc', plat: '배민', ...x }), put = [];
+  const run = new Function('range', 'put', 'dayStart', 'r', "'use strict'; return (async () => { " + body + ' })()');
+  const n = await run(async () => rows, async (s, o) => { put.push(o); }, () => 0, { inc: [...p.map(x => day('2026-12-20', x)), ...p.map(x => day('2026-12-21', x))] });
+  assert.equal(n, 2);
+  assert.deepEqual(put.map(o => [o.day, o.amt]), [['2026-12-21', 10000], ['2026-12-21', 20000]]);
+});
+
+test('운행을 저장하는 중에는 새 기록을 시작하지 않고, 달린 운행은 위치를 거절해도 지우지 않는다', () => {
+  assert.match(grab(/async function stopNativeRec\(\) \{[\s\S]*?\n\}/), /S\.rec = false; S\.ending = true;/);
+  assert.match(grab(/async function startRec\(\) \{[\s\S]*?\n\}/), /if \(S\.ending\) \{[^\n]*return; \}\n  if \(NATIVE\)/);
+  assert.match(grab(/function setRecFace\(on\) \{[\s\S]*?\n\}/), /S\.ending = false/);
+  assert.match(grab(/function onPosErr\(e\) \{[\s\S]*?\n\}/), /S\.rec && !S\.any\) dropRec/);
+});
+
+test('블랙박스 시계를 못 읽었으면 하루가 지나기 전에는 영상을 포기하지 않는다', () => {
+  const sure = (auto, set, ago) => new Function('bbAutoSkew', 'bbSkewSet', grab(/function bbSure\(ev\) \{[^\n]*\}/) + 'return bbSure({ t: Date.now() - ' + ago + ' });')(auto, set);
+  assert.equal(sure(null, false, 5 * 36e5), false);
+  assert.equal(sure(null, false, 25 * 36e5), true);
+  assert.equal(sure(0, false, 5 * 36e5), true);
+  assert.equal(sure(null, true, 5 * 36e5), true);
+  assert.equal((app.match(/bbSure\b/g) || []).length, 3); // 만든 곳 + '없음'을 적는 두 곳
+});

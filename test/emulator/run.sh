@@ -132,7 +132,7 @@ is "$(echo "$M" | grep -q "relative_path=Movies/라이더월렛/, is_pending=0, 
 tap '.vLs [data-c=share]' 4; shot 13h-share; is "$(chooser)" "영상 보내기 = 보낼 앱 고르는 창"; adb shell input keyevent KEYCODE_BACK; sleep 2
 [ "$(U eval "document.querySelector('.clipV')?1:0")" = 1 ] || tap '.vLs .cvw' 3; tap '.clipV [data-c=del]' 2; tap '#askYes' 3; is "$(adb shell "ls $CP/$CN" >/dev/null 2>&1; [ $? != 0 ] && adb shell "content query --uri content://media/external/video/media --projection _display_name" | grep -q "$CN" && echo 1 || echo 0)" "지우기 = 앱 안의 영상만 지워지고 갤러리 것은 남음"
 tap '#outFile' 2; tap '#exMake' 6; shot 13i-saved; ZM=$(adb shell "ls -t $DL/golmok_*.zip" 2>/dev/null | head -1 | tr -d '\r'); ZL=$(zipin "$ZM"); is "$([ "$(has "$(U text '#exMsg')" 저장했어요)" = 1 ] && echo "$ZL" | grep -q points && echo 1 || echo 0)" "자료를 폰에 저장함" "$(U text '#exMsg') $ZM: $ZL"; echo "(저장한 파일: $ZM: $ZL)" >> "$LOG"
-adb shell am force-stop $PKG; sleep 1; start; sleep 12
+adb shell am force-stop $PKG; sleep 1; bash test/emulator/blur_sim.sh "$OUT" put; start; sleep 12 # 앱을 켜면 얼굴·번호판 가린 사본을 뒤에서 만든다
 
 # 옛 앱 기록 불러오기: 버튼을 누르면 사진 창이 아니라 휴대폰 '파일' 창(다운로드)이 열려야 한다 (v37 실폰 버그)
 start --ez zipPickTest true; sleep 6
@@ -142,6 +142,7 @@ if [ -n "$XY" ]; then
   is "$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -qi "documentsui" && echo 1 || echo 0)" "옛 기록 불러오기 = 파일 창이 열림"
   adb shell input keyevent KEYCODE_BACK; sleep 2
 else bad "불러오기 버튼 위치를 못 찾음"; fi
+bash test/emulator/blur_sim.sh "$OUT" check # 얼굴·번호판을 가린 사본 (찾기가 안 되면 가린 척하지 않고 실패로 남는다)
 
 # 떠 있는 창 스위치(v51): 폰의 '다른 앱 위에 표시' 허용이 꺼져 있으면 앱 스위치도 저절로 꺼져야 한다
 adb root >/dev/null 2>&1; sleep 2

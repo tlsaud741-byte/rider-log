@@ -189,14 +189,14 @@ function onPos(p) {
   } else if (f.acc <= 35) S.lastGood = { ...f, t };
   const tracked = GolmokHazard.trackSpeed(gpsSpd, fallback);
   const pt = { t, trip: S.trip, lat: +f.lat.toFixed(7), lon: +f.lon.toFixed(7), acc: f.acc, alt: f.alt == null ? null : +f.alt.toFixed(1), spd: tracked.spd == null ? null : +tracked.spd.toFixed(2), hdg: f.hdg == null || isNaN(f.hdg) ? null : Math.round(f.hdg), ...(tracked.gps ? {} : { gps: false }), ...takeMotion() };
-  buf.push(pt); S.last = pt; noteFix(pt);
+  buf.push(pt); S.last = pt; S.any = true; noteFix(pt);
   if (pt.hdg != null) { HZ.bears.push({ t: pt.t, hdg: pt.hdg, acc: pt.acc }); if (HZ.bears.length > 8) HZ.bears.shift(); }
   $('#nDist').textContent = (S.dist / 1000).toFixed(1);
   kgCheck(); S.tot = kgBase + S.dist; paintRecSay();
   if (live) live.addPoint(pt);
 }
 function onPosErr(e) {
-  if (e.code === 1) { S.gpsNo = true; if (S.rec && !S.last) dropRec().catch(() => { }); toast('위치를 허용해야 기록할 수 있어요. 설정 → 도움말에 허용하는 방법이 있어요.', 6000); }
+  if (e.code === 1) { S.gpsNo = true; if (S.rec && !S.any) dropRec().catch(() => { }); toast('위치를 허용해야 기록할 수 있어요. 설정 → 도움말에 허용하는 방법이 있어요.', 6000); }
   else gpsOk(false);
 }
 function startGps() { if (S.watch != null) return; if (!navigator.geolocation) { toast('이 브라우저는 위치를 지원하지 않아요.'); return; } S.gpsNo = false; S.watch = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); }
@@ -298,7 +298,7 @@ function setRecFace(on) {
   b.style.setProperty('--p', '0');
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
   b.setAttribute('aria-label', on ? '기록 중. 길게 누르면 끝나요' : '기록 시작');
-  document.body.classList.toggle('is-rec', !!on);
+  document.body.classList.toggle('is-rec', !!on); S.ending = false;
   if (on) { bbOffer = null; bbSay(''); $('#nowDay').hidden = true; mapClose(); }
   paintHead();
   paintPause();
@@ -317,7 +317,7 @@ window.nativeMsg = m => toast(m, 7000);
 /* '기록 켤까요?' 알림을 눌러 열면 오늘 화면으로 (시작은 공을 눌러서) */
 window.nativeOpenRec = () => { if (S.rec && !S.paused) return; show('home'); toast(S.rec ? '일시정지한 채 움직이고 있어요. ‘이어서 기록하기’를 눌러 주세요.' : '움직이고 있어요. 공을 누르면 기록이 시작돼요.', 5000); };
 window.nativeStarted = () => { nativeUiOn(Date.now()); };
-window.nativeResume = () => { if (curTab === 'all') paintSet().catch(() => { }); if (S.rec) syncNative().catch(() => { }); else { const st = nstat(); if (st.rec) restoreNative(st); else bbAuto('open').catch(() => { }); } battWarn(nstat()); };
+window.nativeResume = () => { if (curTab === 'all') paintSet().catch(() => { }); if (S.rec) syncNative().catch(() => { }); else if (!S.ending) { const st = nstat(); if (st.rec) restoreNative(st); else bbAuto('open').catch(() => { }); } battWarn(nstat()); };
 async function restoreNative(st) {
   S.trip = Number(st.trip); nativeUiOn(st.t0 || Date.now(), st); await syncNative(); kgArm().catch(() => { });
 }
@@ -336,7 +336,7 @@ async function startNativeRec() {
 async function stopNativeRec() {
   const st = nstat();
   endPause(); if (NATIVE) { try { Android.pause && Android.pause(false); } catch (e) { } }
-  Android.stop(); clearInterval(syncT); clearInterval(S.timer); S.rec = false;
+  Android.stop(); clearInterval(syncT); clearInterval(S.timer); S.rec = false; S.ending = true; // 저장이 끝날 때까지 새 기록을 시작하지 않는다 (두 운행이 섞이지 않게)
   await new Promise(r => setTimeout(r, 600)); widgetPush();
   await syncNative(); await flush();
   const tr = (await range('trips')).find(x => x.id === S.trip);
@@ -355,12 +355,13 @@ async function stopNativeRec() {
 
 async function startRec() {
   if (!consentOk()) { onbOpen('gate'); return; } // 위치 동의 없이는 기록을 못 켠다
+  if (S.ending) { toast('방금 운행을 저장하고 있어요. 잠시 뒤에 다시 눌러 주세요.'); return; }
   if (NATIVE) return startNativeRec();
   await motionPermission();
   startGps();
   const t = Date.now();
   S.trip = await put('trips', { t, end: null, dist: 0, ...recTag() });
-  Object.assign(S, { rec: true, last: null, lastGood: null, dist: 0, bumps: 0 });
+  Object.assign(S, { rec: true, last: null, lastGood: null, dist: 0, bumps: 0, any: false }); // any: 이 운행에 위치가 하나라도 남았는지
   resetPause(); S.gpsOk = false;
   await kgArm().catch(() => { });
   HZ.prev = null; HZ.lastBrake = 0; HZ.lastSwerve = 0;
@@ -381,8 +382,11 @@ async function dropRec() {
   localStorage.removeItem('openTrip'); await del('trips', S.trip); refresh();
 }
 async function stopRec() {
-  if (NATIVE) return stopNativeRec();
-  endPause(); S.rec = false; clearInterval(S.timer); rawFlush(); await flush();
+  try { await (NATIVE ? stopNativeRec() : stopWebRec()); }
+  catch (e) { if (!S.ending) throw e; setRecFace(false); toast('운행을 끝내다 저장하지 못했어요. 휴대폰 저장 공간을 확인하고 앱을 다시 열어 주세요: ' + e.message, 7000); }
+}
+async function stopWebRec() {
+  endPause(); S.rec = false; S.ending = true; clearInterval(S.timer); rawFlush(); await flush();
   const skew = bbSkewSet ? { bbSkewMs: bbSkewMem } : {};
   const pz = S.pauses.length ? { pauses: S.pauses } : {};
   const tr0 = (await range('trips')).find(x => x.id === S.trip) || {};
@@ -530,6 +534,8 @@ function skewText(sec) {
   return t + (sec > 0 ? ' 빨라요' : ' 느려요');
 }
 function bbSkew() { return bbAutoSkew != null ? bbAutoSkew : bbSkewMem; }
+/* '블랙박스에 없음'이라고 못 박아도 되는 순간인지. 블랙박스 시계를 못 읽으면 시계가 몇 시간 틀려도 모르므로, 하루가 지나기 전에는 포기하지 않는다 */
+function bbSure(ev) { return bbAutoSkew != null || bbSkewSet || Date.now() - ev.t > 864e5; }
 function paintSkew() {
   const el = $('#bbSkewTxt');
   if (!el) return;
@@ -700,7 +706,7 @@ async function withBlackbox1(download, events, quiet, test) {
       events = r ? [{ id: null, t: r.start + 20000 - (bbSkew() || 0) }] : [];
     } else {
       // 블랙박스가 이미 덮어쓴 순간은 '없음'으로 적어 두고 다시 찾지 않는다
-      for (const ev of GolmokHazard.goneClips(files, events, bbSkew())) { await put('bumps', { ...ev, noClip: true }); events = events.filter(e => e !== ev); }
+      for (const ev of GolmokHazard.goneClips(files, events, bbSkew()).filter(bbSure)) { await put('bumps', { ...ev, noClip: true }); events = events.filter(e => e !== ev); }
     }
     // 위험 순간 앞뒤 15초가 걸치는 파일만 (경계면 앞뒤 두 파일), 자르기는 폰에서. 순간마다 따로 받아 저장해서, 끊겨도 받은 것은 남는다
     const lots = GolmokHazard.clipLots(GolmokHazard.clipCutsForEvents(files, events, bbSkew(), 15000));
@@ -716,7 +722,7 @@ async function withBlackbox1(download, events, quiet, test) {
         if (!test) await linkClips(mine, p.saved, files);
       } else if ((p.past || []).length) {
         // 그 시각 전에 끝난 파일뿐이고 그 뒤 파일도 있으면 블랙박스가 꺼져 있던 때다
-        for (const ev of mine) if (p.past.includes(ev.id) && GolmokHazard.clipRanges(files).some(c => c.start > ev.t + bbSkew())) await put('bumps', { ...ev, noClip: true });
+        for (const ev of mine) if (p.past.includes(ev.id) && bbSure(ev) && GolmokHazard.clipRanges(files).some(c => c.start > ev.t + bbSkew())) await put('bumps', { ...ev, noClip: true });
       } else { bad++; sum.log.push(p.error || '받기 실패'); }
       sum.bytes += p.gotBytes || 0;
       sum.log.push(...(p.log || []));
@@ -2440,7 +2446,8 @@ async function importOld(file) {
     // 수입·비용을 가장 먼저 (작고 가장 중요해서, 위치 기록이 크더라도 먼저 안전하게 넣는다)
     await step('수입·비용', async () => {
       const key = i => [i.day, i.kind, i.plat, i.cnt, i.amt, i.promo, i.memo].join('|');
-      const haveI = new Set((await range('income')).map(key)); let ni = 0;
+      const haveI = new Set((await range('income')).flatMap(i => [i, ...(i.parts || []).map(p => ({ ...i, ...p }))]).map(key)); // 한 줄로 합쳐 적은 것(parts)도 이미 있는 것으로 본다
+      let ni = 0;
       for (const i of r.inc) { if (haveI.has(key(i))) continue; haveI.add(key(i)); await put('income', { t: dayStart(i.day) + 12 * 36e5, ...i }); ni++; }
       return ni;
     });
