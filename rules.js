@@ -230,8 +230,12 @@
   function addDays(k, n) { var d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); }
   function parseVoice(text, todayKey) {
     var t = String(text || '').replace(/[.!?]/g, ' ').replace(/(\d)\s*,\s*(\d{3})/g, '$1$2').replace(/(\d)\s*,\s*(\d{3})/g, '$1$2');
-    // 뭉개진 숫자(‘66,4원’처럼 쉼표 뒤가 1~2자리)는 건수·금액으로 짐작하지 않는다
-    t = t.replace(/\d+,\d{1,2}(?!\d)(\s*(만|천|백))*(\s*(원|건))?/g, ' §뭉 ');
+    // 뭉개진 숫자(쉼표 뒤가 1~2자리)는 건수로 짐작하지 않는다
+    // 폰이 ‘육만육천 사 원’을 ‘66,4원’으로 적는 일이 있어(가운데 0이 빠짐), 앞이 두 자리 이상이면 66,004원으로 읽고 ‘짐작’ 표시를 붙인다. 만·천·백·건이 붙으면 짐작하지 않는다
+    t = t.replace(/(\d+),(\d{1,2})(?!\d)((?:\s*(?:만|천|백))*)(\s*(?:원|건))?/g, function (all, a, b, big, u) {
+      if (big || a.length < 2 || (u && u.trim() === '건')) return ' §뭉 ';
+      return ' §추 ' + a + ('00' + b).slice(-3) + '원 ';
+    });
     // 음성 인식이 자주 틀리는 말 보정: 열세→열쇠·열셋, 건→권·견·껀 (숫자 뒤에서만)
     t = t.replace(/열\s*(쇠|쉐|쎄|셋|세)/g, '열세').replace(/열\s*(둘|두|뚜)/g, '열두').replace(/열\s*(하나|한)/g, '열한').replace(/열\s*(넷|네)/g, '열네')
       .replace(/(\d|열|스물|스무|서른|마흔|한|두|세|네|다섯|여섯|일곱|여덟|아홉|십|백|천|만|하나|둘|셋|넷)\s*(권|견|껀|겅|컨)(?![가-힣])/g, '$1건')
@@ -271,7 +275,7 @@
       merged.push(tk);
     }
     toks = merged;
-    var items = [], cur = null, promoFlag = false, day = todayKey, heard = [];
+    var items = [], cur = null, promoFlag = false, guess = false, day = todayKey, heard = [];
     function flush() { if (cur && (cur.amt || cur.promo || cur.cnt || cur.unclear)) items.push(cur); cur = null; }
     function mk(cat, type) { flush(); cur = { type: type || 'inc', cat: cat || '', day: day, cnt: 0, amt: 0, promo: 0 }; return cur; }
     toks.forEach(function (k) {
@@ -284,10 +288,12 @@
           if (promoFlag && cur.type === 'inc') { if (cur.promo) mk(cur.cat); cur.promo = k.q; promoFlag = false; }
           else if (cur.amt) { mk(''); cur.amt = k.q; }
           else cur.amt = k.q;
+          if (guess) { cur.guess = true; guess = false; }
         }
         return;
       }
       var w = k.w, hit = false, i;
+      if (w === '§추') { guess = true; return; }
       if (w === '§뭉') { if (!cur) mk(''); cur.unclear = true; promoFlag = false; return; }
       for (i = 0; i < V_DAY.length; i++) if (V_DAY[i][0].test(w)) { day = addDays(todayKey, V_DAY[i][1]); if (cur && !cur.amt && !cur.promo) cur.day = day; hit = true; break; }
       if (hit) return;
