@@ -565,6 +565,7 @@ async function linkClips(events, saved, catalog) {
     }
     if (clips.length) await put('bumps', { ...ev, clips });
   }
+  clipKey = '';
 }
 function showBbSteps(p) {
   const box = $('#bbSteps');
@@ -615,16 +616,16 @@ let bbScanAt = 0, bbFailAt = 0;
 async function bbPending() { return GolmokHazard.pendingClips(await range('bumps', dayStart(today()) - (BB_DAYS - 1) * 864e5), dayKey, BB_MAX_EVENTS); }
 let bbLook = false; // 기록을 막 끝내고 블랙박스를 찾는 동안. 아직 해 보지도 않고 '못 가져왔어요'라고 하지 않게
 let bbMsg = '', bbOffer = null; // bbOffer: 아직 연결한 적 없는 블랙박스가 옆에 보일 때 { k, n, joined }
-function bbSay(t) { bbMsg = t || ''; const el = $('#bbProg'); el.textContent = bbMsg; el.hidden = !t; paintBbLine().catch(() => { }); }
+function bbSay(t) { bbMsg = t || ''; const el = $('#bbProg'); el.textContent = bbMsg; el.hidden = !t; paintBbLine().catch(() => { }); if (outOn === 'vid') paintVid().catch(() => { }); }
 /* 오늘 화면의 블랙박스 한 줄. 할 말이 있을 때만 보이고, 누르면 블랙박스 화면으로 간다 */
 async function paintBbLine() {
   let t = bbMsg;
   if (!t && bbOffer && !bbKnown()) t = GolmokHazard.offerLine(bbOffer.k, bbOffer.n, today()) + ' 눌러서 한 번만 연결해 주세요.';
-  if (!t && !S.rec && bbKnown()) { const n = (await bbPending()).length; if (n) t = '위험했던 순간 영상 ' + n + (bbLook ? '개를 가져오려고 블랙박스를 찾고 있어요.' : '개를 아직 못 가져왔어요. 시동이 켜져 있을 때 앱을 열면 알아서 가져와요.'); }
+  if (!t && !S.rec && bbKnown()) { const n = (await bbPending()).length; if (n) t = '위험했던 순간 영상 ' + n + (bbLook ? '개를 가져오려고 블랙박스를 찾고 있어요.' : '개를 아직 못 가져왔어요. 시동이 켜져 있을 때 앱을 열면 알아서 가져와요. 지금 켜져 있으면 여기를 누르세요.'); }
   if (S.rec) t = '';
   $('#nowBb').hidden = !t; $('#nowBb span').textContent = t;
 }
-$('#nowBb').onclick = () => show('data', 'bb');
+$('#nowBb').onclick = () => vidGet();
 /* 지금 블랙박스가 켜져 있는지 앱(자바)에 물어본다. scan: 둘레 와이파이를 새로 훑음 (최대 5초). 붙지는 않는다 */
 async function bbNear(scan) {
   if (!NATIVE || !window.Android || !Android.blackboxJob || bbBusy) return null;
@@ -664,13 +665,13 @@ async function bbAfterRide() {
 async function withBlackbox(download, events, quiet, test) {
   if (bbBusy) { if (!quiet) toast('블랙박스 일을 하고 있어요. 끝나면 다시 눌러 주세요.', 4000); return null; }
   bbBusy = true;
-  try { return await withBlackbox1(download, events, quiet, test); } finally { bbBusy = false; if (bbKnown()) bbOffer = null; paintBbExtra(); }
+  try { return await withBlackbox1(download, events, quiet, test); } finally { bbBusy = false; if (bbKnown()) bbOffer = null; paintBbExtra(); if (curTab === 'home' || curTab === 'inc') refresh(); }
 }
 async function withBlackbox1(download, events, quiet, test) {
   const recNow = () => S.rec || nstat().rec;
   if (recNow()) { if (!quiet) toast('기록 중에는 블랙박스에 연결하지 않아요.', 5000); return null; }
   if (!quiet) {
-    show('data', 'bb');
+    if (test) show('data', 'bb');
     const box = $('#bbSteps');
     if (box) box.textContent = '';
     bbSay('블랙박스를 찾는 중이에요. 시동이나 블랙박스 전원이 켜져 있어야 해요. 휴대폰 안내가 뜨면 허용해 주세요.');
@@ -722,7 +723,7 @@ async function withBlackbox1(download, events, quiet, test) {
     }
     const left = test ? 0 : (await bbPending()).length;
     if (left) bbFailAt = Date.now(); // 남았으면 10분은 스스로 다시 붙지 않는다 (같은 것을 되풀이하지 않게)
-    bbSay((done.size ? '위험했던 순간 영상 ' + done.size + '개를 이 폰에 저장했어요.' : bad ? '영상을 받지 못했어요.' : left ? '' : '블랙박스에 그때 영상이 남아 있지 않아요.')
+    bbSay((done.size ? '위험했던 순간 영상 ' + done.size + '개를 가져왔어요.' : bad ? '영상을 받지 못했어요.' : left ? '' : '블랙박스에 그때 영상이 남아 있지 않아요.')
       + (left ? ' 남은 ' + left + '개는 다음에 알아서 가져와요.' : ''));
     if (quiet && done.size && curTab !== 'home') toast('블랙박스에서 위험했던 순간 영상 ' + done.size + '개를 가져왔어요.', 4000);
     if (done.size || bad) bbLine(done.size > 0, '영상 ' + done.size + '개', bbMb(sum.bytes) + ' 받음 · ' + Math.round(sum.ms / 1000) + '초 걸림' + (sum.ms > 0 ? ' (1초에 ' + bbMb(sum.bytes / sum.ms * 1000) + ')' : '') + (done.size ? '\n' + (sum.part ? '필요한 부분만 받았어요' : '파일을 통째로 받았어요') : '') + (sum.log.length ? '\n' + sum.log.slice(0, 8).join('\n') : ''));
@@ -1064,10 +1065,11 @@ $('#nowWeek').onclick = () => { logMon = today().slice(0, 7); logSel = today(); 
 $('.recSay').onclick = () => { if (!S.rec && $('.recStage').classList.contains('again')) $('#recBtn').click(); };
 /* 하루 카드: 달린 길 그림(누르면 그 자리에서 큰 지도) · 거리·시간·시간당 · 궁금한 자리 한 줄. 오늘과 내 기록이 같은 것을 쓴다 */
 async function paintDay(el, k) {
-  if (!el.firstChild) el.innerHTML = '<div class="dTop"></div><div class="dBig"></div><div class="dRest"></div>';
+  if (!el.firstChild) el.innerHTML = '<div class="dTop"></div><div class="dBig"></div><div class="dRest"></div><div class="dVid"></div>';
   const seq = el._seq = (el._seq || 0) + 1, trips = await dayRange('trips', k), top = el.querySelector('.dTop'), rest = el.querySelector('.dRest');
   if (el._seq !== seq) return;
   el._k = k; el.classList.toggle('none', !trips.length);
+  paintClips(el.querySelector('.dVid'), c => dayKey(c.at) === k).catch(() => { });
   if (!trips.length) { el._key = ''; top.innerHTML = ''; rest.innerHTML = '<p class="mut">이 날은 기록한 길이 없어요.</p>'; return; }
   let ms = 0, dist = 0; for (const t of trips) { ms += rideMs(t); dist += S.rec && t.id === S.trip ? S.dist : t.dist || 0; }
   const o = sumUp(rowsOn(k)), h = ms / 36e5, q = spotQ && spotQ.k === k ? spotQ.list[spotQ.i] : null;
@@ -1124,7 +1126,7 @@ async function wkHtml(w) {
 }
 const li = (l, v, c = '') => '<div class="li ' + c + '"><span>' + l + '</span><b>' + v + '</b></div>';
 async function renderLog() {
-  const box = $('#logTop'), tk = today(), cur = tk.slice(0, 7);
+  const box = $('#logTop'), cal = $('#logCal'), tk = today(), cur = tk.slice(0, 7);
   const head = (t, prev, next, end, act, lbl) => '<div class="lgHead"><button type="button" data-l="' + prev + '" aria-label="앞으로 가기">' + IC('chev-l') + '</button><h2>' + t + '</h2><button type="button" data-l="' + next + '" aria-label="다음으로 가기"' + (end ? ' disabled' : '') + '>' + IC('chev-r') + '</button><button type="button" class="lnk" data-l="' + act + '">' + lbl + '</button></div>';
   $('#logSel').hidden = !!logYear;
   if (logYear) {
@@ -1133,8 +1135,9 @@ async function renderLog() {
     if (String(logYear) !== y) return; // 기다리는 사이에 다른 해로 넘어갔다
     box.innerHTML = head(y + '년', 'yprev', 'ynext', y >= cur.slice(0, 4), 'mon', '달력 보기')
       + '<button type="button" class="mHero" data-l="more" aria-expanded="' + logMore + '"><span>' + y + '년에 남은 돈 ' + IC('chev-d') + '</span><b>' + won(o.net) + '<small>원</small></b><em>' + (netTxt(o) || '아직 적은 돈이 없어요') + '</em></button>'
-      + (logMore ? lisOf(o, trips, daysIn(ya, yz)) : '') + (last ? '<p class="mut">' + (logYear - 1) + '년에는 ' + won(last) + '원을 벌었어요</p>' : '')
-      + '<div class="yr">' + ms.map(m => { const v = unitTxt(sumUp(rowsIn(m + '-01', m + '-31'))); return '<button type="button" data-mon="' + m + '"' + (m > cur ? ' disabled' : '') + (m === cur ? ' class="now"' : '') + '>' + (+m.slice(5)) + '월<b>' + (v ? v + { amt: '만', cnt: '건', unit: '천' }[logUnit] : '–') + '</b></button>'; }).join('') + '</div>' + unitBtn();
+      + (logMore ? lisOf(o, trips, daysIn(ya, yz)) : '') + (last ? '<p class="mut">' + (logYear - 1) + '년에는 ' + won(last) + '원을 벌었어요</p>' : '');
+    cal.innerHTML = '<div class="yr">' + ms.map(m => { const v = unitTxt(sumUp(rowsIn(m + '-01', m + '-31'))); return '<button type="button" data-mon="' + m + '"' + (m > cur ? ' disabled' : '') + (m === cur ? ' class="now"' : '') + '>' + (+m.slice(5)) + '월<b>' + (v ? v + { amt: '만', cnt: '건', unit: '천' }[logUnit] : '–') + '</b></button>'; }).join('') + '</div>' + unitBtn();
+    paintOut();
     return;
   }
   const [y, m] = logMon.split('-').map(Number), n = new Date(y, m, 0).getDate(), first = (new Date(y, m - 1, 1).getDay() + 6) % 7, a = logMon + '-01', z = logMon + '-' + pad(n);
@@ -1146,28 +1149,125 @@ async function renderLog() {
   if (goal > 0 && logMon === cur) { const p = Math.min(100, o.g / goal * 100); h += '<div class="gb"><i style="width:' + p.toFixed(1) + '%"></i></div><p class="mut">' + (o.g < goal ? '이번 달 목표까지 ' + won(goal - o.g) + '원' + (left > 0 ? ' · 남은 ' + left + '일 동안 하루 ' + won((goal - o.g) / left) + '원' : '') : '이번 달 목표 ' + won(goal) + '원을 채웠어요') + '</p>'; }
   if (due.length && logMon === cur) h += '<button type="button" class="mRow last" data-l="pay" aria-expanded="' + logPay + '"><span><b>들어올 돈</b><small>' + dueTxt(due[0].k) + ' ' + won(due[0].sum) + '원</small></span><i>' + won(due.reduce((s, x) => s + x.sum, 0)) + '원</i></button>'
     + (logPay ? '<div class="lis">' + due.map(x => li(dayTxt(x.k) + ' <small>' + Object.keys(x.by).map(esc).join(' · ') + '</small>', won(x.sum) + '원')).join('') + '</div>' : '');
-  h += '<div class="cal">' + ['월', '화', '수', '목', '금', '토', '일', '합계'].map(w => '<em>' + w + '</em>').join('') + '<span></span>'.repeat(first);
+  box.innerHTML = h;
+  h = '<div class="cal">' + ['월', '화', '수', '목', '금', '토', '일', '합계'].map(w => '<em>' + w + '</em>').join('') + '<span></span>'.repeat(first);
   let wk = [];
   for (let i = 1; i <= n; i++) {
     const k = logMon + '-' + pad(i), o1 = sumUp(rowsOn(k)), v = o1.g, wx = wxOfDay(k), dw = (first + i - 1) % 7; wk.push(...rowsOn(k));
     h += '<button type="button" data-k="' + k + '" class="' + (k === logSel ? 'sel ' : '') + (k === tk ? 'now ' : '') + (rode.has(k) ? 'rode' : '') + '"' + (k > tk ? ' disabled' : '') + ' aria-label="' + mdTxt(k) + (v ? ' ' + won(v) + '원' : '') + '"><span>' + i + (wx && wx.code > 0 ? wxIcon(wx) : '') + '</span><b>' + unitTxt(o1) + '</b></button>';
     if (dw === 6 || i === n) { const w = weekOf(k), t = unitTxt(sumUp(wk)); h += '<span></span>'.repeat(6 - dw) + '<button type="button" class="wkT" data-w="' + w + '" aria-expanded="' + (w === logWk) + '" aria-label="' + mdTxt(w) + '부터 한 주 보기"' + (w > tk ? ' disabled' : '') + '>' + (t || (w > tk ? '' : '–')) + '</button>'; wk = []; }
   }
-  box.innerHTML = h + '</div>' + unitBtn() + wkBox;
+  cal.innerHTML = h + '</div>' + unitBtn() + wkBox;
+  paintOut();
   $('#logDate').textContent = dayTxt(logSel); $('#logWx').innerHTML = wxLine(logSel);
   renderMoney($('#logMoney'), logSel);
   paintDay($('#logDay'), logSel).catch(() => { });
   if (Date.now() - wxAt > 6e5) { wxAt = Date.now(); wxSweep().then(c => { if (c && curTab === 'inc') renderLog(); }).catch(() => { }); }
 }
+/* ---------- 내보내기: 자료 파일과 블랙박스 영상 ----------
+   둘 다 내 기록 위쪽에 늘 보인다. 창을 띄우지 않고 단추 바로 아래에서 펼친다. 그날 영상은 하루 칸(오늘·고른 날)의 길 그림 아래에도 바로 나온다. */
+let outOn = ''; // 펼친 것: 'file' 자료 · 'vid' 영상
+function paintOut(tap) {
+  for (const [id, k] of [['#outFile', 'file'], ['#outVid', 'vid']]) $(id).setAttribute('aria-expanded', String(outOn === k));
+  $('#exBox').hidden = outOn !== 'file'; $('#vidBox').hidden = outOn !== 'vid';
+  if (tap) exSay('');
+  if (outOn === 'file') { const R = exRanges(); if (!R[exSel]) exSel = 'mon'; $('#exChips').innerHTML = Object.entries(R).map(([k, v]) => '<button type="button" class="chip' + (k === exSel ? ' sel' : '') + '" aria-pressed="' + (k === exSel) + '" data-x="' + k + '">' + v.lbl + '</button>').join(''); paintBkLast(); }
+  loadClips().then(() => { $('#vidN').textContent = CLIPS.length || ''; if (outOn === 'vid') return paintVid(); }).catch(() => { });
+}
+$('#exChips').onclick = e => { const b = e.target.closest('[data-x]'); if (!b || exBusy) return; exSel = b.dataset.x; $('#exShare').hidden = true; paintOut(true); };
+/* 블랙박스에서 가져와 앱 안에 둔 영상. 파일 목록은 앱(자바)이, 언제 무슨 일이었는지는 위험 순간 기록(bumps.clips)이 안다.
+   d 날짜 폴더 · n 파일 이름 · b 크기 · t 받은 때 · x 가린 사본(1 있음, 0 만드는 중, -1 못 만듦) · s 갤러리에 있음(1 원본, 2 가린 것, 3 둘 다) */
+let CLIPS = [], clipKey = '', clipEv = {}, vidAll = false;
+const clipId = c => c.d + '/' + c.n, clipMask = () => localStorage.getItem('clipMask') === '1';
+const clipUrl = (c, v) => '/clip/' + encodeURIComponent(c.d) + '/' + encodeURIComponent(c.n) + '/' + v;
+async function loadClips() {
+  let l = []; try { l = NATIVE && Android.clipList ? JSON.parse(Android.clipList()) : []; } catch (e) { }
+  const key = l.map(clipId).join();
+  if (key !== clipKey) {
+    const by = {};
+    if (l.length) for (const b of await range('bumps', Math.min(...l.map(c => c.t)) - (BB_DAYS + 1) * 864e5, 9e15)) for (const c of b.clips || []) if (c.path) by[c.path.split('/').slice(-2).join('/')] = b;
+    clipEv = by; clipKey = key;
+  }
+  for (const c of l) { c.ev = clipEv[clipId(c)]; c.at = c.ev ? c.ev.t : c.t; }
+  CLIPS = l.sort((a, b) => b.at - a.at || (a.n < b.n ? -1 : 1));
+  // 그 순간이 두 파일에 걸쳐 있으면 영상도 둘이다: 앞부분·뒷부분
+  CLIPS.forEach((c, i) => { const same = o => o && c.ev && o.ev === c.ev; c.half = same(CLIPS[i + 1]) ? ' 앞부분' : same(CLIPS[i - 1]) ? ' 뒷부분' : ''; });
+}
+const clipName = c => c.ev ? { crash: '사고 의심', brake: '급제동', swerve: '급핸들', bump: '충격' }[hzKind(c.ev)] : '블랙박스 영상';
+const clipHas = c => (c.s & (clipMask() ? 2 : 1)) > 0;
+const clipRow = c => '<div class="clip" data-d="' + esc(c.d) + '" data-n="' + esc(c.n) + '"><button type="button" class="cvw" data-c="play" aria-label="' + clipName(c) + ' 영상 보기"><img alt="" src="' + esc(clipUrl(c, 'shot')) + '" onerror="this.remove()">' + IC('play') + '</button><span><b>' + clipName(c) + '</b><small>' + mdTxt(dayKey(c.at)) + ' ' + tstr(c.at) + c.half + '</small></span><button type="button" class="lnk' + (clipHas(c) ? ' did' : '') + '" data-c="save">' + (clipHas(c) ? '저장됨' : '저장') + '</button><button type="button" class="lnk" data-c="share">보내기</button></div>';
+/* 상자 안의 영상 줄을 다시 그린다. 보고 있는 영상이 끊기지 않게, 같은 영상들이면 '저장됨' 표시만 바꾼다 */
+async function paintClips(box, pick) {
+  if (!NATIVE) return;
+  await loadClips();
+  const l = CLIPS.filter(pick), key = l.map(c => clipId(c) + c.at + c.half).join();
+  if (box._k !== key) { box._k = key; box.innerHTML = l.map(clipRow).join(''); return; }
+  box.querySelectorAll('.clip').forEach((e, i) => { const b = e.querySelector('[data-c=save]'), on = clipHas(l[i]); b.classList.toggle('did', on); b.textContent = on ? '저장됨' : '저장'; });
+}
+async function paintVid() {
+  const box = $('#vidBox'); if (!box.firstChild) box.innerHTML = '<p class="vSt"></p><button type="button" class="pri full" data-c="get"></button><label class="ckrow"><input type="checkbox" id="clipMask"><span>얼굴·번호판 가리고 내보내기<small>가린 영상은 소리가 없어요. 끄면 찍힌 그대로 나가요</small></span></label><div class="vLs"></div><button type="button" class="lnk" data-c="all"></button>';
+  const kn = bbKnown(), left = kn ? await bbPending() : [], n = left.length, st = box.querySelector('.vSt'), get = box.querySelector('[data-c=get]'), all = box.querySelector('[data-c=all]');
+  st.textContent = bbMsg || (!kn ? '블랙박스를 한 번만 연결하면, 위험했던 순간의 앞뒤 15초를 알아서 가져와요.' : n ? '아직 못 가져온 영상이 ' + n + '개 있어요 (' + [...new Set(left.map(e => mdTxt(dayKey(e.t))))].join(', ') + '). ' + (S.rec ? '기록을 끝내면 알아서 가져와요.' : '시동이 켜져 있을 때 눌러 주세요.') : CLIPS.length ? '위험했던 순간이 생기면 알아서 가져와요.' : '아직 가져온 영상이 없어요. 급제동이나 급핸들 같은 순간이 생기면 알아서 가져와요.');
+  get.textContent = kn ? '지금 가져오기' : '블랙박스 연결하기'; get.hidden = !!kn && (!n || S.rec); get.disabled = bbBusy;
+  box.querySelector('.ckrow').hidden = !CLIPS.length; $('#clipMask').checked = clipMask();
+  const few = vidAll ? CLIPS : CLIPS.slice(0, 6); all.hidden = CLIPS.length <= few.length; all.textContent = '영상 ' + CLIPS.length + '개 모두 보기';
+  await paintClips(box.querySelector('.vLs'), c => few.some(f => clipId(f) === clipId(c)));
+}
+/* 못 가져온 영상을 지금 가져온다 (화면은 옮기지 않음). 아직 연결한 적이 없으면 연결하는 화면으로 */
+async function vidGet() {
+  if (!bbKnown()) { show('data', 'bb'); return; }
+  const left = await bbPending();
+  if (left.length && !bbBusy && !S.rec) return withBlackbox(true, left);
+  if (curTab === 'inc') return;
+  outOn = 'vid'; show('inc');
+}
+async function clipPlay(row, c) {
+  const old = $('.clipV'), same = old && old.previousElementSibling === row;
+  if (old) { const v = old.querySelector('video'); if (v) { v.pause(); if (v._u) URL.revokeObjectURL(v._u); } old.remove(); }
+  if (same) return;
+  const mask = clipMask() && c.x === 1, box = document.createElement('div');
+  if (c.b > 12e7) { Android.clipAct('open', c.d, c.n, mask); return; } // 통째로 받은 큰 파일은 폰의 영상 앱으로
+  box.className = 'clipV'; box.innerHTML = '<video controls playsinline controlslist="nodownload nofullscreen noremoteplayback" disablepictureinpicture></video><p><button type="button" class="lnk" data-c="open">크게 보기</button><button type="button" class="lnk" data-c="del">지우기</button></p>';
+  row.after(box);
+  const v = box.querySelector('video'), out = () => { if (box.isConnected) { box.remove(); Android.clipAct('open', c.d, c.n, mask); } }; // 이 화면이 못 트는 모양이면 폰의 영상 앱으로
+  try { const b = await (await fetch(clipUrl(c, mask ? 'mask' : 'src'))).blob(); if (!box.isConnected) return; v.onerror = out; v.src = v._u = URL.createObjectURL(b); v.play().catch(() => { }); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { out(); }
+}
+/* 저장·보내기는 앱(자바)이 뒤에서 하고 window.clipDone 으로 알려 준다 */
+function clipOut(act, c) {
+  const mask = clipMask();
+  if (mask && c.x !== 1) { toast(c.x < 0 ? '이 영상은 얼굴과 번호판을 가리지 못했어요. 블랙박스 영상에서 ‘가리고 내보내기’를 끄면 찍힌 그대로 내보낼 수 있어요.' : '얼굴과 번호판을 가리는 중이에요. 조금 뒤에 다시 눌러 주세요.', 5000); return; }
+  if (act === 'save' && clipHas(c)) { toast('이미 갤러리에 있어요. 갤러리 → 동영상 → 라이더월렛에서 볼 수 있어요.', 4000); return; }
+  Android.clipAct(act, c.d, c.n, mask);
+}
+window.clipDone = t => {
+  let r = {}; try { r = JSON.parse(t); } catch (e) { }
+  if (r.act === 'save') toast(r.ok ? '갤러리에 저장했어요. 라이더월렛 앨범에 있어요.' : '갤러리에 저장하지 못했어요: ' + (r.err || ''), 4000);
+  else if (!r.ok) toast(r.act === 'open' ? '이 영상을 열 앱이 없어요.' : '보내지 못했어요: ' + (r.err || ''), 4000);
+  if (curTab === 'home' || curTab === 'inc') paintTab().catch(() => { });
+};
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  const a = b.dataset.c;
+  if (a === 'get') { vidGet().catch(() => { }); return; }
+  if (a === 'all') { vidAll = true; paintVid().catch(() => { }); return; }
+  let row = b.closest('.clip'); if (!row) row = b.closest('.clipV').previousElementSibling;
+  const c = CLIPS.find(x => x.d === row.dataset.d && x.n === row.dataset.n); if (!c) return;
+  if (a === 'play') clipPlay(row, c);
+  else if (a === 'open') Android.clipAct('open', c.d, c.n, clipMask() && c.x === 1);
+  else if (a === 'del') { if (!await ask('이 영상을 지울까요?', '앱 안에 있는 영상만 지워요. 갤러리에 저장한 영상은 그대로 있어요.', '지우기', '취소')) return; Android.clipDelete(c.d, c.n); clipKey = ''; await paintTab(); }
+  else clipOut(a, c);
+});
+document.addEventListener('change', e => { if (e.target.id === 'clipMask') { lsSet('clipMask', e.target.checked ? '1' : '0'); paintTab().catch(() => { }); } });
 function logGo(mon) { // 달을 바꾸면 그달에서 돈이나 기록이 있는 마지막 날을 고른다
   if (mon > today().slice(0, 7)) return;
   logYear = 0; logMon = mon; logMore = logPay = false; logWk = ''; closeEd(); mapClose(); vSay('');
   logSel = mon === today().slice(0, 7) ? today() : Object.keys(INC).filter(k => k.startsWith(mon) && INC[k].length).sort().pop() || mon + '-01';
   renderLog();
 }
-$('#logTop').onclick = e => {
+$('#logL').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  const { l, k, mon, w } = b.dataset;
+  const { l, k, mon, w, o } = b.dataset;
+  if (o) { outOn = outOn === o ? '' : o; paintOut(true); return; }
   if (mon) logGo(mon);
   else if (w) { logWk = logWk === w ? '' : w; seeWk(); }
   else if (l === 'unit') { logUnit = UNITS[logUnit][2]; renderLog(); }
@@ -1180,8 +1280,8 @@ $('#logTop').onclick = e => {
   else if (l === 'pay') { logPay = !logPay; renderLog(); }
 };
 { let x0 = 0, y0 = 0; // 달력을 옆으로 밀면 앞뒤 달
-  $('#logTop').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-  $('#logTop').addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - x0; if (!e.target.closest('.cal') || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(t.clientY - y0) * 1.6) return; logGo(monAdd(logMon, dx < 0 ? 1 : -1)); }, { passive: true }); }
+  $('#logL').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  $('#logL').addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - x0; if (!e.target.closest('.cal') || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(t.clientY - y0) * 1.6) return; logGo(monAdd(logMon, dx < 0 ? 1 : -1)); }, { passive: true }); }
 
 /* 지금 보는 화면을 다시 그린다. 자료가 바뀌면 refresh */
 async function paintTab() {
@@ -1196,12 +1296,10 @@ async function refresh() {
 
 /* ---------- 설정 첫 화면 ---------- */
 async function paintSet() {
-  const a = myApps(), g = KG(), d = D(), ld = Number(localStorage.getItem('lastDrive')) || 0, days = Math.floor((Date.now() - ld) / 864e5);
+  const a = myApps(), g = KG(), d = D();
   $('#appsTxt').textContent = a.join(' · ');
   $('#appChips').innerHTML = PLATS.map(p => '<button type="button" class="chip' + (a.includes(p) ? ' sel' : '') + '" aria-pressed="' + a.includes(p) + '">' + p + '</button>').join('');
   $('#finTxt').textContent = [g.km > 0 ? '하루 ' + kmS(g.km * 1000) + 'km' : '', d.goal > 0 ? '한 달 ' + manwon(d.goal) : '', '세금 ' + d.tax + '%', d.ins ? '보험 ' + d.ins + '%' : ''].filter(Boolean).join(' · ');
-  // 자료가 폰에만 있으니, 사흘 넘게 드라이브에 안 올렸으면 여기 한 줄로만 알린다
-  $('#meTxt').textContent = NATIVE && days >= 3 ? (ld ? '드라이브에 올린 지 ' + days + '일 됐어요' : '아직 드라이브에 올린 적이 없어요') : '보내기, 저장, 입구 노트, 지우기';
   let mv = false; try { mv = NATIVE && typeof Android.askMove === 'function' && !JSON.parse(Android.permState()).act; } catch (e) { }
   $('#moveRow').hidden = !mv;
   ovPaint();
@@ -2225,7 +2323,7 @@ function wxLine(k) {
 }
 
 /* ---------- 내보내기 ---------- */
-let exFile = null, exDriveMode = false;
+let exFile = null, exDriveMode = false, exBusy = false;
 /* 안드로이드: zip을 조각(3MB)으로 넘겨 바로 파일에 쓴다. 한 번에 넘기면 큰 내보내기에서 메모리가 모자라 앱이 꺼질 수 있다.
    돌려주는 값: '저장 위치|원시 파일 수' 또는 'ERR …' */
 const b64of = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
@@ -2242,13 +2340,25 @@ async function nativeSaveZip(name, z, drive) {
   for (let i = 0; i < u8.length; i += CH) { const r = Android.fileChunk(id, b64of(u8.subarray(i, i + CH))); if (r !== 'ok') return 'ERR ' + r; }
   return Android.fileEnd(id, !!drive);
 }
+/* 내보낼 범위. 지금 보고 있는 달(또는 해)과 고른 날이 그대로 단추가 된다 */
+let exSel = 'mon';
+function exRanges() {
+  const last = m => new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(), y = String(logYear || logMon.slice(0, 4));
+  const span = (lbl, a, z, tag) => ({ lbl, from: dayStart(a), to: dayStart(z) + 864e5 - 1, tag });
+  const all = { lbl: '전체', from: 0, to: 9e15, tag: 'all_' + today() };
+  if (logYear) return { mon: span(y + '년', y + '-01-01', y + '-12-31', y), all };
+  return { day: span(mdTxt(logSel), logSel, logSel, logSel), mon: span((+logMon.slice(5)) + '월', logMon + '-01', logMon + '-' + last(logMon), logMon), all };
+}
+const exSay = t => { const e = $('#exMsg'); e.textContent = t; e.hidden = !t; };
 const makeExport = async drive => {
-  $('#exMsg').textContent = '만드는 중…'; $('#exShare').hidden = true;
+  if (exBusy) return;
+  exBusy = true; exSay('묶는 중이에요…'); $('#exShare').hidden = true;
   try {
     await flush();
-    const all = $('#exRange').value === 'all'; const from = all ? 0 : dayStart(today()), to = all ? 9e15 : from + 864e5 - 1;
+    const R = exRanges(), { from, to, tag } = R[exSel] || R.mon;
     rawFlush();
     const [trips, pts, bumps, stops, inc, gaps, raw] = await Promise.all(['trips', 'points', 'bumps', 'stops', 'income', 'gaps', 'raw'].map(s => range(s, from, to)));
+    if (!trips.length && !pts.length && !stops.length && (drive || !inc.length)) { exSay(drive && inc.length ? '이 기간에는 보낼 운행 기록이 없어요. 번 돈은 폰에 저장할 때만 들어가요.' : '이 기간에는 기록이 없어요.'); return; }
     const A = analyze(pts), V = findVisits(pts, gaps);
     const z = new JSZip();
     const dRows = wxJ('wxDay', {}), wd = {};
@@ -2257,22 +2367,22 @@ const makeExport = async drive => {
       wl: wxJ('wxLog', []).filter(x => x.t >= from && x.t <= to), wd, inc, stops, drive, now: Date.now() }, { iso, hzKind, wxName: WX_NAME });
     for (const [n, c] of files) z.file(n, c);
     for (const s of stops) if (s.photo) z.file('photos/stop_' + s.id + '.jpg', s.photo);
-    const name = 'golmok_' + (all ? 'all_' : '') + today() + '.zip';
+    const name = 'golmok_' + tag + '.zip';
     if (NATIVE) {
       const r = await nativeSaveZip(name, z, drive);
-      if (r.startsWith('ERR')) { $('#exMsg').textContent = (drive ? '보내지 못했어요: ' : '저장하지 못했어요: ') + r; return; }
-      const [where, nr] = r.split('|');
-      const rawTxt = Number(nr) ? ' (흔들림 원시값 ' + nr + '개 운행도 zip 안에 같이 들어 있어요)' : '';
-      if (drive) { localStorage.setItem('lastDrive', Date.now()); $('#exMsg').textContent = '열린 창에서 Drive를 고르세요. 수입 파일은 빼고 올려요' + rawTxt + '. 폴더는 라이더월렛 → 원본_내보내기 → ' + today() + ' (없으면 새 폴더).'; }
-      else { $('#exMsg').textContent = '저장했어요: ' + where + rawTxt + '. 내 파일 앱 → 다운로드 → 라이더월렛 폴더에서 찾을 수 있어요.'; setTimeout(maybeInter, 1500); }
+      if (r.startsWith('ERR')) { exSay((drive ? '보내지 못했어요: ' : '저장하지 못했어요: ') + r.slice(4)); return; }
+      const [where, nr] = r.split('|'), rawTxt = Number(nr) ? ' 흔들림 원본 ' + nr + '개도 같이 들어 있어요.' : '';
+      if (drive) { localStorage.setItem('lastDrive', Date.now()); exSay('보낼 앱을 골라 주세요. 번 돈은 빼고 묶었어요.' + rawTxt); paintBkLast(); }
+      else { exSay('저장했어요. 내 파일 앱 → 다운로드 → 라이더월렛 폴더에 있어요.' + rawTxt + '\n' + where.split('/').pop()); setTimeout(maybeInter, 1500); }
       return;
     }
     const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
     exFile = new File([blob], name, { type: 'application/zip' });
     exDriveMode = !!drive;
-    $('#exMsg').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1) + 'MB · 위치 ' + pts.length + '개, 사진 ' + stops.filter(s => s.photo).length + '장. ' + (drive ? '수입 파일은 뺐어요. 아래 버튼을 누르고 Drive를 고르세요. 폴더: 라이더월렛 → 원본_내보내기 → ' + today() : '아래 버튼을 누르고 ‘파일에 저장’을 고르세요.');
+    exSay(name + ' · ' + (blob.size / 1048576).toFixed(1) + 'MB · 위치 ' + pts.length + '개, 사진 ' + stops.filter(s => s.photo).length + '장. ' + (drive ? '번 돈은 뺐어요. ' : '') + '아래 단추를 눌러 저장하거나 보내세요.');
     $('#exShare').hidden = false;
-  } catch (e) { $('#exMsg').textContent = '만들지 못했어요: ' + e.message; }
+  } catch (e) { exSay('만들지 못했어요: ' + e.message); }
+  finally { exBusy = false; }
 };
 /* 옛 앱 기록 불러오기: 옛 라이더월렛(옛 서명 키)에서 '전체'로 내보낸 zip 을 새 앱에 넣는다.
    운행·위치·위험 순간·끊김·도착 기록(사진 포함)·수입·비용을 옮긴다. 이미 있는 것(같은 시각·같은 줄)은 건너뛰어서 두 번 불러와도 겹치지 않는다.
@@ -2392,7 +2502,8 @@ const bkStamp = t => { const d = new Date(t), z = n => String(n).padStart(2, '0'
 function paintBkLast() {
   const e = $('#bkLast'); if (!e) return;
   const t = Number(localStorage.getItem('autoBk')) || 0;
-  e.textContent = t ? '마지막 자동 백업: ' + new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' · 다운로드/라이더월렛 폴더' : '아직 자동 백업 전이에요. 운행을 끝내면 저절로 저장돼요.';
+  const ld = Number(localStorage.getItem('lastDrive')) || 0, n = Math.round((dayStart(today()) - dayStart(dayKey(ld || Date.now()))) / 864e5);
+  e.textContent = (t ? '운행을 끝낼 때마다 자동으로도 저장해요. 마지막은 ' + new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '이에요.' : '운행을 끝내면 자동으로도 저장해요.') + (ld ? ' 다른 곳에는 ' + (n ? n + '일 전에' : '오늘') + ' 보냈어요.' : '');
 }
 async function autoBackup(why) {
   if (!NATIVE || !Android.fileBegin || autoBkBusy || S.rec) return;
@@ -2413,10 +2524,10 @@ async function autoBackup(why) {
     for (const s of stops) if (s.photo) z.file('photos/stop_' + s.id + '.jpg', s.photo);
     const name = 'rw_backup_' + (last ? '' : 'all_') + bkStamp(now) + '.zip';
     const r = await nativeSaveZip(name, z, false);
-    if (r.startsWith('ERR')) { if (why === 'ride') toast('자동 백업을 못 했어요: ' + r.slice(4) + '. 설정 → 동의와 내 자료에서 직접 내보내 주세요.', 6000); return; }
+    if (r.startsWith('ERR')) { if (why === 'ride') toast('자동 백업을 못 했어요: ' + r.slice(4) + '. 내 기록 → 자료 내보내기에서 직접 저장해 주세요.', 6000); return; }
     localStorage.setItem('autoBk', String(now));
     paintBkLast();
-    // 백업은 조용히 한다(창을 가려서). 마지막 시각과 폴더는 설정의 ‘동의와 내 자료’에 보인다. 실패만 알린다
+    // 백업은 조용히 한다(창을 가려서). 마지막 시각은 내 기록의 ‘자료 내보내기’에 보인다. 실패만 알린다
   } catch (e) { if (why === 'ride') toast('자동 백업을 못 했어요: ' + e.message, 6000); }
   finally { autoBkBusy = false; }
 }
@@ -3088,7 +3199,7 @@ setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNo
 
 /* 설정 안쪽 화면의 줄 버튼에 왼쪽 그림 붙이기 */
 {
-  const RI = { exMake: 'download', exDrive: 'cloud-up', exShare: 'share', bbTest: 'signal', bbTry: 'film', bbFast: 'minus', bbSlow: 'plus', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgRawBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', cgErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash' };
+  const RI = { exMake: 'download', exDrive: 'share', exShare: 'share', bbTest: 'signal', bbTry: 'film', bbFast: 'minus', bbSlow: 'plus', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgRawBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', cgErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash' };
   for (const [id, n] of Object.entries(RI)) { const b = document.getElementById(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', IC(n)); }
 }
 /* ---------- 시작 ---------- */

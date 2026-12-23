@@ -117,6 +117,23 @@ tap '#hdGear' 1; for g in fin me help; do tap ".allRow[data-g=$g]" 2; shot 16-se
 adb shell input keyevent KEYCODE_BACK; sleep 2; is "$( [ "$(focus_ok)" = 1 ] && [ "$(U eval "document.querySelector('#t-home').classList.contains('show')?1:0")" = 1 ] && echo 1 || echo 0)" "내 기록에서 뒤로가기 = 오늘"
 adb shell input keyevent KEYCODE_BACK; sleep 2; is "$([ "$(focus_ok)" = 0 ] && echo 1 || echo 0)" "오늘에서 뒤로가기 = 앱이 내려감"
 
+# 7. 내보내기(내 기록 위쪽): 자료 파일을 보내고 저장하고, 블랙박스에서 가져온 영상을 보고 저장하고 보내고 지운다
+CD=$(adb shell date +%F | tr -d '\r'); CN=REC_TEST-000001F_30s.mp4; CP=/sdcard/Android/data/$PKG/files/blackbox/$CD; DL=/sdcard/Download/라이더월렛
+ffmpeg -loglevel error -y -f lavfi -i testsrc=size=640x360:rate=15 -f lavfi -i sine=440 -t 12 -c:v libx264 -pix_fmt yuv420p -c:a aac "$OUT/.clip.mp4"; adb shell mkdir -p $CP; adb push "$OUT/.clip.mp4" $CP/$CN >/dev/null; CB=$(stat -c %s "$OUT/.clip.mp4"); rm -f "$OUT/.clip.mp4"
+chooser(){ adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -qiE "chooser|resolver" && echo 1 || echo 0; }
+zipin(){ rm -f "$OUT/.z.zip"; adb pull "$1" "$OUT/.z.zip" >/dev/null 2>&1; python3 -c "import sys,zipfile; print(' '.join(zipfile.ZipFile(sys.argv[1]).namelist()))" "$OUT/.z.zip" 2>&1 | tail -1; rm -f "$OUT/.z.zip"; }
+start; sleep 5; tap 'nav [data-t=inc]' 3; is "$([ "$(has "$(U see '#outFile')" yes)" = 1 ] && [ "$(has "$(U see '#outVid')" yes)" = 1 ] && echo 1 || echo 0)" "내 기록을 열면 자료 내보내기와 블랙박스 영상이 바로 보임"; shot 13c-out
+tap '#outFile' 2; tap '#exDrive' 7; shot 13d-send; is "$(chooser)" "자료 보내기 = 보낼 앱 고르는 창"; adb shell input keyevent KEYCODE_BACK; sleep 2
+ZM=$(adb shell "ls -t $DL/golmok_*.zip" 2>/dev/null | head -1 | tr -d '\r'); ZL=$(zipin "$ZM"); is "$(echo "$ZL" | grep -q points && ! echo "$ZL" | grep -qiE 'income|수입' && echo 1 || echo 0)" "보내는 파일에 길은 있고 번 돈은 없음" "$ZM: $ZL"
+tap '#outVid' 3; shot 13e-vid; is "$([ "$(U text '#vidN')" = 1 ] && [ "$(U eval "(e=>e&&e.naturalWidth>0?1:0)(document.querySelector('.vLs .clip img'))")" = 1 ] && echo 1 || echo 0)" "가져온 영상이 장면 그림과 함께 보임" "$(U text '#vidBox')"
+tap '.vLs .cvw' 5; shot 13f-play; V=$(U eval "(v=>v?v.videoWidth+' '+v.currentTime.toFixed(1)+' '+v.readyState:'없음')(document.querySelector('.clipV video'))"); is "$(echo "$V" | awk '{print ($1==640 && $2>0.5)?1:0}')" "영상을 누르면 그 자리에서 나옴 ($V)"
+tap '.vLs [data-c=save]' 4; M=$(adb shell "content query --uri content://media/external/video/media --projection _display_name:relative_path:is_pending:_size" 2>/dev/null | grep "$CN" | tr -d '\r'); shot 13g-saved
+is "$(echo "$M" | grep -q "relative_path=Movies/라이더월렛/, is_pending=0, _size=$CB" && [ "$(U text '.vLs [data-c=save]')" = 저장됨 ] && echo 1 || echo 0)" "영상 저장 = 갤러리(라이더월렛)에 그대로 들어감" "$M / $CB / $(U text '.vLs [data-c=save]')"
+tap '.vLs [data-c=share]' 4; shot 13h-share; is "$(chooser)" "영상 보내기 = 보낼 앱 고르는 창"; adb shell input keyevent KEYCODE_BACK; sleep 2
+[ "$(U eval "document.querySelector('.clipV')?1:0")" = 1 ] || tap '.vLs .cvw' 3; tap '.clipV [data-c=del]' 2; tap '#askYes' 3; is "$(adb shell "ls $CP/$CN" >/dev/null 2>&1; [ $? != 0 ] && adb shell "content query --uri content://media/external/video/media --projection _display_name" | grep -q "$CN" && echo 1 || echo 0)" "지우기 = 앱 안의 영상만 지워지고 갤러리 것은 남음"
+tap '#outFile' 2; tap '#exMake' 6; shot 13i-saved; ZM=$(adb shell "ls -t $DL/golmok_*.zip" 2>/dev/null | head -1 | tr -d '\r'); ZL=$(zipin "$ZM"); is "$([ "$(has "$(U text '#exMsg')" 저장했어요)" = 1 ] && echo "$ZL" | grep -q points && echo 1 || echo 0)" "자료를 폰에 저장함" "$(U text '#exMsg') $ZM: $ZL"; echo "(저장한 파일: $ZM: $ZL)" >> "$LOG"
+adb shell am force-stop $PKG; sleep 1
+
 # 옛 앱 기록 불러오기: 버튼을 누르면 사진 창이 아니라 휴대폰 '파일' 창(다운로드)이 열려야 한다 (v37 실폰 버그)
 start --ez zipPickTest true; sleep 6
 XY=$(adb logcat -d -s RWTEST:I 2>/dev/null | grep -o "ZIPBTN [0-9]* [0-9]*" | tail -1 | cut -d' ' -f2,3)

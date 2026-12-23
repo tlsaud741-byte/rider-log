@@ -117,10 +117,14 @@ auto(){
 
   # 3) 다시 켜져서 폰이 블랙박스 와이파이에 붙으면: 아무것도 안 눌러도 저절로 받는다. 이미 없는 순간은 그만 찾는다
   adb shell svc wifi enable; sleep 4; adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1
-  for i in $(seq 1 45); do sleep 2; b=$(rbb); echo "$b" | grep -q "저장했어요" && break; done
+  for i in $(seq 1 45); do sleep 2; b=$(rbb); echo "$b" | grep -q "가져왔어요" && break; done
   sleep 1; shot 27-bb-auto-back; w=$(rows)
   echo "back: $((i*2))초 $b rows=$w" >> "$R"
   echo "$w" | grep -q -- "-630:1" && echo "$w" | grep -q -- "-18000:0x" && ok "블랙박스가 다시 켜지자 저절로 받음, 이미 덮어쓴 순간은 그만 찾음" || bad "다시 켜져도 저절로 못 받음 ($w / $b)"
+  # 가져온 영상은 내 기록 → 블랙박스 영상에서 바로 보고 꺼낼 수 있다 (언제 무슨 일이었는지까지)
+  js "document.querySelector('nav [data-t=inc]').click()" >/dev/null; sleep 2; js "document.querySelector('#outVid').click()" >/dev/null; sleep 3; shot 28-bb-clips
+  v=$(js "[...document.querySelectorAll('.vLs .clip')].map(e=>e.querySelector('b').textContent+(e.querySelector('img')&&e.querySelector('img').naturalWidth?'+':'-')).join(' ')"); echo "clips: $v" >> "$R"
+  echo "$v" | grep -q "급핸들+ 급핸들+" && ok "가져온 영상 두 개가 내 기록에 장면 그림과 함께 보임" || bad "가져온 영상이 내 기록에 안 보임 ($v)"
   # 4) 받을 것이 없으면 앱을 다시 열어도 블랙박스에 붙지 않는다
   adb logcat -c; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -n $PKG/kr.golmok.rider.MainActivity >/dev/null; sleep 10
   adb logcat -d -s BBPROTO:I 2>/dev/null | grep -q "joined=" && bad "받을 것이 없는데도 블랙박스에 붙음" || ok "받을 것이 없으면 블랙박스를 건드리지 않음"
