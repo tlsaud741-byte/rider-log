@@ -227,18 +227,6 @@ for fam in novatek hisi ait blackvue amba7878; do
     echo "$res" | grep -q "ok=true" && echo "$last" | grep -q "rec=1" && ok "블랙박스 $fam: 받은 뒤 녹화 재개 확인 ($last)" || bad "블랙박스 $fam: 녹화 재개 실패 ($res / $last)"
   fi
 done
-# '30초만 받아 보기' 단추: 운행 없이 받기·자르기 확인. 받는 동안 화면이 살아 있는지도 사진으로 본다
-nat ait; adb logcat -c
-adb shell am start -n $PKG/kr.golmok.rider.MainActivity --ez bbTry true >/dev/null
-t=""; for i in $(seq 1 60); do
-  sleep 1; t=$(adb logcat -d -s BBPULL:I 2>/dev/null | grep -oE 'try (dur|fail).*' | tail -1); [ -n "$t" ] && break
-  [ $((i % 4)) = 0 ] && adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 && tapText '^(Connect|연결)$' >> "$R"
-done
-sleep 4; shot 24-bb-try; adb shell input swipe 540 1600 540 1000 600; sleep 1; shot 24-bb-try2
-echo "try: $t" >> "$R"
-d=$(echo "$t" | sed -nE 's/try dur=([0-9]+).*/\1/p')
-[ -n "$d" ] && [ "$d" -ge 28000 ] && [ "$d" -le 34000 ] && echo "$t" | grep -q "shot=true" && ok "30초만 받아 보기: $((d/1000))초 영상과 장면 사진 ($t)" || bad "30초만 받아 보기: $t"
-adb shell run-as $PKG ls cache/bbtry cache/bbtry-full 2>/dev/null | grep -i "ts\|mp4" >> "$R" && bad "시험 영상이 안 지워짐" || ok "시험 영상은 확인 뒤 지움"
 adb shell ls -l /sdcard/Android/data/$PKG/files/blackbox/*/ 2>/dev/null >> "$R"
 adb shell ls -l /sdcard/Android/data/$PKG/files/bbfull/*/ 2>/dev/null | head -5 >> "$R"
 auto

@@ -17,7 +17,7 @@ function hav(a, b) { const R = 6371000, r = Math.PI / 180, dl = (b.lat - a.lat) 
 /* 아이콘(선 한 세트, index.html 맨 위 symbol). 이모지는 쓰지 않는다 — DESIGN.md */
 const IC = n => '<svg class="ic"><use href="#i-' + n + '"/></svg>';
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
-let curTab = 'home', mainTab = 'home', dataG = 'me'; // mainTab: 설정에서 뒤로 갈 때 돌아갈 화면 (오늘 또는 내 기록)
+let curTab = 'home', mainTab = 'home', dataG = 'me'; // mainTab: 설정에서 뒤로 갈 때 돌아갈 화면 (오늘·정산·내 기록)
 let toastT;
 function toast(m, ms = 2600) { const e = $('#toast'); e.textContent = m; e.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => e.style.display = 'none', ms); }
 /* 작은 저장 칸(localStorage, 약 5MB)에 쓴다. 꽉 차면 조용히 넘어가지 않고 한 번 알린다 */
@@ -108,7 +108,7 @@ const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, lastBump: 0, bump: { last:
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
 let bbAutoSkew = null, bbBusy = false, bbLast = ''; // bbAutoSkew: 블랙박스 시계를 직접 읽어 잰 차이(ms, 블랙박스 − 휴대폰). 못 읽었으면 null
-const APP_VER = 66, APP_BUILD = 0;
+const APP_VER = 67, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -690,7 +690,6 @@ async function withBlackbox1(download, events, quiet, test) {
   if (begun.ok) bbAutoSkew = typeof begun.camSkewMs === 'number' ? begun.camSkewMs : null;
   bbLast = begun.ok ? 'ok' : 'bad';
   showBbSteps(begun);
-  if ($('#bbTry')) $('#bbTry').hidden = !(begun.ok && (begun.files || []).length && !(download && !test));
   try {
     if (!begun.ok) {
       bbFailAt = Date.now();
@@ -698,7 +697,6 @@ async function withBlackbox1(download, events, quiet, test) {
       return begun;
     }
     if (!download || recNow()) { bbSay(''); return begun; }
-    if (test === 'try') return await bbTryOne(begun);
     const files = begun.files || [];
     if (test) {
       // 가상 폰 시험: 목록의 첫 영상 시작 20초 뒤를 위험 순간으로 친다 (기록은 건드리지 않음)
@@ -746,25 +744,9 @@ async function withBlackbox1(download, events, quiet, test) {
 }
 function bbProgress(j, i, n) { bbSay('영상 받는 중' + (n > 1 ? ' ' + (i + 1) + '/' + n : '') + ' · ' + Math.round((j.bytes || 0) / 1e6) + 'MB. 끝날 때까지 블랙박스를 켜 두세요.'); }
 const bbMb = n => Math.round((n || 0) / 1e5) / 10 + 'MB';
-function bbLine(ok, title, detail, shot) {
+function bbLine(ok, title, detail) {
   const box = $('#bbSteps');
-  if (box) box.insertAdjacentHTML('afterbegin', '<div class="bbStep"><span class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? '됨' : '실패') + '</span> ' + esc(title) + '<div class="mut">' + esc(detail).replace(/\n/g, '<br>') + '</div>' + (shot && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(shot) ? '<img class="bbShot" alt="받은 영상의 한 장면" src="' + shot + '">' : '') + '</div>');
-}
-/* '30초만 받아 보기': 운행 없이 받기·자르기가 되는지 본다. 다 찍힌 가장 최근 파일의 가운데 30초를 받아 확인만 하고 지운다 */
-async function bbTryOne(begun) {
-  const c = GolmokHazard.tryCut(begun.files || []);
-  if (!c) { bbLine(false, '30초 받아 보기', '받아 볼 영상이 없어요.'); return begun; }
-  let p;
-  try { p = await bbJob('pull', JSON.stringify([{ name: c.name, folder: c.folder, src: c.src || '', from: c.from, to: c.to, test: true }]), bbProgress); }
-  catch (e) { p = { ok: false, saved: [], error: '받기 실패' }; }
-  bbSay('');
-  const s = (p.saved || [])[0];
-  const good = !!(s && s.durMs > 5000 && s.shot);
-  const sec = s && s.ms ? s.ms / 1000 : 0;
-  bbLine(good, '30초 받아 보기', (s ? c.name + '\n' + Math.round((s.durMs || 0) / 1000) + '초 영상 · ' + (s.w || '?') + '×' + (s.h || '?') + '\n' + bbMb(s.got) + ' 받음 · ' + Math.round(sec) + '초 걸림' + (sec > 0 ? ' (1초에 ' + bbMb(s.got / sec) + ')' : '') + '\n' + (s.part ? '필요한 부분만 받았어요' : '파일을 통째로 받았어요') : (p.error || '못 받았어요') + '\n' + c.name)
-    + (p.rec === 'on' ? '\n받는 동안에도 블랙박스 녹화가 이어졌어요' : p.rec === 'same' ? '\n받는 동안 녹화가 이어졌는지는 목록만으로 알 수 없어요' : '')
-    + ((p.log || []).length ? '\n' + p.log.join('\n') : ''), s && s.shot);
-  return begun;
+  if (box) box.insertAdjacentHTML('afterbegin', '<div class="bbStep"><span class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? '됨' : '실패') + '</span> ' + esc(title) + '<div class="mut">' + esc(detail).replace(/\n/g, '<br>') + '</div>' + '</div>');
 }
 /* 처음 한 번: 둘레에 블랙박스가 보일 때만 오늘 화면에 한 줄로 알린다(창은 안 띄움). 동의는 그 줄을 눌러 간 블랙박스 화면에서 받는다.
    한 번 붙은 블랙박스는 여기서 묻지 않고 bbAuto 가 알아서 한다 */
@@ -815,9 +797,9 @@ const kAdd = (k, n) => { const d = kDate(k); d.setDate(d.getDate() + n); return 
 const mdTxt = k => (+k.slice(5, 7)) + '월 ' + (+k.slice(8, 10)) + '일';
 const dayTxt = k => mdTxt(k) + ' ' + DOW[kDate(k).getDay()] + '요일';
 const weekOf = k => kAdd(k, -((kDate(k).getDay() + 6) % 7)); // 그 주 월요일
-const D = () => ({ tax: num(localStorage.getItem('dTax'), 3.3), ins: num(localStorage.getItem('dIns'), 1), fee: num(localStorage.getItem('dFee'), 0), goal: num(localStorage.getItem('gMon'), 0) });
+const D = () => ({ tax: num(localStorage.getItem('dTax'), 3.3), ins: num(localStorage.getItem('dIns'), 1), fee: num(localStorage.getItem('dFee'), 0), goal: num(localStorage.getItem('gMon'), 0), week: num(localStorage.getItem('gWeek'), 0) });
 function num(v, d) { const n = parseFloat(v); return isNaN(n) ? d : n; }
-for (const [id, d] of [['dTax', 3.3], ['dIns', 1], ['dFee', 0], ['gMon', '']]) { const el = $('#' + id); el.value = localStorage.getItem(id) ?? d; el.onchange = () => { localStorage.setItem(id, el.value); refresh(); }; }
+for (const [id, d] of [['dTax', 3.3], ['dIns', 1], ['dFee', 0]]) { const el = $('#' + id); el.value = localStorage.getItem(id) ?? d; el.onchange = () => { localStorage.setItem(id, el.value); refresh(); }; }
 const tOf = k => k === today() ? Date.now() : dayStart(k) + 12 * 36e5;
 const dayOf = r => r.day || dayKey(r.t), isCost = r => r.kind === 'cost', rowAmt = r => (r.amt || 0) + (r.promo || 0);
 let INC = {}; // 날짜 → 그날 적은 줄들 (바뀔 때마다 다시 읽는다)
@@ -904,7 +886,7 @@ function renderMoney(el, k) {
     : op.say ? esc(op.say) + (op.chg ? ' <button type="button" class="lnk" data-ma="undo">되돌리기</button>' : '')
       : op.key !== 'cost' && n > 1 ? n + '번에 나눠 적은 것을 더한 금액이에요' : '';
 }
-const moneyEl = () => $(curTab === 'inc' ? '#logMoney' : '#nowMoney');
+const moneyEl = () => $(curTab === 'inc' ? '#logMoney' : curTab === 'stl' ? '#stlMoney' : '#nowMoney');
 /* 적는 칸의 숫자를 저장한다 */
 function saveEd() {
   clearTimeout(mT); mT = 0;
@@ -928,7 +910,7 @@ function commaIn(i) {
   let p = i.value.length, n = 0; while (p > 0 && n < right) if (/\d/.test(i.value[--p])) n++;
   try { i.setSelectionRange(p, p); } catch (e) { }
 }
-for (const el of [$('#nowMoney'), $('#logMoney')]) {
+for (const el of [$('#nowMoney'), $('#logMoney'), $('#stlMoney')]) {
   el.addEventListener('input', e => { if (e.target.dataset.f) commaIn(e.target); else if (!('memo' in e.target.dataset)) return; clearTimeout(mT); mT = setTimeout(saveEd, 600); });
   el.addEventListener('change', () => { if (mT) saveEd(); });
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
@@ -962,7 +944,7 @@ function vSay(t, acts) {
   const s = document.createElement('span'); s.textContent = t; e.append(s);
   for (const [l, f] of acts || []) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lnk'; b.textContent = l; b.onclick = f; e.append(b); }
 }
-const shownDay = () => curTab === 'inc' ? logSel : today();
+const shownDay = () => curTab === 'inc' ? logSel : curTab === 'stl' && stlP === 'day' ? stlK : today();
 function toolsTo(q) { vSay(''); $(q).append($('#mTools')); }
 const eul = w => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? '을' : '를');
 const undoAct = snaps => ['되돌리기', () => { vSay('되돌렸어요.'); for (const s of snaps) delete mDraft[s.k + '|' + s.key]; moneyJob(() => moneyBack(snaps)); }];
@@ -1051,6 +1033,7 @@ $('#shotFile').onchange = async () => {
       await putMoney(r.day, 'inc', r.plat, { amt: r.amt || s.a, promo: r.promo || s.p, cnt: r.cnt || s.c });
     }
     if (curTab === 'inc' && rows.every(r => r.day === rows[0].day)) { logSel = rows[0].day; logMon = logSel.slice(0, 7); }
+    if (curTab === 'stl' && rows.every(r => r.day === rows[0].day)) stlK = rows[0].day;
     vSay((b.ok ? '적었어요. 숫자가 맞는지 봐 주세요.' : '적었지만 틀릴 수 있어요. 숫자를 꼭 확인해 주세요.') + '\n' + rows.map(r => mdTxt(r.day) + ' ' + r.plat + ' ' + won((r.amt || 0) + (r.promo || 0)) + '원').join('\n') + (b.notes.length ? '\n' + b.notes.join('\n') : ''), [undoAct(snaps)]);
   });
 };
@@ -1064,10 +1047,10 @@ async function renderNow() {
   renderMoney($('#nowMoney'), k);
   const w = weekOf(k), o = sumUp(rowsIn(w, kAdd(w, 6))), due = payList();
   $('#wkNet').textContent = '이번 주 남은 돈 ' + won(o.net) + '원';
-  $('#wkDue').textContent = due.length ? dueTxt(due[0].k) + ' ' + won(due[0].sum) + '원이 들어와요' : '달력에서 지난날도 볼 수 있어요';
+  $('#wkDue').textContent = [D().week > 0 ? '주간 목표 ' + Math.floor(o.g / D().week * 100) + '%' : '', due.length ? dueTxt(due[0].k) + ' ' + won(due[0].sum) + '원이 들어와요' : ''].filter(Boolean).join(' · ') || '일·주·월 정산 보기';
   paintRecSay(); paintBbLine().catch(() => { });
 }
-$('#nowWeek').onclick = () => { logMon = today().slice(0, 7); logSel = today(); logYear = 0; logWk = weekOf(logSel); show('inc'); seeWk(); };
+$('#nowWeek').onclick = () => stlGo('week', today());
 $('.recSay').onclick = () => { if (!S.rec && $('.recStage').classList.contains('again')) $('#recBtn').click(); };
 /* 하루 카드: 달린 길 그림(누르면 그 자리에서 큰 지도) · 거리·시간·시간당 · 궁금한 자리 한 줄. 오늘과 내 기록이 같은 것을 쓴다 */
 async function paintDay(el, k) {
@@ -1102,68 +1085,143 @@ function payList() {
 }
 const dueTxt = k => { const n = Math.round((kDate(k) - kDate(today())) / 864e5); return n === 0 ? '오늘' : n === 1 ? '내일' : n < 7 ? DOW[kDate(k).getDay()] + '요일에' : mdTxt(k) + '에'; };
 
-/* ---------- 내 기록: 달력 하나와 고른 날 하나 ---------- */
-let logMon = today().slice(0, 7), logSel = today(), logYear = 0, logMore = false, logPay = false, logWk = '', logUnit = 'amt', wxAt = 0; // logWk: 펼친 주의 월요일
-const manTxt = v => !v ? '' : v >= 1e6 ? String(Math.round(v / 1e4)) : (v / 1e4).toFixed(1).replace(/\.0$/, '');
+let logMon = today().slice(0, 7), logSel = today(), logYear = 0, logUnit = 'amt', wxAt = 0;
+const manTxt = v => !v ? '' : v < 0 ? '−' + manTxt(-v) : v >= 1e6 ? String(Math.round(v / 1e4)) : (v / 1e4).toFixed(1).replace(/\.0$/, '');
 const monAdd = (m, n) => { const [y, x] = m.split('-').map(Number); return kOf(new Date(y, x - 1 + n, 1)).slice(0, 7); };
 /* 달력과 1년 보기의 숫자: 번 돈(만 원) · 건수 · 건당 */
 const UNITS = { amt: ['번 돈이에요 (만 원)', o => manTxt(o.g), 'cnt'], cnt: ['배달 건수예요', o => o.c ? String(o.c) : '', 'unit'], unit: ['건당 금액이에요 (천 원)', o => o.c ? (o.g / o.c / 1000).toFixed(1) : '', 'amt'] };
 const unitTxt = o => UNITS[logUnit][1](o);
 const unitBtn = () => '<button type="button" class="unit" data-l="unit">숫자는 ' + UNITS[logUnit][0] + ' <u>바꾸기</u></button>';
-/* 한 주·한 달·한 해를 펼쳤을 때의 내역. 세 곳이 같은 것을 쓴다 */
-function lisOf(o, trips, days) {
-  const d = D(); let ms = 0, dist = 0; for (const t of trips) { ms += rideMs(t); dist += S.rec && t.id === S.trip ? S.dist : t.dist || 0; }
-  const n = Object.keys(o.byP).length, h = ms / 36e5, km = dist / 1000;
-  return '<div class="lis">' + Object.entries(o.byP).sort((p, q) => q[1].g - p[1].g).map(([p, v]) => li(esc(p) + (v.c ? ' <small>' + v.c + '건 · 건당 ' + won(v.g / v.c) + '원</small>' : ''), won(v.g) + '원')).join('')
-    + (n > 1 && o.c ? li('모두 ' + o.c + '건', '건당 ' + won(o.g / o.c) + '원', 'mut') : '') + (o.p ? li('그중 미션', won(o.p) + '원', 'mut') : '')
-    + (o.ded.tax ? li('원천세 ' + d.tax + '%', '−' + won(o.ded.tax) + '원') : '') + (o.ded.ins ? li('고용·산재보험 ' + d.ins + '%', '−' + won(o.ded.ins) + '원') : '') + (o.ded.fee ? li('수수료 ' + d.fee + '%', '−' + won(o.ded.fee) + '원') : '')
-    + Object.entries(o.byC).map(([c, v]) => li(esc(c), '−' + won(v) + '원')).join('')
-    + (trips.length ? li('달린 거리와 시간', km.toFixed(0) + 'km · ' + hms(ms)) : '') + (o.g && h > .5 ? li('시간당', won(o.net / h) + '원') : '') + (o.g && km > 5 ? li('1km당', won(o.net / km) + '원') : '') + (days > 1 ? li('하루 평균 번 돈 <small>' + days + '일</small>', won(o.g / days) + '원') : '') + '</div>';
-}
-/* 펼친 주가 광고나 메뉴에 가리지 않게 보이는 데까지 올린다 */
-const seeWk = () => renderLog().then(() => setTimeout(() => { const e = $('.wk'); if (e && e.getBoundingClientRect().bottom > innerHeight - 140) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60));
 const daysIn = (a, z) => Object.keys(INC).filter(k => k >= a && k <= z && sumUp(INC[k]).g > 0).length;
 const tripsIn = (a, z) => range('trips', dayStart(a), dayStart(z) + 864e5 - 1);
-/* 펼친 한 주. 이번 주는 지난주의 같은 요일까지와 견준다 */
-async function wkHtml(w) {
-  const z = kAdd(w, 6), tk = today(), o = sumUp(rowsIn(w, z)), now = tk >= w && tk <= z, was = sumUp(rowsIn(kAdd(w, -7), kAdd(now ? tk : z, -7))).g, p = was ? Math.round((o.g - was) / was * 100) : 0;
-  return '<div class="wk"><h3>' + mdTxt(w) + ' ~ ' + mdTxt(z) + '</h3><p>남은 돈 <b>' + won(o.net) + '원</b></p>' + (was && o.g ? '<p class="mut">번 돈이 지난주' + (now ? ' 이맘때' : '') + (p ? '보다 ' + Math.abs(p) + '% ' + (p > 0 ? '많아요' : '적어요') : '와 같아요') + '</p>' : '')
-    + (o.g || o.cost ? '' : '<p class="mut">이 주에는 적은 돈이 없어요.</p>') + lisOf(o, await tripsIn(w, z), daysIn(w, z)) + '</div>';
-}
 const li = (l, v, c = '') => '<div class="li ' + c + '"><span>' + l + '</span><b>' + v + '</b></div>';
+const rideSum = trips => trips.reduce((s, t) => ({ ms: s.ms + rideMs(t), dist: s.dist + (S.rec && t.id === S.trip ? S.dist : t.dist || 0) }), { ms: 0, dist: 0 });
+/* 앞뒤로 넘기는 머리글 (정산·내 기록이 같은 모양) */
+const lgHead = (t, prev, next, end, act, lbl) => '<div class="lgHead"><button type="button" data-l="' + prev + '" aria-label="앞으로 가기">' + IC('chev-l') + '</button><h2>' + t + '</h2><button type="button" data-l="' + next + '" aria-label="다음으로 가기"' + (end ? ' disabled' : '') + '>' + IC('chev-r') + '</button>' + (act ? '<button type="button" class="lnk" data-l="' + act + '">' + lbl + '</button>' : '') + '</div>';
+
+/* ---------- 정산: 오늘·이번 주·이번 달·올해 남은 돈을 한 줄에 늘 보여 주고, 누른 것을 아래에 자세히 ----------
+   처음에는 이번 주(주간 목표). 막대는 한 단계 아래(주 → 날, 달 → 주, 해 → 달)이고 누르면 그리로 내려간다 */
+const STL = { day: ['오늘', '이날', '이 주 보기', 'week'], week: ['이번 주', '이 주에', '이 달 보기', 'month'], month: ['이번 달', '이 달에', '이 해 보기', 'year'], year: ['올해', '이 해에'] };
+let stlP = 'week', stlK = today(), stlPay = false, stlEdit = false; // stlP 기간, stlK 그 기간 안의 하루
+const lastOf = m => m + '-' + pad(new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate());
+const stlSpan = (p, k) => p === 'day' ? [k, k] : p === 'week' ? [weekOf(k), kAdd(weekOf(k), 6)] : p === 'month' ? [k.slice(0, 7) + '-01', lastOf(k.slice(0, 7))] : [k.slice(0, 4) + '-01-01', k.slice(0, 4) + '-12-31'];
+/* 한 칸 앞뒤의 하루. 달·해는 날짜 수가 달라 그달 마지막 날을 넘지 않게 */
+function stlStep(p, k, n) {
+  if (p === 'day' || p === 'week') return kAdd(k, p === 'day' ? n : n * 7);
+  const z = lastOf(monAdd(k.slice(0, 7), p === 'month' ? n : n * 12)), d = z.slice(0, 8) + k.slice(8);
+  return d < z ? d : z;
+}
+function stlTitle(p, a, z) {
+  const y = a.slice(0, 4) === today().slice(0, 4) ? '' : a.slice(0, 4) + '년 ';
+  return p === 'day' ? y + dayTxt(a) : p === 'week' ? y + mdTxt(a) + ' ~ ' + (a.slice(0, 7) === z.slice(0, 7) ? +z.slice(8) + '일' : mdTxt(z)) : p === 'month' ? y + +a.slice(5, 7) + '월' : a.slice(0, 4) + '년';
+}
+function stlGo(p, k) {
+  closeEd(); stlGoalEnd(); vSay(''); stlP = p; stlK = k > today() ? today() : k; stlPay = false;
+  if (curTab === 'stl') { window.scrollTo(0, 0); renderStl().catch(() => { }); } else show('stl');
+}
+/* 막대 하나씩: 이름 · 날짜 범위 · 눌렀을 때 갈 곳 */
+function stlParts(p, a, z) {
+  if (p === 'week') return [...Array(7)].map((_, i) => { const k = kAdd(a, i); return { l: DOW[kDate(k).getDay()], s: +k.slice(8), a: k, z: k, p: 'day' }; });
+  if (p === 'month') { const out = []; for (let k = a; k <= z; k = kAdd(weekOf(k), 7)) { const e = kAdd(weekOf(k), 6), b = e < z ? e : z; out.push({ l: (+k.slice(8)) + (k === b ? '' : '~' + +b.slice(8)) + '일', a: k, z: b, p: 'week' }); } return out; }
+  return [...Array(12)].map((_, i) => { const m = a.slice(0, 5) + pad(i + 1); return { l: (i + 1) + '월', a: m + '-01', z: lastOf(m), p: 'month' }; });
+}
+async function renderStl() {
+  const p = stlP, tk = today(), [a, z] = stlSpan(p, stlK), now = tk >= a && tk <= z, day = p === 'day', trips = await tripsIn(a, z);
+  if (stlP !== p || stlSpan(p, stlK)[0] !== a) return; // 기다리는 사이에 다른 기간으로 넘어갔다
+  const o = sumUp(rowsIn(a, z)), [nowL, wasL, upL] = STL[p];
+  $('#stlTop').innerHTML = '<div class="tiles">' + Object.keys(STL).map(q => { const [f, t] = stlSpan(q, tk), v = manTxt(sumUp(rowsIn(f, t)).net); return '<button type="button" data-p="' + q + '" aria-pressed="' + (q === p) + '" class="' + (q !== p ? '' : now ? 'sel' : 'was') + '"><span>' + STL[q][0] + '</span><b>' + (v && v !== '0' ? v + '<small>만</small>' : '0') + '</b></button>'; }).join('') + '</div>'
+    + lgHead(stlTitle(p, a, z), 'prev', 'next', z >= tk, now || !upL ? '' : 'up', upL)
+    + (day ? '' : '<div class="mHero"><span>' + (now ? nowL : wasL) + ' 남은 돈</span><b>' + won(o.net) + '<small>원</small></b><em>' + (netTxt(o) || '아직 적은 돈이 없어요') + '</em></div>');
+  $('#stlMoney').hidden = $('#stlTools').hidden = !day; if (day) renderMoney($('#stlMoney'), stlK);
+  paintGoal(p, a, z, now, o);
+  $('#stlBars').innerHTML = day ? '' : stlBars(p, a, z, tk);
+  // 들어올 돈 · 견주기 · 내역
+  const due = now && p !== 'year' && !day ? payList() : [];
+  let h = '';
+  if (due.length) h += '<button type="button" class="mRow last" data-l="pay" aria-expanded="' + stlPay + '"><span><b>들어올 돈</b><small>' + dueTxt(due[0].k) + ' ' + won(due[0].sum) + '원</small></span><i>' + won(due.reduce((s, x) => s + x.sum, 0)) + '원</i></button>'
+    + (stlPay ? '<div class="lis">' + due.map(x => li(dayTxt(x.k) + ' <small>' + Object.keys(x.by).map(esc).join(' · ') + '</small>', won(x.sum) + '원')).join('') + '</div>' : '');
+  $('#stlList').innerHTML = h + (day ? '' : stlThan(p, a, z, now, o)) + lisOf(o, trips, day ? 0 : daysIn(a, z));
+}
+/* 날마다·주마다·달마다 번 돈 막대. 달력과 같은 기준(번 돈) */
+function stlBars(p, a, z, tk) {
+  let l = stlParts(p, a, z).map(x => ({ ...x, g: sumUp(rowsIn(x.a, x.z)).g })); const mx = Math.max(...l.map(x => x.g)); if (!mx) return '';
+  if (p === 'year') l = l.filter((x, i) => l.slice(i < 6 ? 0 : 6, i < 6 ? 6 : 12).some(y => y.g)); // 번 돈이 없는 반년은 줄째 뺀다
+  return '<p class="mut">' + { week: '날마다', month: '한 주마다', year: '달마다' }[p] + ' 번 돈 (만 원)</p><div class="bars" style="--n:' + (p === 'year' ? 6 : l.length) + '">' + l.map(x => '<button type="button" data-p="' + x.p + '" data-k="' + x.a + '"' + (x.a > tk ? ' disabled' : '') + (tk >= x.a && tk <= x.z ? ' class="now"' : '') + ' aria-label="' + (x.p === 'day' ? dayTxt(x.a) : x.l) + ' ' + won(x.g) + '원"><span><b>' + manTxt(x.g) + '</b><i style="height:' + (x.g ? Math.max(3, x.g / mx * 100).toFixed(1) : 0) + '%"></i></span><em>' + x.l + (x.s ? '<small>' + x.s + '</small>' : '') + '</em></button>').join('') + '</div>';
+}
+/* 지난주·지난달·지난해의 같은 때까지와 견준다 */
+function stlThan(p, a, z, now, o) {
+  const k = now ? today() : z, was = sumUp(rowsIn(stlSpan(p, stlStep(p, a, -1))[0], now ? stlStep(p, k, -1) : stlSpan(p, stlStep(p, a, -1))[1])).g; if (!was || !o.g) return '';
+  const d = Math.round((o.g - was) / was * 100), n = now ? { week: '지난주 이맘때', month: '지난달 이맘때', year: '지난해 이맘때' }[p] : { week: '그 전주', month: '그 전달', year: '그 전해' }[p];
+  return '<p class="mut">번 돈이 ' + n + (d ? '보다 ' + Math.abs(d) + '% ' + (d > 0 ? '많아요' : '적어요') : '와 비슷해요') + '</p>';
+}
+/* 목표: 번 돈으로 센다(세금 빼기 전). 주·달은 여기서 정하고 고치고, 하루는 주간 목표를 남은 날로 나눈 몫 */
+function paintGoal(p, a, z, now, o) {
+  const d = D(), tk = today(), day = p === 'day', box = $('#stlGoal'), w = weekOf(tk);
+  let goal = p === 'month' ? d.goal : d.week, g = o.g, left = 0;
+  box.hidden = p === 'year' || day && (!now || !goal); if (box.hidden) return;
+  if (day) { left = Math.round((kDate(kAdd(w, 6)) - kDate(tk)) / 864e5) + 1; goal = Math.max(0, goal - (sumUp(rowsIn(w, kAdd(w, 6))).g - g)) / left; }
+  else if (now) left = Math.round((kDate(z) - kDate(tk)) / 864e5) + (sumUp(rowsOn(tk)).g ? 0 : 1); // 앞으로 벌 수 있는 날
+  const up = v => won(Math.ceil(v / 100) * 100) + '원', name = p === 'month' ? '월 목표' : '주간 목표', has = goal > 0 || day, more = goal - g;
+  box.querySelector('.gb').hidden = !has; box.querySelector('.gb i').style.width = (goal > 0 ? Math.min(100, g / goal * 100) : 100).toFixed(1) + '%';
+  $('#gTit').innerHTML = !has ? name : day ? '오늘 몫 ' + up(goal) : name + ' ' + won(goal) + '원 <em>' + Math.floor(g / goal * 100) + '%</em>';
+  $('#gTxt').textContent = !has ? '정해 두면 얼마나 더 벌면 되는지 알려 드려요' : more <= 0 ? (day && !goal ? '이번 주 목표를 이미 채웠어요' : '다 채웠어요' + (more < 0 ? '. ' + won(-more) + '원 더 벌었어요' : '')) : !now ? won(more) + '원 모자랐어요'
+    : day ? '주간 목표까지 남은 돈을 ' + left + '일로 나눈 금액이에요' + (g ? ' · ' + up(more) + ' 더 벌면 돼요' : '') : up(more) + ' 더 벌면 돼요' + (left > 1 ? ' · 남은 ' + left + '일 동안 하루 ' + up(more / left) : '');
+  $('#gEdit').hidden = day || stlEdit; $('#gEdit').textContent = has ? '바꾸기' : '정하기';
+  $('#gBox').hidden = !stlEdit; $('#gLbl').textContent = (p === 'month' ? '한 달' : '한 주') + ' 동안 벌고 싶은 돈(원)';
+}
+const goalKey = () => stlP === 'month' ? 'gMon' : 'gWeek';
+function stlGoalEnd() { // 적던 목표를 저장하고 칸을 닫는다. 비우면 목표를 지운다
+  if (!stlEdit) return; stlEdit = false;
+  const v = Number($('#gIn').value.replace(/\D/g, '')) || 0; if (v !== (stlP === 'month' ? D().goal : D().week)) lsSet(goalKey(), v ? String(v) : '');
+}
+$('#gEdit').onclick = async () => { stlEdit = true; const v = stlP === 'month' ? D().goal : D().week; $('#gIn').value = v ? won(v) : ''; await renderStl(); $('#gIn').focus({ preventScroll: true }); $('#gBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+$('#gIn').oninput = () => commaIn($('#gIn'));
+$('#gIn').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('#gIn').onblur = () => { stlGoalEnd(); setTimeout(() => { if (curTab === 'stl') renderStl().catch(() => { }); }, 250); }; // 적다가 바로 다른 칸을 눌러도 그 누름이 사라지지 않게 조금 뒤에 그린다
+$('#stlL').addEventListener('click', stlTap); $('#stlR').addEventListener('click', stlTap);
+function stlTap(e) {
+  const b = e.target.closest('[data-l],[data-p]'); if (!b) return;
+  const { l, k } = b.dataset;
+  if (l === 'pay') { stlPay = !stlPay; renderStl().catch(() => { }); }
+  else if (l === 'up') stlGo(STL[stlP][3], stlK);
+  else if (l) stlGo(stlP, stlStep(stlP, stlK, l === 'prev' ? -1 : 1));
+  else stlGo(b.dataset.p, k || today()); // 위 네 칸은 늘 지금으로
+}
+/* 한 기간의 내역. days 가 0 이면 하루(앱마다 적은 줄과 쓴 돈이 바로 위에 있으므로 뺀다) */
+function lisOf(o, trips, days) {
+  const d = D(), { ms, dist } = rideSum(trips), n = Object.keys(o.byP).length, h = ms / 36e5, km = dist / 1000;
+  return '<div class="lis">' + (days ? Object.entries(o.byP).sort((p, q) => q[1].g - p[1].g).map(([p, v]) => li(esc(p) + (v.c ? ' <small>' + v.c + '건 · 건당 ' + won(v.g / v.c) + '원</small>' : ''), won(v.g) + '원')).join('') : '')
+    + (n > 1 && o.c ? li('모두 ' + o.c + '건', '건당 ' + won(o.g / o.c) + '원', 'mut') : '') + (o.p ? li('그중 미션', won(o.p) + '원', 'mut') : '')
+    + (o.ded.tax ? li('원천세 ' + d.tax + '%', '−' + won(o.ded.tax) + '원') : '') + (o.ded.ins ? li('고용·산재보험 ' + d.ins + '%', '−' + won(o.ded.ins) + '원') : '') + (o.ded.fee ? li('수수료 ' + d.fee + '%', '−' + won(o.ded.fee) + '원') : '')
+    + (days ? Object.entries(o.byC).map(([c, v]) => li(esc(c), '−' + won(v) + '원')).join('') : '')
+    + (trips.length ? li('달린 거리와 시간', km.toFixed(0) + 'km · ' + hms(ms)) : '') + (o.g && h > .5 ? li('시간당', won(o.net / h) + '원') : '') + (o.g && km > 5 ? li('1km당', won(o.net / km) + '원') : '') + (days > 1 ? li('하루 평균 번 돈 <small>' + days + '일</small>', won(o.g / days) + '원') : '') + '</div>';
+}
+
+/* ---------- 내 기록: 달력 하나와 고른 날 하나 (돈을 모아 보는 것은 정산) ---------- */
+/* 그 달·그 해를 한 줄로: 달력 숫자를 더한 번 돈과 달린 것. 누르면 정산의 같은 달·해 */
+const logSum = (o, trips, l, t) => { const { ms, dist } = rideSum(trips), n = new Set(trips.map(x => dayKey(x.t))).size; return '<button type="button" class="mRow last" data-l="stl"><span><b>' + t + ' 번 돈 ' + won(o.g) + '원</b><small>' + (n ? n + '일 달림 · ' + (dist / 1000).toFixed(0) + 'km · ' + hms(ms) : l) + '</small></span>' + IC('chev-r') + '</button>'; };
 async function renderLog() {
   const box = $('#logTop'), cal = $('#logCal'), tk = today(), cur = tk.slice(0, 7);
-  const head = (t, prev, next, end, act, lbl) => '<div class="lgHead"><button type="button" data-l="' + prev + '" aria-label="앞으로 가기">' + IC('chev-l') + '</button><h2>' + t + '</h2><button type="button" data-l="' + next + '" aria-label="다음으로 가기"' + (end ? ' disabled' : '') + '>' + IC('chev-r') + '</button><button type="button" class="lnk" data-l="' + act + '">' + lbl + '</button></div>';
   $('#logSel').hidden = !!logYear;
   if (logYear) {
-    const y = String(logYear), ms = [...Array(12)].map((_, i) => y + '-' + pad(i + 1)), o = sumUp(rowsIn(y + '-01-01', y + '-12-31'));
-    const ya = y + '-01-01', yz = y + '-12-31', last = sumUp(rowsIn((logYear - 1) + '-01-01', (logYear - 1) + '-12-31')).g, trips = logMore ? await tripsIn(ya, yz) : [];
+    const y = String(logYear), ms = [...Array(12)].map((_, i) => y + '-' + pad(i + 1)), ya = y + '-01-01', yz = y + '-12-31', trips = await tripsIn(ya, yz);
     if (String(logYear) !== y) return; // 기다리는 사이에 다른 해로 넘어갔다
-    box.innerHTML = head(y + '년', 'yprev', 'ynext', y >= cur.slice(0, 4), 'mon', '달력 보기')
-      + '<button type="button" class="mHero" data-l="more" aria-expanded="' + logMore + '"><span>' + y + '년에 남은 돈 ' + IC('chev-d') + '</span><b>' + won(o.net) + '<small>원</small></b><em>' + (netTxt(o) || '아직 적은 돈이 없어요') + '</em></button>'
-      + (logMore ? lisOf(o, trips, daysIn(ya, yz)) : '') + (last ? '<p class="mut">' + (logYear - 1) + '년에는 ' + won(last) + '원을 벌었어요</p>' : '');
+    box.innerHTML = lgHead(y + '년', 'yprev', 'ynext', y >= cur.slice(0, 4), 'mon', '달력 보기') + logSum(sumUp(rowsIn(ya, yz)), trips, '달린 기록이 없어요', y + '년에');
     cal.innerHTML = '<div class="yr">' + ms.map(m => { const v = unitTxt(sumUp(rowsIn(m + '-01', m + '-31'))); return '<button type="button" data-mon="' + m + '"' + (m > cur ? ' disabled' : '') + (m === cur ? ' class="now"' : '') + '>' + (+m.slice(5)) + '월<b>' + (v ? v + { amt: '만', cnt: '건', unit: '천' }[logUnit] : '–') + '</b></button>'; }).join('') + '</div>' + unitBtn();
     paintOut();
     return;
   }
-  const [y, m] = logMon.split('-').map(Number), n = new Date(y, m, 0).getDate(), first = (new Date(y, m - 1, 1).getDay() + 6) % 7, a = logMon + '-01', z = logMon + '-' + pad(n);
-  const trips = await tripsIn(a, z), wkBox = logWk ? await wkHtml(logWk) : '', rode = new Set(trips.map(t => dayKey(t.t)));
-  const o = sumUp(rowsIn(a, z)), goal = D().goal, due = payList(), left = Math.round((dayStart(z) - dayStart(tk)) / 864e5) + (sumUp(rowsOn(tk)).g ? 0 : 1); // left: 이달에 남은 날
-  let h = head((y === +cur.slice(0, 4) ? '' : y + '년 ') + m + '월', 'prev', 'next', logMon >= cur, 'year', '1년 보기')
-    + '<button type="button" class="mHero" data-l="more" aria-expanded="' + logMore + '"><span>' + (logMon === cur ? '이번 달' : m + '월에') + ' 남은 돈 ' + IC('chev-d') + '</span><b>' + won(o.net) + '<small>원</small></b><em>' + (netTxt(o) || '아직 적은 돈이 없어요') + '</em></button>';
-  if (logMore) h += lisOf(o, trips, daysIn(a, z));
-  if (goal > 0 && logMon === cur) { const p = Math.min(100, o.g / goal * 100); h += '<div class="gb"><i style="width:' + p.toFixed(1) + '%"></i></div><p class="mut">' + (o.g < goal ? '이번 달 목표까지 ' + won(goal - o.g) + '원' + (left > 0 ? ' · 남은 ' + left + '일 동안 하루 ' + won((goal - o.g) / left) + '원' : '') : '이번 달 목표 ' + won(goal) + '원을 채웠어요') + '</p>'; }
-  if (due.length && logMon === cur) h += '<button type="button" class="mRow last" data-l="pay" aria-expanded="' + logPay + '"><span><b>들어올 돈</b><small>' + dueTxt(due[0].k) + ' ' + won(due[0].sum) + '원</small></span><i>' + won(due.reduce((s, x) => s + x.sum, 0)) + '원</i></button>'
-    + (logPay ? '<div class="lis">' + due.map(x => li(dayTxt(x.k) + ' <small>' + Object.keys(x.by).map(esc).join(' · ') + '</small>', won(x.sum) + '원')).join('') + '</div>' : '');
-  box.innerHTML = h;
-  h = '<div class="cal">' + ['월', '화', '수', '목', '금', '토', '일', '합계'].map(w => '<em>' + w + '</em>').join('') + '<span></span>'.repeat(first);
-  let wk = [];
+  const mon = logMon, [y, m] = mon.split('-').map(Number), z = lastOf(mon), n = +z.slice(8), a = mon + '-01', first = (kDate(a).getDay() + 6) % 7;
+  const trips = await tripsIn(a, z), rode = new Set(trips.map(t => dayKey(t.t)));
+  if (logMon !== mon || logYear) return;
+  box.innerHTML = lgHead((y === +cur.slice(0, 4) ? '' : y + '년 ') + m + '월', 'prev', 'next', mon >= cur, 'year', '1년 보기') + logSum(sumUp(rowsIn(a, z)), trips, '달린 기록이 없어요', mon === cur ? '이번 달' : m + '월에');
+  let h = '<div class="cal">' + ['월', '화', '수', '목', '금', '토', '일', '합계'].map(w => '<em>' + w + '</em>').join('') + '<span></span>'.repeat(first), wk = [];
   for (let i = 1; i <= n; i++) {
-    const k = logMon + '-' + pad(i), o1 = sumUp(rowsOn(k)), v = o1.g, wx = wxOfDay(k), dw = (first + i - 1) % 7; wk.push(...rowsOn(k));
+    const k = mon + '-' + pad(i), o1 = sumUp(rowsOn(k)), v = o1.g, wx = wxOfDay(k), dw = (first + i - 1) % 7; wk.push(...rowsOn(k));
     h += '<button type="button" data-k="' + k + '" class="' + (k === logSel ? 'sel ' : '') + (k === tk ? 'now ' : '') + (rode.has(k) ? 'rode' : '') + '"' + (k > tk ? ' disabled' : '') + ' aria-label="' + mdTxt(k) + (v ? ' ' + won(v) + '원' : '') + '"><span>' + i + (wx && wx.code > 0 ? wxIcon(wx) : '') + '</span><b>' + unitTxt(o1) + '</b></button>';
-    if (dw === 6 || i === n) { const w = weekOf(k), t = unitTxt(sumUp(wk)); h += '<span></span>'.repeat(6 - dw) + '<button type="button" class="wkT" data-w="' + w + '" aria-expanded="' + (w === logWk) + '" aria-label="' + mdTxt(w) + '부터 한 주 보기"' + (w > tk ? ' disabled' : '') + '>' + (t || (w > tk ? '' : '–')) + '</button>'; wk = []; }
+    if (dw === 6 || i === n) { const w = weekOf(k), t = unitTxt(sumUp(wk)); h += '<span></span>'.repeat(6 - dw) + '<button type="button" class="wkT" data-w="' + w + '" aria-label="' + mdTxt(w) + '부터 한 주 정산 보기"' + (w > tk ? ' disabled' : '') + '>' + (t || (w > tk ? '' : '–')) + '</button>'; wk = []; }
   }
-  cal.innerHTML = h + '</div>' + unitBtn() + wkBox;
+  cal.innerHTML = h + '</div>' + unitBtn();
   paintOut();
   $('#logDate').textContent = dayTxt(logSel); $('#logWx').innerHTML = wxLine(logSel);
   renderMoney($('#logMoney'), logSel);
@@ -1266,7 +1324,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => { if (e.target.id === 'clipMask') { lsSet('clipMask', e.target.checked ? '1' : '0'); paintTab().catch(() => { }); } });
 function logGo(mon) { // 달을 바꾸면 그달에서 돈이나 기록이 있는 마지막 날을 고른다
   if (mon > today().slice(0, 7)) return;
-  logYear = 0; logMon = mon; logMore = logPay = false; logWk = ''; closeEd(); mapClose(); vSay('');
+  logYear = 0; logMon = mon; closeEd(); mapClose(); vSay('');
   logSel = mon === today().slice(0, 7) ? today() : Object.keys(INC).filter(k => k.startsWith(mon) && INC[k].length).sort().pop() || mon + '-01';
   renderLog();
 }
@@ -1275,15 +1333,14 @@ $('#logL').onclick = e => {
   const { l, k, mon, w, o } = b.dataset;
   if (o) { outOn = outOn === o ? '' : o; paintOut(true); return; }
   if (mon) logGo(mon);
-  else if (w) { logWk = logWk === w ? '' : w; seeWk(); }
+  else if (w) stlGo('week', w);
+  else if (l === 'stl') stlGo(logYear ? 'year' : 'month', logYear ? lastOf(logYear + '-12') : lastOf(logMon));
   else if (l === 'unit') { logUnit = UNITS[logUnit][2]; renderLog(); }
   else if (k) { closeEd(); mapClose(); vSay(''); logSel = k; renderLog(); if ($('#logSel').getBoundingClientRect().top > innerHeight * .75) $('#logSel').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   else if (l === 'prev' || l === 'next') logGo(monAdd(logMon, l === 'prev' ? -1 : 1));
-  else if (l === 'year') { closeEd(); mapClose(); logYear = +logMon.slice(0, 4); logMore = false; renderLog(); }
+  else if (l === 'year') { closeEd(); mapClose(); logYear = +logMon.slice(0, 4); renderLog(); }
   else if (l === 'mon') logGo(logMon);
   else if (l === 'yprev' || l === 'ynext') { logYear += l === 'yprev' ? -1 : 1; renderLog(); }
-  else if (l === 'more') { logMore = !logMore; renderLog(); }
-  else if (l === 'pay') { logPay = !logPay; renderLog(); }
 };
 { let x0 = 0, y0 = 0; // 달력을 옆으로 밀면 앞뒤 달
   $('#logL').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
@@ -1291,21 +1348,21 @@ $('#logL').onclick = e => {
 
 /* 지금 보는 화면을 다시 그린다. 자료가 바뀌면 refresh */
 async function paintTab() {
-  if (curTab === 'home') await renderNow(); else if (curTab === 'inc') await renderLog(); else if (curTab === 'all') await paintSet(); else if (curTab === 'data' && dataG === 'fin') await kgEstUI();
+  if (curTab === 'home') await renderNow(); else if (curTab === 'stl') await renderStl(); else if (curTab === 'inc') await renderLog(); else if (curTab === 'all') await paintSet(); else if (curTab === 'data' && dataG === 'fin') await kgEstUI();
 }
 async function refresh() {
   try { await loadMoney(); await paintTab(); } catch (e) { toast('화면을 그리지 못했어요: ' + e.message, 5000); }
   widgetPush(); kgCalcPer().then(() => { if (curTab === 'data') return kgEstUI(); }).catch(() => { });
 }
 /* 새벽 6시가 지나면 하루가 바뀐다. 앱을 켜 둔 채여도 오늘 화면이 새 날이 되게 */
-{ let k0 = today(); setInterval(() => { const k = today(); if (k === k0) return; if (logSel === k0) { logSel = k; logMon = k.slice(0, 7); } k0 = k; closeEd(); spotQ = null; paintHead(); refresh(); }, 30000); }
+{ let k0 = today(); setInterval(() => { const k = today(); if (k === k0) return; if (logSel === k0) { logSel = k; logMon = k.slice(0, 7); } if (stlK === k0) stlK = k; k0 = k; closeEd(); spotQ = null; paintHead(); refresh(); }, 30000); }
 
 /* ---------- 설정 첫 화면 ---------- */
 async function paintSet() {
   const a = myApps(), g = KG(), d = D();
   $('#appsTxt').textContent = a.join(' · ');
   $('#appChips').innerHTML = PLATS.map(p => '<button type="button" class="chip' + (a.includes(p) ? ' sel' : '') + '" aria-pressed="' + a.includes(p) + '">' + p + '</button>').join('');
-  $('#finTxt').textContent = [g.km > 0 ? '하루 ' + kmS(g.km * 1000) + 'km' : '', d.goal > 0 ? '한 달 ' + manwon(d.goal) : '', '세금 ' + d.tax + '%', d.ins ? '보험 ' + d.ins + '%' : ''].filter(Boolean).join(' · ');
+  $('#finTxt').textContent = [g.km > 0 ? '하루 ' + kmS(g.km * 1000) + 'km' : '', '세금 ' + d.tax + '%', d.ins ? '보험 ' + d.ins + '%' : ''].filter(Boolean).join(' · ');
   let mv = false; try { mv = NATIVE && typeof Android.askMove === 'function' && !JSON.parse(Android.permState()).act; } catch (e) { }
   $('#moveRow').hidden = !mv;
   ovPaint();
@@ -2583,11 +2640,6 @@ if ($('#bbTest')) $('#bbTest').onclick = async () => {
   $('#bbTest').disabled = true;
   try { const left = await bbPending(); await withBlackbox(left.length > 0, left); } finally { $('#bbTest').disabled = false; }
 };
-window.bbTryFromIntent = () => { show('data', 'bb'); const b = $('#bbTry'); if (b && !b.disabled) b.click(); };
-if ($('#bbTry')) $('#bbTry').onclick = async () => {
-  $('#bbTry').disabled = true;
-  try { await withBlackbox(true, [], null, 'try'); } finally { $('#bbTry').disabled = false; }
-};
 if ($('#bbFast')) $('#bbFast').onclick = () => nudgeSkew(1);
 if ($('#bbSlow')) $('#bbSlow').onclick = () => nudgeSkew(-1);
 
@@ -2755,7 +2807,7 @@ async function askSpots() {
 }
 
 /* ---------- 탭 ---------- */
-/* 앱 아래 광고(배너): 내 기록·설정·용품 화면에서만, 아래 메뉴 줄 바로 위에. 오늘 화면과 기록 중에는 숨김 */
+/* 앱 아래 광고(배너): 정산·내 기록·설정·용품 화면에서만, 아래 메뉴 줄 바로 위에. 오늘 화면과 기록 중에는 숨김 */
 window.__ad = h => { document.documentElement.style.setProperty('--adh', (h || 0) + 'px'); document.body.classList.toggle('hasAd', h > 0); };
 function adPlace() { // 광고를 아래 메뉴 줄 바로 위에 올린다
   if (!NATIVE || typeof Android.adOffset !== 'function') return;
@@ -2775,14 +2827,15 @@ if (NATIVE && typeof Android.adHold === 'function') {
   const mo = new MutationObserver(holdAd);
   document.querySelectorAll('.sheet,body').forEach(el => mo.observe(el, { attributes: true, attributeFilter: ['class'] }));
 }
-/* 화면은 오늘(home)과 내 기록(inc) 둘, 그 밖은 설정(all)과 설정 안쪽(data·shop). 예전 이름(rec·map, ex·set·app)으로 불러도 새 자리로 간다 */
+/* 화면은 오늘(home)·정산(stl)·내 기록(inc) 셋, 그 밖은 설정(all)과 설정 안쪽(data·shop). 예전 이름(rec·map, ex·set·app)으로 불러도 새 자리로 간다 */
+const TAB_ORDER = ['home', 'stl', 'inc'];
 const TAB_WAS = { rec: 'home', map: 'inc' }, DATA_WAS = { ex: 'me', set: 'me', app: 'help' };
 function show(t, g) {
   t = TAB_WAS[t] || t;
-  const prev = curTab; closeEd(); mapClose();
+  const prev = curTab; closeEd(); stlGoalEnd(); mapClose();
   if (t === 'data') { dataG = DATA_WAS[g] || g || dataG; $('#t-data').dataset.g = dataG; }
   navDir(prev, t); curTab = t;
-  if (t === 'home' || t === 'inc') { mainTab = t; toolsTo(t === 'inc' ? '#logTools' : '#nowTools'); }
+  if (TAB_ORDER.includes(t)) { mainTab = t; toolsTo({ home: '#nowTools', stl: '#stlTools', inc: '#logTools' }[t]); }
   paintAd(); paintHead(); setTimeout(navSync, 0);
   $$('nav button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('sel', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $$('section.tab').forEach(s => s.classList.toggle('show', s.id === 't-' + t));
@@ -3069,15 +3122,14 @@ $('#cgAgain').onclick = () => onbOpen('again');
 paintConsent();
 
 /* ===== 디자인 v3: 뒤로가기 · 안쪽 화면 · 도움말 · 진동 · 옆으로 넘기기 · 첫 로고 (DESIGN.md) ===== */
-const TAB_ORDER = ['home', 'inc'];
-const DATA_TITLE = { bb: '블랙박스', fin: '목표와 세금', me: '동의와 내 자료', help: '도움말과 앱 정보' };
+const DATA_TITLE = { bb: '블랙박스', fin: '거리 목표와 세금', me: '동의와 내 자료', help: '도움말과 앱 정보' };
 const tabDepth = t => t === 'home' ? 0 : t === 'data' || t === 'shop' ? 2 : 1;
 function paintHead() {
-  const main = curTab === 'home' || curTab === 'inc';
+  const main = TAB_ORDER.includes(curTab);
   $('#hdBack').hidden = main; $('#hdGear').hidden = !main;
   $('#recBadge').hidden = !S.rec || curTab === 'home';
   document.querySelector('header').classList.toggle('inner', !main);
-  $('#hdTitle').textContent = curTab === 'home' ? dayTxt(today()) : curTab === 'inc' ? '내 기록' : curTab === 'data' ? DATA_TITLE[dataG] : curTab === 'shop' ? '용품' : '설정';
+  $('#hdTitle').textContent = curTab === 'home' ? dayTxt(today()) : curTab === 'stl' ? '정산' : curTab === 'inc' ? '내 기록' : curTab === 'data' ? DATA_TITLE[dataG] : curTab === 'shop' ? '용품' : '설정';
 }
 $('#hdGear').onclick = () => show('all');
 $('#recBadge').onclick = () => show('home');
@@ -3206,7 +3258,7 @@ setTimeout(() => { const sp = $('#splash'); if (sp && sp.parentNode) sp.parentNo
 
 /* 설정 안쪽 화면의 줄 버튼에 왼쪽 그림 붙이기 */
 {
-  const RI = { exMake: 'download', exDrive: 'share', exShare: 'share', bbTest: 'signal', bbTry: 'film', bbFast: 'minus', bbSlow: 'plus', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgRawBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', cgErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash' };
+  const RI = { exMake: 'download', exDrive: 'share', exShare: 'share', bbTest: 'signal', bbFast: 'minus', bbSlow: 'plus', bbForget: 'x', clipRefresh: 'film', cgLiveBtn: 'signal', cgRawBtn: 'signal', cgStop: 'stop-circle', cgRevoke: 'shield-alert', cgAgain: 'play-circle', doorClear: 'trash', devErase: 'trash', cgErase: 'trash', wipe: 'trash', vwKeySave: 'check', vwKeyDel: 'trash', wxKeySave: 'check', wxKeyDel: 'trash', liveSave: 'check', liveNow: 'share', liveOff: 'trash' };
   for (const [id, n] of Object.entries(RI)) { const b = document.getElementById(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', IC(n)); }
 }
 /* ---------- 시작 ---------- */

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 화면 둘(오늘·내 기록)짜리 앱을 가상 안드로이드 폰에서 처음 쓰는 사람처럼 써 본다. 사용: run.sh <apk 경로> <결과 폴더>
+# 화면 셋(오늘·정산·내 기록)짜리 앱을 가상 안드로이드 폰에서 처음 쓰는 사람처럼 써 본다. 사용: run.sh <apk 경로> <결과 폴더>
 # 누를 자리는 ui.py 가 화면에 물어보고 진짜 화면 누름(adb input)으로 누른다. 결과는 checks.txt(PASS/FAIL)와 사진.
 # 옛 화면 시험은 run-legacy.sh 에 그대로 있다.
 set -u
@@ -120,8 +120,20 @@ tap '#nowDay .dMap' 6; shot 11-map; is "$(U eval "document.querySelector('#nowDa
 adb shell input keyevent KEYCODE_BACK; sleep 2; is "$(U eval "document.querySelector('.day.big')?0:1")" "뒤로가기 = 지도만 닫힘"
 tap '.recSay' 7; is "$(rec_on)" "다시 시작을 누르면 이어서 기록"; shot 12-again; sleep 5; U hold '#recBtn' 1300 >/dev/null; sleep 4; is "$([ "$(rec_on)" = 0 ] && echo 1 || echo 0)" "다시 끝내기"; shot 12b-again-end
 
+# 5-2. 정산: 열자마자 일·주·월·년이 한 줄에 다 보이고 주간 목표가 보인다. 목표를 정하고, 하루 칸에서 적은 돈이 주·달에 바로 더해진다
+tile(){ U text ".tiles [data-p=$1] b" | tr -d '\r\n"'; }; press(){ U eval "document.querySelector('.tiles [data-p=$1]').getAttribute('aria-pressed')==='true'?1:0"; }
+tap 'nav [data-t=stl]' 3; shot 12c-settle; is "$([ "$(U eval "document.querySelectorAll('.tiles button').length")" = 4 ] && [ "$(has "$(U see '.tiles')" yes)" = 1 ] && [ "$(press week)" = 1 ] && echo 1 || echo 0)" "정산을 열면 오늘·이번 주·이번 달·올해가 함께 보이고 이번 주가 펼쳐져 있음" "$(U text '#stlTop')"
+is "$([ "$(has "$(U see '#stlGoal')" yes)" = 1 ] && [ "$(has "$(U text '#stlGoal')" '주간 목표')" = 1 ] && echo 1 || echo 0)" "주간 목표가 누르지 않아도 보임" "$(U text '#stlGoal')"
+tap '#gEdit' 3; adb shell input text 600000; sleep 1; shot 12d-goal-edit; adb shell input keyevent KEYCODE_ENTER; sleep 3; shot 12e-goal; is "$(has "$(U text '#gTit')" 600,000)" "주간 목표를 그 자리에서 정함" "$(U text '#stlGoal')"
+tap '.tiles [data-p=day]' 2; tap '#stlMoney [data-m="i:배민"]' 3; adb shell input text 45000; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; shot 12f-settle-day
+is "$([ "$(tile day)" = "$(tile week)" ] && [ "$(has "$(tile week)" 4.3)" = 1 ] && [ "$(has "$(tile month)" 4.3)" = 1 ] && echo 1 || echo 0)" "하루에 적은 돈이 주·달에 바로 더해짐" "$(tile day) $(tile week) $(tile month)"
+tap '.tiles [data-p=week]' 2; shot 12g-settle-week; is "$([ "$(has "$(U text '#gTit')" '7%')" = 1 ] && [ "$(U eval "document.querySelectorAll('.bars button').length")" = 7 ] && echo 1 || echo 0)" "주간 목표가 얼마나 찼는지와 날마다 막대가 보임" "$(U text '#stlGoal')"
+for q in month year; do tap ".tiles [data-p=$q]" 2; shot "12h-settle-$q"; is "$([ "$(press $q)" = 1 ] && [ "$(has "$(U text '#stlTop .mHero')" 43,)" = 1 ] && echo 1 || echo 0)" "정산 $q" "$(U text '#stlTop')"; done
+adb shell am force-stop $PKG; start; sleep 12; tap 'nav [data-t=stl]' 3; is "$([ "$(press week)" = 1 ] && [ "$(has "$(U text '#gTit')" 600,000)" = 1 ] && echo 1 || echo 0)" "앱을 껐다 켜도 주간 목표가 남아 있음" "$(U text '#stlGoal')"
+adb shell input keyevent KEYCODE_BACK; sleep 2; is "$(U eval "document.querySelector('#t-home').classList.contains('show')?1:0")" "정산에서 뒤로가기 = 오늘"
+
 # 6. 내 기록·설정·뒤로가기
-tap 'nav [data-t=inc]' 2; shot 13-log; tap '.wkT:not([disabled])' 3; shot 13b-week; is "$(U eval "document.querySelector('.wk')?1:0")" "달력의 합계를 누르면 그 주 내역"; tap '#hdGear' 2; shot 14-settings; tap '.allRow[data-g=bb]' 2; shot 15-blackbox
+tap 'nav [data-t=inc]' 2; shot 13-log; tap '.wkT:not([disabled])' 3; shot 13b-week; is "$(U eval "document.querySelector('#t-stl').classList.contains('show')&&document.querySelector('.tiles [data-p=week]').getAttribute('aria-pressed')==='true'?1:0")" "달력의 합계를 누르면 그 주 정산"; tap 'nav [data-t=inc]' 2; tap '#hdGear' 2; shot 14-settings; tap '.allRow[data-g=bb]' 2; shot 15-blackbox
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1; is "$(U eval "document.querySelector('#t-inc').classList.contains('show')?1:0")" "뒤로가기 두 번 = 설정을 나와 보던 내 기록으로"
 tap '#hdGear' 1; for g in fin me help; do tap ".allRow[data-g=$g]" 2; shot 16-set-$g; adb shell input keyevent KEYCODE_BACK; sleep 1; done; adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell input keyevent KEYCODE_BACK; sleep 2; is "$( [ "$(focus_ok)" = 1 ] && [ "$(U eval "document.querySelector('#t-home').classList.contains('show')?1:0")" = 1 ] && echo 1 || echo 0)" "내 기록에서 뒤로가기 = 오늘"
