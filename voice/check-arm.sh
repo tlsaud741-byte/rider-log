@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."; W=$(mktemp -d)
 COMMIT=$(grep -oP '^COMMIT=\K\w+' voice/build.sh)
 git init -q "$W/src"; git -C "$W/src" fetch -q --depth 1 https://github.com/dkaraush/tinyasr "$COMMIT"; git -C "$W/src" checkout -q FETCH_HEAD
-(cd "$W/src" && cargo rustc --release --locked --lib --features c-api --crate-type staticlib)
+(cd "$W/src" && cargo rustc --release --offline --lib --features c-api --crate-type staticlib)
 gzip -dc "$W/src/models/ko.tzf.gz" > "$W/ko"; gzip -dc "$W/src/models/silero_vad.onnx.gz" > "$W/vad"
 cc -O2 -I"$W/src/include" test/voice/bench.c "$W/src/target/release/libtinyasr.a" -o "$W/bench" -lm -lpthread -ldl
 lscpu | grep -E 'Model name|MHz|Flags' | cut -c1-300

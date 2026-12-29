@@ -23,14 +23,16 @@ cp "$W/src/LICENSE" "$A/LICENSE-tinyasr.txt"; cp "$HERE/NOTICE.txt" "$A/"
 NDK=${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}; [ -d "$NDK" ] || { echo "NDK 를 못 찾았어요"; exit 1; }
 BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 rustup toolchain install "$RUST" --profile minimal --no-self-update >/dev/null
-for abi in ${ABIS//,/ }; do
-  case $abi in arm64-v8a) t=aarch64-linux-android;; x86_64) t=x86_64-linux-android;; *) echo "$abi 는 폰의 음성 인식을 써요"; continue;; esac
-  rustup target add --toolchain "$RUST" $t >/dev/null 2>&1
-  (cd "$W/src" && cargo "+$RUST" rustc --release --locked --lib --features c-api --crate-type staticlib --target $t --target-dir "$W/target")
-  L="$AND/app/src/main/jniLibs/$abi"; mkdir -p "$L"
+tri(){ case $1 in arm64-v8a) echo aarch64-linux-android;; x86_64) echo x86_64-linux-android;; *) echo "$1 는 넣지 않아요 (폰의 음성 인식을 씀)" >&2; return 1;; esac; }
+for abi in ${ABIS//,/ }; do rustup target add --toolchain "$RUST" "$(tri $abi)" >/dev/null 2>&1; done
+one(){ # 폰 종류마다 따로, 동시에
+  local abi=$1 t L; t=$(tri "$abi"); L="$AND/app/src/main/jniLibs/$abi"; mkdir -p "$L"
+  (cd "$W/src" && cargo "+$RUST" rustc -q --release --offline --lib --features c-api --crate-type staticlib --target $t --target-dir "$W/target-$abi")
   # 16KB: 안드로이드 15 부터 큰 메모리 쪽을 쓰는 폰에서도 열리게
-  "$BIN/${t}26-clang" -O2 -fPIC -shared -Wall -Werror -I"$W/src/include" "$HERE/vasr_jni.c" "$W/target/$t/release/libtinyasr.a" \
+  "$BIN/${t}26-clang" -O2 -fPIC -shared -Wall -Werror -I"$W/src/include" "$HERE/vasr_jni.c" "$W/target-$abi/$t/release/libtinyasr.a" \
     -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -Wl,-z,defs -ldl -lm -s -o "$L/libvasr.so"
-  "$BIN/llvm-nm" -D --defined-only "$L/libvasr.so" | awk '{print $3}' | sort | tr '\n' ' '; echo
-done
+  echo "$abi 에서 밖으로 보이는 이름: $("$BIN/llvm-nm" -D --defined-only "$L/libvasr.so" | awk '{print $3}' | sort | tr '\n' ' ')"
+}
+P=(); for abi in ${ABIS//,/ }; do one $abi & P+=($!); done
+for p in "${P[@]}"; do wait $p; done
 ls -la "$A" "$AND"/app/src/main/jniLibs/*
