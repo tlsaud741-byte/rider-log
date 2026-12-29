@@ -1,0 +1,19 @@
+Wifi is enabled
+Wifi scanning is always available
+==== ClientModeManager instance: ConcreteClientModeManager{id=30347 iface=wlan0 role=ROLE_CLIENT_PRIMARY} ====
+Wifi is connected to "AndroidWifi"
+WifiInfo: SSID: "AndroidWifi", BSSID: 02:15:b2:00:00:01, MAC: 02:15:b2:00:00:00, IP: /10.0.2.16, Security type: 0, Supplicant state: COMPLETED, Wi-Fi standard: 1, RSSI: -50, Link speed: 6Mbps, Tx Link speed: 6Mbps, Max Supported Tx Link speed: 54Mbps, Rx Link speed: 2Mbps, Max Supported Rx Link speed: 54Mbps, Frequency: 2437MHz, Net ID: 0, Metered hint: false, score: 60, isUsable: true, CarrierMerged: false, SubscriptionId: -1, IsPrimary: 1, Trusted: true, Restricted: false, Ephemeral: false, OEM paid: false, OEM private: false, OSU AP: false, FQDN: <none>, Provider friendly name: <none>, Requesting package name: <none>"AndroidWifi"openMLO Information: , Is TID-To-Link negotiation supported by the AP: false, AP MLD Address: <none>, AP MLO Link Id: <none>, AP MLO Affiliated links: <none>
+    inet 10.0.2.16/24 brd 10.0.2.255 scope global wlan0
+    inet6 fec0::9c17:5179:7e88:621/64 scope site temporary dynamic 
+    inet6 fec0::1544:23d4:bdc4:d4a6/64 scope site dynamic mngtmpaddr stable-privacy 
+    inet6 fe80::194f:705:811a:1862/64 scope link stable-privacy 
+tapped AndroidWifi
+tapped Connect
+name="bssid">02:15:b2:00:00:01 name="ssid">AndroidWifi  / 처음 연결: gw=10.0.2.2 picked=ait files=21 tried=[ait: 맞음]
+seed: "seeded"
+auto open: 16초 asked=0 rows="-2430:1" near=near {"unverified":true,"phone":1798554831573,"ok":true,"joined":false,"seen":true,"quiet":true,"can":true,"dash":"","off":false} joined=false trim REC_261229-225204-009704F.TS 74773-104773 base=70166 part=true got=15717924 ms=5146 ok=true bytes=11694562
+seed: "seeded"
+off: 6초 "블랙박스가 꺼져 있어 위험했던 순간 영상 2개는 다음에 가져와요. 시동이 켜져 있을 때 앱을 열면 알아서 받고, 시동을 끄기 전에 기록을 끝내면 바로 받아요." near {"unverified":true,"phone":1798554890832,"ok":true,"joined":false,"seen":false,"quiet":false,"can":false,"dash":"","off":false}
+wifi off: 2초 "폰 와이파이가 꺼져 있어 위험했던 순간 영상 2개를 못 가져왔어요. 시동이 켜져 있을 때 와이파이를 켜면 알아서 가져와요."
+back: 8초 "위험했던 순간 영상 1개를 가져왔어요." rows="-2430:1 -630:1 -18000:0x"
+clips: "급핸들+ 급핸들+"
