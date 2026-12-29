@@ -1,0 +1,28 @@
+라이더월렛의 음성 인식에 쓰인 것
+
+TinyASR — https://github.com/dkaraush/tinyasr (커밋 ded454fb883c967cbb970a866170ada4b7f85fc9)
+Apache License 2.0. 전문은 같은 폴더의 LICENSE-tinyasr.txt. 소스는 고치지 않고 연결 코드(voice/vasr_jni.c)만 더했습니다.
+한국어 모델(ko.tzf)은 YODAS v3 자료(https://huggingface.co/datasets/espnet/yodas3, CC BY 3.0)로 학습되었습니다.
+
+Silero VAD — https://github.com/snakers4/silero-vad
+MIT License
+
+Copyright (c) 2020-present Silero Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

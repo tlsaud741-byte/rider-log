@@ -32,6 +32,15 @@ diag_end(){ kill $LCAT 2>/dev/null; tail -4000 "$OUT/.logcat-all.txt" > "$OUT/lo
 trap diag_end EXIT
 adb emu geo fix 126.9019 37.5663 2>/dev/null
 
+# 음성만 볼 때 (수동 실행 only=voice)
+voice(){ bash test/emulator/voice_sim.sh "$OUT" $PKG >> "$LOG"; tail -9 "$LOG"
+  # 앱에서 진짜로 꾹 누르기: 가상 폰은 마이크에 소리가 없으니 '못 들었어요'까지 가면 녹음·모델 열기·읽기가 다 돈 것
+  adb logcat -c 2>/dev/null; echo "(누름: $(U hold '#vHold' 4000))" >> "$LOG"; sleep 4; local m; m=$(U text '#vMsg'); shot 09c-voice
+  is "$(has "$m" '못 들었어요')" "꾹 눌러 말하기: 듣고 끝까지 돎" "$m"
+  is "$(adb shell pidof $PKG >/dev/null && echo 1 || echo 0)" "말한 뒤에도 앱이 살아 있음"; }
+case "${EMU_ONLY:-}" in voice)
+  grant; start; sleep 30; tap '#onbYes' 4; voice; exit 0;;
+esac
 # 블랙박스만 볼 때 (수동 실행 only=bb · bbfirst · bbauto): 처음 화면만 넘기고 넘긴다
 case "${EMU_ONLY:-}" in bb|bbfirst|bbauto)
   grant; start; sleep 30; tap '#onbYes' 4; shot 19-bb-home; bash test/emulator/bb_sim.sh "$OUT"; exit 0;;
@@ -101,6 +110,7 @@ is "$(U eval "(()=>{const r=document.querySelector('.ed input').getBoundingClien
 adb shell input keyevent KEYCODE_BACK; sleep 2; is "$(focus_ok)" "뒤로가기로 자판만 닫힘"
 tap '[data-ma=memo]' 3; adb shell input text rain; sleep 2; shot 09a-memo; is "$(has "$(U text '#nowMoney [data-m="i:배민"]')" rain)" "메모를 적으면 그 줄에 보임" "$(U text '#nowMoney [data-m="i:배민"]')"; adb shell input keyevent KEYCODE_BACK; sleep 2
 tap '[data-ma=undo]' 2; is "$(has "$(U text '#nowMoney [data-m="i:배민"]')" 적기)" "되돌리기"; shot 09b-undo
+voice
 echo "(말하기: $(U hold '#vHold' 1500))" >> "$LOG"; sleep 4; shot 10-voice # 가상 폰엔 마이크 소리가 없어 '못 들었어요'류 안내가 뜨면 정상
 V=$(U text '#vMsg'); is "$([ -n "$V" ] && [ "$(has "$V" 잠깐만요)" = 0 ] && echo 1 || echo 0)" "말하기 단추: 누르고 떼면 안내가 끝까지 나옴" "$V"; echo "(말하기 안내: $V)" >> "$LOG"
 U eval "onVoice" >/dev/null; U eval "Android.voiceHold?1:0" >/dev/null

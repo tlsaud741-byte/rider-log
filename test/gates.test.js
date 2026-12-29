@@ -82,3 +82,13 @@ test('동의 도우미(consentOk/consentLive)는 전송 코드가 로드 중에 
   assert.ok(at('consentLive') < at('liveOn'), 'consentLive 가 liveOn 보다 먼저 만들어져야 해요');
   assert.ok(at('consentOk') < app.indexOf('liveSet(liveOn()'), 'consentOk 가 로드 중 실행되는 전송 코드보다 먼저여야 해요');
 });
+
+test('앱 안 음성 인식은 Apache 2.0 으로 바뀐 정해 둔 커밋에서만 만들고, 사용 허락 글이 앱에 들어간다', () => {
+  const sh = read('voice/build.sh'), yml = read('.github/workflows/apk.yml'), html = read('index.html');
+  const commit = (sh.match(/^COMMIT=([0-9a-f]{40})$/m) || [])[1];
+  assert.equal(commit, 'ded454fb883c967cbb970a866170ada4b7f85fc9', '커밋을 바꾸면 라이선스와 모델 지문도 다시 확인하세요');
+  assert.match(sh, /^KO_SHA=[0-9a-f]{64} /m); assert.match(sh, /^VAD_SHA=[0-9a-f]{64} /m);
+  assert.match(yml, /voice\/build\.sh/);
+  assert.match(read('voice/NOTICE.txt'), /Apache License 2\.0[\s\S]*CC BY 3\.0[\s\S]*MIT License/);
+  for (const w of ['TinyASR', 'YODAS', 'Silero']) assert.ok(html.includes(w), '앱 정보에 ' + w + ' 출처가 없어요');
+});

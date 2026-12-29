@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: '가상 폰에서 이것만 (bb = 블랙박스 칩별 연결만, bbfirst = 처음 연결 하나만, 비우면 전체)'
+        description: '가상 폰에서 이것만 (bb = 블랙박스 칩별 연결만, bbfirst = 처음 연결 하나만, voice = 음성만, 비우면 전체)'
         required: false
         default: ''
 permissions:
@@ -43,6 +43,10 @@ jobs:
           grep -c 'lib/' $A/index.html
           sed -i 's/APP_BUILD = 0;/APP_BUILD = ${{ github.run_number }};/' $A/app.js
           grep -q 'APP_BUILD = ${{ github.run_number }};' $A/app.js || { echo "::error::app.js 에 빌드 번호를 못 넣었어요"; exit 1; }
+      - name: 앱 안 음성 인식 넣기 (TinyASR, 정해 둔 커밋에서 받아 만듦)
+        run: |
+          # 32비트 폰(armeabi-v7a)은 폰의 음성 인식을 쓴다. 출시용에는 가상 폰용(x86_64)을 넣지 않는다 (RP_ABIS 가 거른다)
+          VOICE_WORK="$RUNNER_TEMP/voice" bash voice/build.sh build-src/android arm64-v8a,x86_64
       - name: 지도·날씨 키 넣기 (키는 저장소 코드에 없고, GitHub 비밀값 VW_KEY·WX_KEY 에서 앱 만들 때만 넣음)
         env:
           VW_KEY: ${{ secrets.VW_KEY }}
@@ -120,6 +124,13 @@ jobs:
           PIN=6cba9e98dbb90982d914686f594e5684fcb850e76a5bbedac788bd5f145571b0
           echo "$OUT" | grep -q "certificate SHA-256 digest: $PIN" || { echo "::error::서명 키가 배포된 키와 달라요. 키를 바꾸지 마세요."; exit 1; }
           test "$(echo "$OUT" | grep 'certificate SHA-256 digest' | grep -vc "$PIN")" -eq 0 || { echo "::error::배포된 키가 아닌 서명자가 섞여 있어요"; exit 1; }
+      - name: 음성 부품·모델이 앱에 제대로 들어갔는지 (압축 없이, 16KB 맞춤)
+        run: |
+          APK=build-src/android/app/build/outputs/apk/release/app-release.apk
+          unzip -v $APK | grep -E 'voice/|libvasr' ; ls -l $APK
+          for f in assets/voice/ko.tzf assets/voice/vad.onnx lib/arm64-v8a/libvasr.so; do unzip -v $APK $f | grep -q ' Stored ' || { echo "::error::$f 가 없거나 압축돼 있어요"; exit 1; }; done
+          unzip -l $APK | grep -q assets/voice/NOTICE.txt || { echo "::error::음성 인식 사용 허락 글이 빠졌어요"; exit 1; }
+          $(ls $ANDROID_HOME/build-tools/*/zipalign | sort -V | tail -1) -c -P 16 4 $APK || { echo "::error::16KB 맞춤이 안 됐어요"; exit 1; }
       - name: 테스트 APK 올리기
         uses: actions/upload-artifact@v4
         with:
@@ -149,6 +160,19 @@ jobs:
           T="test-$(echo "${{ github.ref_name }}" | tr / -)"
           gh release delete "$T" --yes --cleanup-tag || true
           gh release create "$T" golmok-test.apk --prerelease --title "라이더월렛 시험판 (${{ github.ref_name }})" --notes "아직 정식이 아닌 시험판이에요. 지금 앱 위에 설치되고 기록은 그대로 남아요. 빌드 ${{ github.run_number }}" --target ${{ github.sha }}
+
+  voice-arm:
+    name: 음성 인식이 폰 칩(ARM)에서도 똑같이 읽는지
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash voice/check-arm.sh
 
   emulator:
     name: 가상 폰 화면 확인

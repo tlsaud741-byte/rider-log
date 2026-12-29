@@ -108,7 +108,7 @@ const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, lastBump: 0, bump: { last:
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
 let bbAutoSkew = null, bbBusy = false, bbLast = ''; // bbAutoSkew: 블랙박스 시계를 직접 읽어 잰 차이(ms, 블랙박스 − 휴대폰). 못 읽었으면 null
-const APP_VER = 65, APP_BUILD = 0;
+const APP_VER = 66, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -953,7 +953,7 @@ document.addEventListener('focusin', e => { if (e.target.matches('input:not([typ
 document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('input:not([type=checkbox]),textarea')) { document.body.classList.remove('typing'); navDotMove(); } }, 50));
 
 /* ===== 말로 적기 · 캡처로 적기: 읽은 것을 바로 그날 줄에 적고, 무엇을 했는지 한 줄로 알려 준다(되돌리기 있음) =====
-   폰 음성 인식(Android.voiceHold) → 글 → GolmokRules.parseVoice */
+   앱 안 음성 인식(Android.voiceHold → VoiceEngine.java) → 글 → GolmokRules.parseVoice */
 let vHolding = false, vWait = false, vDay = '', vPart = '', vLevel = 0, vLevelS = 0, vLevelT = 0;
 const V_EX = '예) 배민 13건 45000원';
 function vSay(t, acts) {
