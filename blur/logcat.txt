@@ -1,0 +1,8 @@
+--------- beginning of main
+12-29 13:27:02.418  8304  8377 I ClipBlur: 찾기: 가져온 영상 1개 (/storage/emulated/0/Android/data/kr.roadpixel.riderwallet/files/blackbox)
+12-29 13:27:02.706  8304  8377 I ClipBlur: 모자이크 중 REC_261214-120000F.TS
+12-29 13:27:52.067  8304  8377 I ClipBlur: 프레임 30 · 얼굴 10 · 번호판 10
+12-29 13:28:32.287  8304  8377 I ClipBlur: 프레임 60 · 얼굴 20 · 번호판 20
+12-29 13:29:11.550  8304  8377 I ClipBlur: 프레임 90 · 얼굴 30 · 번호판 30
+12-29 13:29:51.091  8304  8377 I ClipBlur: 모자이크 끝 REC_261214-120000F.TS · 프레임 119 · 가린 곳 470
+12-29 13:29:51.104  8304  8377 I ClipBlur: 찾기: 가져온 영상 1개 (/storage/emulated/0/Android/data/kr.roadpixel.riderwallet/files/blackbox)
