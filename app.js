@@ -1165,16 +1165,16 @@ function paintGoal(p, a, z, now, o) {
   box.querySelector('.gb').hidden = !has; box.querySelector('.gb i').style.width = (goal > 0 ? Math.min(100, g / goal * 100) : 100).toFixed(1) + '%';
   $('#gTit').innerHTML = !has ? name : day ? '오늘 몫 ' + up(goal) : name + ' ' + won(goal) + '원 <em>' + Math.floor(g / goal * 100) + '%</em>';
   $('#gTxt').textContent = !has ? '정해 두면 얼마나 더 벌면 되는지 알려 드려요' : more <= 0 ? (day && !goal ? '이번 주 목표를 이미 채웠어요' : '다 채웠어요' + (more < 0 ? '. ' + won(-more) + '원 더 벌었어요' : '')) : !now ? won(more) + '원 모자랐어요'
-    : day ? '주간 목표까지 남은 돈을 ' + left + '일로 나눈 금액이에요' + (g ? ' · ' + up(more) + ' 더 벌면 돼요' : '') : up(more) + ' 더 벌면 돼요' + (left > 1 ? ' · 남은 ' + left + '일 동안 하루 ' + up(more / left) : '');
+    : day ? '주간 목표까지 남은 돈을 ' + left + '일로 나눈 금액이에요' + (g ? ' · ' + up(more) + ' 더 벌면 돼요' : '') : '번 돈 ' + won(g) + '원, ' + up(more) + ' 더 벌면 돼요' + (left > 1 ? '\n남은 ' + left + '일 동안 하루 ' + up(more / left) + '씩' : ''); // 위의 큰 숫자(남은 돈)와 헷갈리지 않게 번 돈이라고 적는다
   $('#gEdit').hidden = day || stlEdit; $('#gEdit').textContent = has ? '바꾸기' : '정하기';
-  $('#gBox').hidden = !stlEdit; $('#gLbl').textContent = (p === 'month' ? '한 달' : '한 주') + ' 동안 벌고 싶은 돈(원)';
+  $('#gBox').hidden = !stlEdit; $('#gLbl').textContent = (p === 'month' ? '한 달' : '한 주') + ' 동안 벌고 싶은 돈 (세금 빼기 전, 원)';
 }
 const goalKey = () => stlP === 'month' ? 'gMon' : 'gWeek';
 function stlGoalEnd() { // 적던 목표를 저장하고 칸을 닫는다. 비우면 목표를 지운다
   if (!stlEdit) return; stlEdit = false;
   const v = Number($('#gIn').value.replace(/\D/g, '')) || 0; if (v !== (stlP === 'month' ? D().goal : D().week)) lsSet(goalKey(), v ? String(v) : '');
 }
-$('#gEdit').onclick = async () => { stlEdit = true; const v = stlP === 'month' ? D().goal : D().week; $('#gIn').value = v ? won(v) : ''; await renderStl(); $('#gIn').focus({ preventScroll: true }); $('#gBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+$('#gEdit').onclick = async () => { stlEdit = true; const v = stlP === 'month' ? D().goal : D().week; $('#gIn').value = v ? won(v) : ''; await renderStl(); $('#gIn').focus({ preventScroll: true }); $('#gIn').select(); $('#gBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
 $('#gIn').oninput = () => commaIn($('#gIn'));
 $('#gIn').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('#gIn').onblur = () => { stlGoalEnd(); setTimeout(() => { if (curTab === 'stl') renderStl().catch(() => { }); }, 250); }; // 적다가 바로 다른 칸을 눌러도 그 누름이 사라지지 않게 조금 뒤에 그린다

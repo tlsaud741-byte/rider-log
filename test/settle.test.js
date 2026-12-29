@@ -43,10 +43,10 @@ test('막대는 기간의 모든 날을 한 번씩만 담는다', () => {
 
 test('주간 목표: 남은 돈과 하루 몫, 오늘 이미 벌었으면 내일부터로 나눈다', () => {
   const s = settle([{ day: '2026-12-28', amt: 100000 }], '2026-12-29', { week: 700000 });
-  let g = s.goal('week'); assert.match(g.tit, /700,000원 <em>14%/); assert.equal(g.txt, '600,000원 더 벌면 돼요 · 남은 6일 동안 하루 100,000원');
+  let g = s.goal('week'); assert.match(g.tit, /700,000원 <em>14%/); assert.equal(g.txt, '번 돈 100,000원, 600,000원 더 벌면 돼요\n남은 6일 동안 하루 100,000원씩');
   g = s.goal('day'); assert.equal(g.tit, '오늘 몫 100,000원'); assert.equal(g.bar, '0.0%');
   const t = settle([{ day: '2026-12-28', amt: 100000 }, { day: '2026-12-29', amt: 50000 }], '2026-12-29', { week: 700000 });
-  assert.equal(t.goal('week').txt, '550,000원 더 벌면 돼요 · 남은 5일 동안 하루 110,000원');
+  assert.equal(t.goal('week').txt, '번 돈 150,000원, 550,000원 더 벌면 돼요\n남은 5일 동안 하루 110,000원씩');
   g = t.goal('day'); assert.equal(g.tit, '오늘 몫 100,000원'); assert.equal(g.bar, '50.0%'); assert.match(g.txt, /50,000원 더 벌면 돼요/);
   assert.equal(settle([{ day: '2026-12-28', amt: 710000 }], '2026-12-29', { week: 700000 }).goal('week').txt, '다 채웠어요. 10,000원 더 벌었어요');
   assert.equal(settle([{ day: '2026-12-28', amt: 710000 }], '2026-12-29', { week: 700000 }).goal('day').txt, '이번 주 목표를 이미 채웠어요');

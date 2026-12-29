@@ -531,7 +531,7 @@ body.is-paused .recBadge i,body.is-paused #recBtn.on{animation:none}body.is-paus
 .lis{padding:0 0 10px}.li{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;font-size:15px}.li small{color:var(--mut);font-size:13px}.li b{white-space:nowrap}.li.mut{color:var(--mut)}
 .gb{height:6px;border-radius:9px;background:var(--surface2);overflow:hidden;margin-top:6px}.gb i{display:block;height:100%;background:var(--lime);border-radius:9px}
 /* 달력 */
-.lgHead{display:flex;align-items:center;margin:0 -8px}.lgHead h2{margin:0;font-size:22px}.lgHead button{background:none;padding:0;width:44px;color:var(--mut)}.lgHead .lnk{width:auto;margin:0 8px 0 auto;color:var(--lime)}#stlTop .lgHead h2{font-size:clamp(17px,5vw,20px);line-height:1.25}.lgHead button{flex:none}
+.lgHead{display:flex;align-items:center;margin:0 -8px}.lgHead h2{margin:0;font-size:22px}.lgHead button{background:none;padding:0;width:44px;color:var(--mut)}.lgHead .lnk{width:auto;margin:0 8px 0 auto;color:var(--lime)}#stlTop .lgHead h2{font-size:clamp(17px,5vw,20px);line-height:1.25}.lgHead button{flex:none;min-width:48px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.15fr);margin:14px 0 2px;text-align:center}.cal em{font-style:normal;color:var(--mut);font-size:12px;padding-bottom:4px}
 .cal button{min-height:52px;padding:4px 0;background:none;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;font-weight:500;color:var(--mut);position:relative}.cal button:disabled{opacity:.35}
 .cal button span{font-size:13px;line-height:18px;white-space:nowrap}.cal button .ic{width:11px;height:11px;color:#7EB6FF;margin-left:1px;vertical-align:-1px}
@@ -545,7 +545,7 @@ body.is-paused .recBadge i,body.is-paused #recBtn.on{animation:none}body.is-paus
 .tiles button{min-height:64px;padding:6px 2px;background:var(--surface);border-radius:16px;font-weight:500;color:var(--mut)}.tiles span{display:block;font-size:13px;white-space:nowrap}
 .tiles b{display:block;color:var(--ink);font-size:clamp(15px,4.7vw,20px);font-weight:800;letter-spacing:-.04em;white-space:nowrap}.tiles b small{font-size:12px;font-weight:600;color:var(--mut);margin-left:1px}
 .tiles .sel{box-shadow:inset 0 0 0 1.5px var(--lime)}.tiles .sel span{color:var(--lime);font-weight:700}.tiles .was{box-shadow:inset 0 0 0 1.5px var(--line)}
-#stlGoal{padding:4px 0 12px;border-top:1px solid var(--line)}.gRow{display:flex;align-items:center;gap:10px;min-height:44px}.gRow b{flex:1;font-size:16px}.gRow em{font-style:normal;color:var(--lime);margin-left:4px}#stlGoal .gb{margin:0 0 8px}#gTxt{margin:0;font-size:14px;line-height:1.45}
+#stlGoal{padding:4px 0 12px;border-top:1px solid var(--line)}.gRow{display:flex;align-items:center;gap:10px;min-height:44px}.gRow b{flex:1;font-size:16px}.gRow em{font-style:normal;color:var(--lime);margin-left:4px}#stlGoal .gb{margin:0 0 8px}#gTxt{margin:0;font-size:14px;line-height:1.5;white-space:pre-line}
 #gBox{margin-top:10px;font-size:14px}#gBox input{font-size:20px;font-weight:700}
 #stlBars>.mut{margin:4px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .bars{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px 6px;padding:4px 0 10px}
