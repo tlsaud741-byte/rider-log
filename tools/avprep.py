@@ -82,7 +82,7 @@ def hav(a, b, c, d):
     r = math.pi / 180
     dl, dn = (c - a) * r, (d - b) * r
     x = math.sin(dl / 2) ** 2 + math.cos(a * r) * math.cos(c * r) * math.sin(dn / 2) ** 2
-    return 12742000 * math.asin(math.sqrt(x))
+    return 12742000 * math.asin(math.sqrt(min(1.0, max(0.0, x))))
 
 
 def bearing(a, b, c, d):
@@ -109,26 +109,37 @@ def pct(v, p):
 
 
 def load(sources):
-    pts, visits, bumps, halts = {}, [], [], []
+    pts, visits, doors, bumps, halts = {}, [], [], [], []
     tags, counts = {}, {}
-    for s in sources:
+    for src_i, s in enumerate(sources):
         g = open_source(s)
+        trip_starts = {}
+        for r in read_csv(g, 'trips.csv'):
+            tid, st = r.get('id', ''), r.get('start', '')
+            trip_starts[tid] = st
+            tags[(src_i, tid, st)] = {k: r.get(k, '') for k in ('appVer', 'sens', 'rawOn', 'bumpKmh', 'passKmh', 'accMax', 'model', 'mount', 'bike')}
         for r in read_csv(g, 'points.csv'):
             t = ms(r['time'])
             if t in pts:
                 continue
-            pts[t] = dict(t=t, day=r['time'][:10], trip=r['trip'], lat=float(r['lat']), lon=float(r['lon']),
+            tid = r['trip']
+            # trips.csv 시작 시각이 있으면 같은 라이더의 여러 내보내기는 이어지고, 다른 라이더의 같은 trip 번호는 갈린다. 없으면 입력 묶음(src_i)별로 가른다
+            tkey = ('s', tid, trip_starts[tid]) if tid in trip_starts and trip_starts[tid] else ('i', src_i, tid)
+            pts[t] = dict(t=t, day=r['time'][:10], trip=tid, tkey=tkey, lat=float(r['lat']), lon=float(r['lon']),
                           acc=num(r['acc']), spd=num(r['spd']), vib=num(r['vib']), hdg=num(r['hdg']))
         for r in read_csv(g, 'visits.csv'):
             visits.append(r)
-        for r in read_csv(g, 'trips.csv'):
-            tags[(r.get('start', '')[:10], r.get('id', ''))] = {k: r.get(k, '') for k in ('appVer', 'sens', 'rawOn', 'bumpKmh', 'passKmh', 'accMax', 'model', 'mount', 'bike')}
+        for r in read_csv(g, 'doors.csv'):
+            doors.append(r)
         for r in read_csv(g, 'counts.csv'):
             c = counts.setdefault(r['day'], dict(points=0, bumps=0, raw_samples=0))
             for k in c:
                 c[k] = max(c[k], int(num(r.get(k)) or 0))   # 같은 날을 여러 번 내보냈으면 가장 큰 값
         for r in read_csv(g, 'bumps.csv'):
-            bumps.append(r)
+            b = dict(r)
+            tid = b.get('trip', '')
+            b['_tkey'] = ('s', tid, trip_starts[tid]) if tid in trip_starts and trip_starts[tid] else ('i', src_i, tid)
+            bumps.append(b)
         for r in read_csv(g, 'halts.csv'):
             halts.append(r)
     P = sorted(pts.values(), key=lambda p: p['t'])
@@ -137,6 +148,10 @@ def load(sources):
     for v in visits:
         k = (v['from'], v['plat'])
         if k not in seen: seen.add(k); V.append(v)
+    seen = set(); D = []
+    for d in doors:
+        k = (d.get('lat'), d.get('lon'))
+        if k not in seen: seen.add(k); D.append(d)
     seen = set(); B = []
     for b in bumps:
         k = (b['time'], b.get('kind'))
@@ -145,13 +160,13 @@ def load(sources):
     for h in halts:
         k = (h['from'], h['lat'])
         if k not in seen: seen.add(k); Hh.append(h)
-    return P, V, B, Hh, tags, counts
+    return P, V, D, B, Hh, tags, counts
 
 
 def by_trip(P):
     d = {}
     for p in P:
-        d.setdefault((p['day'], p['trip']), []).append(p)
+        d.setdefault(p.get('tkey') or (p['day'], p['trip']), []).append(p)
     return d
 
 
@@ -174,7 +189,7 @@ def trim_ends(trips):
     return keep, cut
 
 
-def door_points(V):
+def door_points(V, D=()):
     out = []
     for v in V:
         # 픽업·배달 구분이 아직 정확하지 않아서(배달을 픽업으로 볼 때가 있음) 걸어간 곳은 종류와 상관없이 모두 뺀다
@@ -182,6 +197,10 @@ def door_points(V):
             la, lo = num(v.get(a)), num(v.get(b))
             if la is not None and lo is not None:
                 out.append((la, lo))
+    for d in D:
+        la, lo = num(d.get('lat')), num(d.get('lon'))
+        if la is not None and lo is not None:
+            out.append((la, lo))
     return out
 
 
@@ -216,7 +235,7 @@ def road_cells(P, vm):
         c = cells.setdefault(k, dict(ctr=ctr, trips=set(), days=set(), n=0, spd=[], vib=[], acc=[]))
         c['acc'].append(p['acc'])
         if p['acc'] <= ACC_MAX and p['spd'] >= RIDE_MIN_MS:
-            c['trips'].add((p['day'], p['trip'])); c['days'].add(p['day']); c['n'] += 1
+            c['trips'].add(p.get('tkey') or (p['day'], p['trip'])); c['days'].add(p['day']); c['n'] += 1
             c['spd'].append(p['spd'] * 3.6)
             if p['vib'] is not None and vm.get(p['day']):
                 c['vib'].append(p['vib'] / vm[p['day']])
@@ -281,7 +300,7 @@ def confirm_points(keep, B, ends, doors):
         if near_any(la, lo, ends, TRIM_M): continue
         k, ctr = cell_key(la, lo)
         e = cand.setdefault(k, dict(ctr=ctr, hits=[], g=0, sp=[]))
-        e['hits'].append((b['time'][:10], b['trip'], ms(b['time']))); e['g'] = max(e['g'], g); e['sp'].append(sp * 3.6)
+        e['hits'].append((b.get('_tkey') or (b['time'][:10], b['trip']), ms(b['time']))); e['g'] = max(e['g'], g); e['sp'].append(sp * 3.6)
     conf, unc = [], []
     for k, e in cand.items():
         la, lo = e['ctr']
@@ -292,19 +311,19 @@ def confirm_points(keep, B, ends, doors):
                 for p in grid.get((k[0] + di, k[1] + dj), ()):
                     if hav(la, lo, p['lat'], p['lon']) <= CELL_M: near.append(p)
         trips = {}
-        for p in near: trips.setdefault((p['day'], p['trip']), []).append(p['t'])
-        passes = []   # (day, trip, 시작, 끝)
-        for (day, trip), ts in trips.items():
-            ts.sort(); a = prev = ts[0]
-            for t in ts[1:]:
-                if t - prev > PASS_GAP_MS: passes.append((day, trip, a, prev)); a = t
+        for p in near: trips.setdefault(p.get('tkey') or (p['day'], p['trip']), []).append((p['t'], p['day']))
+        passes = []   # (tkey, day, 시작, 끝)
+        for tkey, pts_td in trips.items():
+            pts_td.sort(); a = prev = pts_td[0][0]; day = pts_td[0][1]
+            for t, _ in pts_td[1:]:
+                if t - prev > PASS_GAP_MS: passes.append((tkey, day, a, prev)); a = t
                 prev = t
-            passes.append((day, trip, a, prev))
-        hit = [any(h[0] == d and h[1] == tr and a - HIT_WIN_MS <= h[2] <= b + HIT_WIN_MS for h in e['hits']) for d, tr, a, b in passes]
+            passes.append((tkey, day, a, prev))
+        hit = [any(h[0] == tk and a - HIT_WIN_MS <= h[1] <= b + HIT_WIN_MS for h in e['hits']) for tk, _, a, b in passes]
         n, nh = len(passes), sum(hit)
         status = 'unknown' if n < CONFIRM_MIN_PASSES else 'confirmed' if nh / n > CONFIRM_HIT_FRAC else 'weak'
-        row = [round(la, 6), round(lo, 6), n, nh, round(nh / n, 2) if n else '', len({p[0] for p in passes}),
-               len({p[0] for p, h in zip(passes, hit) if h}), round(e['g'], 2), round(statistics.mean(e['sp'])), status, h3c(la, lo, 11), h3c(la, lo, 12)]
+        row = [round(la, 6), round(lo, 6), n, nh, round(nh / n, 2) if n else '', len({p[1] for p in passes}),
+               len({p[1] for p, h in zip(passes, hit) if h}), round(e['g'], 2), round(statistics.mean(e['sp'])), status, h3c(la, lo, 11), h3c(la, lo, 12)]
         (conf if status == 'confirmed' else unc).append(row)
     return conf, unc
 
@@ -355,16 +374,17 @@ def tag_summary(tags):
 
 
 def build(out, sources, roads=None):
-    P, V, B, Hh, tags, counts = load(sources)
+    P, V, D, B, Hh, tags, counts = load(sources)
     if not P:
         sys.exit('점이 없어요')
     trips = by_trip(P)
-    keep, cut = trim_ends(trips)
+    keep, _ = trim_ends(trips)
     # 길이로 자르는 것만으론 부족하다: 출발 전 제자리에서 GPS가 흔들리면 '걸은 길'이 금세 200m가 차서 집 앞이 남는다.
     # 그래서 운행 처음·끝에서 직선으로 200m 안의 점·정차·충격은 층에 상관없이 모두 뺀다 (test/fuzz 가 찾아낸 구멍)
     ends = trip_ends(trips)
     keep = [p for p in keep if not near_any(p['lat'], p['lon'], ends, TRIM_M)]
-    doors = door_points(V)
+    cut = len(P) - len(keep)
+    doors = door_points(V, D)
     vm = day_vib_median(keep)
     cells = road_cells(keep, vm)
     os.makedirs(os.path.join(out, 'shareable'), exist_ok=True)
@@ -390,6 +410,7 @@ def build(out, sources, roads=None):
                      round(statistics.median(c['acc']), 1), trust, h3c(la, lo, 11)])
     write(sh('road_cells_15m.csv'), ['la', 'lo', 'passes', 'days', 'n', 'mspd', 'p85', 'cls', 'vib', 'rough', 'acc', 'cell_trust', 'h3_11'], rows)
     n_cells = len(rows)
+    cells_2plus_days = sum(1 for r in rows if r[3] >= 2)
 
     # 2) 충격 지점 (같은 칸끼리 묶음)
     bc = {}
@@ -482,7 +503,7 @@ def build(out, sources, roads=None):
         field_check=dict(checked=0, correct=0, note='현장 확인은 아직 안 함. 확정 지점 처음 30~50곳을 가서 보고 맞은 비율을 적을 자리'),
         baseline='기록 꼬리표(앱 v12 이후)가 있는 운행부터 새 기준. 그 전 기록과 섞이면 record_tags 로 알 수 있다',
         record_tags=tag_summary(tags), missing_records=missing_report(P, counts),
-        cells_seen_on_2plus_days=sum(1 for r in rows_days(cells) if r >= 2),
+        cells_seen_on_2plus_days=cells_2plus_days,
         privacy=dict(trim_trip_ends_m=TRIM_M, door_exclusion_m=DOOR_EXCL_M, door_points_used=len(doors), cells_dropped_near_doors=excl,
                      income_included=False, photos_included=False, private_folder='private/ 는 공유 금지(고객 집·식당 위치)'),
         notes=['속도 등급: 골목<15 / 이면<25 / 큰길 km/h (p85)', 'vib는 그날 달린 구간 흔들림 중앙값으로 나눈 상대값이라 폰 종류가 달라도 비교할 수 있다',

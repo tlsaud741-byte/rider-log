@@ -18,20 +18,28 @@ def load(root):
         except (OSError, ValueError):
             continue
         if isinstance(d, dict) and 'from' in d and 'to' in d:
-            out.append((f, int(d['from']), int(d['to']), int(d.get('dropped', 0))))
+            a, b = int(d['from']), int(d['to'])
+            if a > 10**11 or b > 10**11:
+                continue  # 옛 시험판의 시각(ms) 기반 번호는 줄 번호가 아니므로 제외
+            out.append((f, a, b, int(d.get('dropped', 0))))
     return out
 
 
 def gaps(items):
-    """items: (파일, from, to, dropped) → [(앞 to, 다음 from, 빠진 줄 수)]. 번호 순으로 본다."""
-    rows = sorted(items, key=lambda x: x[1])
-    out, top = [], None
-    for _, a, b, drop in rows:
-        if top is not None and a > top + 1:
-            out.append((top, a, a - top - 1))
-        if drop:
-            out.append((a, b, drop))
-        top = b if top is None else max(top, b)
+    """items: (파일, from, to, dropped) → [(앞 to, 다음 from, 빠진 줄 수)]. 세션 폴더별로 번호 순으로 본다."""
+    by_sess = {}
+    for it in items:
+        by_sess.setdefault(os.path.dirname(it[0]), []).append(it)
+    out = []
+    for _, sitems in sorted(by_sess.items()):
+        rows = sorted(sitems, key=lambda x: x[1])
+        top = None
+        for _, a, b, drop in rows:
+            if top is not None and a > top + 1:
+                out.append((top, a, a - top - 1))
+            if drop:
+                out.append((a, b, drop))
+            top = b if top is None else max(top, b)
     return out
 
 

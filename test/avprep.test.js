@@ -105,3 +105,29 @@ test('avprep: 앱이 적은 점 개수보다 받은 점이 적으면 경고, 감
   assert.match(r.stderr, /2026-12-10 점이 모자라요/);
   assert.match(r.stderr, /감도가 다른/);
 });
+
+test('avprep: 여러 라이더가 같은 trip 번호여도 안 섞이고, 자정을 넘겨도 한 운행으로 이어지며, doors.csv 문 앞은 뺀다', { skip: py.status !== 0 }, () => {
+  const d1 = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-r1-')), d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-r2-')), out = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-out2-'));
+  // 라이더 1: trip=1 (자정 23:59:00 ~ 00:01:30 넘김)
+  const iso = ms => new Date(ms + 9 * 3600e3).toISOString().replace('Z', '+09:00');
+  const lonAt = m => 126.92 + m / 88200;
+  const t0 = Date.parse('2026-12-10T23:59:00+09:00');
+  const r1 = ['time,trip,lat,lon,acc,alt,spd,speed_kmh,hdg,vib,vmax,gx,gy,gz,ns'];
+  for (let i = 0; i < 150; i++) r1.push([iso(t0 + i * 1000), 1, 37.55, lonAt(i * 8), 5, 30, 8, 28.8, 90, 1.2, 2, 0, 0, 9, 10].join(','));
+  fs.writeFileSync(path.join(d1, 'points.csv'), '\ufeff' + r1.join('\n'));
+  fs.writeFileSync(path.join(d1, 'trips.csv'), '\ufeffid,start,end,dist,src\n1,' + iso(t0) + ',' + iso(t0 + 150000) + ',1200,android\n');
+  fs.writeFileSync(path.join(d1, 'doors.csv'), '\ufeffid,lat,lon,plat,plon,n,lost,first,last,sec,ratio,path\n1,37.55,' + lonAt(600) + ',37.55,' + lonAt(600) + ',1,0,' + iso(t0) + ',' + iso(t0) + ',10,1,\n');
+  // 라이더 2: 같은 날 같은 trip=1 이지만 다른 시각·다른 위치
+  const t1 = Date.parse('2026-12-10T14:00:00+09:00');
+  const r2 = ['time,trip,lat,lon,acc,alt,spd,speed_kmh,hdg,vib,vmax,gx,gy,gz,ns'];
+  for (let i = 0; i < 150; i++) r2.push([iso(t1 + i * 1000), 1, 37.60, lonAt(i * 8), 5, 30, 8, 28.8, 90, 1.2, 2, 0, 0, 9, 10].join(','));
+  fs.writeFileSync(path.join(d2, 'points.csv'), '\ufeff' + r2.join('\n'));
+  fs.writeFileSync(path.join(d2, 'trips.csv'), '\ufeffid,start,end,dist,src\n1,' + iso(t1) + ',' + iso(t1 + 150000) + ',1200,android\n');
+
+  const res = spawnSync('python3', ['-I', path.join(__dirname, '..', 'tools', 'avprep.py'), out, d1, d2], { encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr);
+  const card = JSON.parse(fs.readFileSync(path.join(out, 'shareable', 'dataset_card.json'), 'utf8'));
+  assert.equal(card.trips, 2, '자정 넘긴 운행은 1개로, 다른 라이더 trip=1 은 따로 세어 총 2개');
+  assert.ok(card.privacy.door_points_used >= 1 && card.privacy.cells_dropped_near_doors >= 1, 'doors.csv 문 앞 제외 적용');
+  assert.equal(card.points_trimmed, card.points - card.points_after_privacy_trim);
+});
