@@ -16,8 +16,14 @@
   - 날이 쌓일수록 칸마다 days(지나간 날 수)가 늘어 신뢰도가 오른다.
 표준 라이브러리만 쓴다.
 """
-import csv, io, json, math, os, statistics, sys, zipfile
-from datetime import datetime
+import bisect, csv, glob, io, json, math, os, statistics, sys, tempfile, zipfile
+from datetime import datetime, timedelta, timezone
+
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import orient as _orient
+except ImportError:
+    _orient = None
 
 try:                      # H3 칸 번호(Uber H3, Apache-2.0)는 선택: pip install h3 가 있으면 칸 번호를 같이 적는다
     import h3 as _h3
@@ -108,10 +114,51 @@ def pct(v, p):
     return v[min(len(v) - 1, int(len(v) * p))] if v else None
 
 
+def _load_live_dir(root, pts, bumps, halts):
+    """ride-live 1분 전송 JSON 폴더(세션별 하위 폴더 포함)를 직접 읽는다."""
+    kst = timezone(timedelta(hours=9))
+    iso = lambda ms_v: datetime.fromtimestamp(ms_v / 1000.0, kst).isoformat(timespec='milliseconds')
+    for f in sorted(glob.glob(os.path.join(root, '**', '*.json'), recursive=True)):
+        try:
+            d = json.load(open(f, encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict) or not isinstance(d.get('lines'), list):
+            continue
+        sess = os.path.dirname(os.path.relpath(f, root))
+        for ln in d['lines']:
+            k = ln.get('k')
+            t = ln.get('t')
+            if t is None or ln.get('lat') is None or ln.get('lon') is None:
+                continue
+            tid = str(ln.get('trip', ''))
+            tkey = ('live', sess, tid)
+            ts = iso(t)
+            if k == 'p':
+                if t in pts:
+                    continue
+                pts[t] = dict(t=int(t), day=ts[:10], trip=tid, tkey=tkey, lat=float(ln['lat']), lon=float(ln['lon']),
+                              acc=num(ln.get('acc')), spd=num(ln.get('spd')), vib=num(ln.get('vib')), hdg=num(ln.get('hdg')))
+            elif k == 'b':
+                bumps.append(dict(time=ts, trip=tid, kind=ln.get('kind') or 'bump', lat=str(ln['lat']), lon=str(ln['lon']),
+                                  acc=str(ln.get('acc', '')), spd=str(ln.get('spd', '')), g=str(ln.get('g', '')), ms2=str(ln.get('ms2', '')), _tkey=tkey))
+            elif k == 'h':
+                if ln.get('kind') or ln.get('dps') is not None:
+                    bumps.append(dict(time=ts, trip=tid, kind=ln.get('kind') or 'swerve', lat=str(ln['lat']), lon=str(ln['lon']),
+                                      acc=str(ln.get('acc', '')), spd=str(ln.get('spd', '')), dps=str(ln.get('dps', '')), _tkey=tkey))
+                else:
+                    halts.append({'from': ts, 'to': iso(ln.get('end', t)), 'trip': tid, 'sec': str(ln.get('sec', '')), 'lat': str(ln['lat']), 'lon': str(ln['lon'])})
+
+
 def load(sources):
     pts, visits, doors, bumps, halts = {}, [], [], [], []
+    labels, decels, gaps, weather, weather_daily = [], [], [], [], {}
+    orient_map, orient_info = {}, {'bumps_analyzed': 0, 'vertical_bumps': 0, 'horizontal_bumps': 0, 'tilt_off_share': None}
     tags, counts = {}, {}
     for src_i, s in enumerate(sources):
+        if os.path.isdir(s) and not os.path.exists(os.path.join(s, 'points.csv')) and glob.glob(os.path.join(s, '**', '*.json'), recursive=True):
+            _load_live_dir(s, pts, bumps, halts)
+            continue
         g = open_source(s)
         trip_starts = {}
         for r in read_csv(g, 'trips.csv'):
@@ -142,6 +189,44 @@ def load(sources):
             bumps.append(b)
         for r in read_csv(g, 'halts.csv'):
             halts.append(r)
+        for r in read_csv(g, 'labels.csv'):
+            labels.append(r)
+        for r in read_csv(g, 'decels.csv'):
+            d = dict(r)
+            tid = d.get('trip', '')
+            d['_tkey'] = ('s', tid, trip_starts[tid]) if tid in trip_starts and trip_starts[tid] else ('i', src_i, tid)
+            decels.append(d)
+        for r in read_csv(g, 'gaps.csv'):
+            gp = dict(r)
+            tid = gp.get('trip', '')
+            gp['_tkey'] = ('s', tid, trip_starts[tid]) if tid in trip_starts and trip_starts[tid] else ('i', src_i, tid)
+            gaps.append(gp)
+        for r in read_csv(g, 'weather.csv'):
+            weather.append(r)
+        for r in read_csv(g, 'weather_daily.csv'):
+            if r.get('day'):
+                weather_daily[r['day']] = r
+        if _orient is not None:
+            try:
+                raw_bytes = g('sensor_raw.csv')
+                bmp_bytes = g('bumps.csv')
+            except KeyError:
+                raw_bytes = bmp_bytes = None
+            if raw_bytes and bmp_bytes:
+                with tempfile.TemporaryDirectory() as td:
+                    rp = os.path.join(td, 'sensor_raw.csv'); bp = os.path.join(td, 'bumps.csv')
+                    open(rp, 'wb').write(raw_bytes); open(bp, 'wb').write(bmp_bytes)
+                    try:
+                        ores, oinfo = _orient.analyze(rp, bp)
+                        for x in ores:
+                            orient_map[x['time']] = x['vert_share']
+                            orient_info['bumps_analyzed'] += 1
+                            if x['vert_share'] >= 0.5: orient_info['vertical_bumps'] += 1
+                            else: orient_info['horizontal_bumps'] += 1
+                        if oinfo.get('tilt_off_share') is not None:
+                            orient_info['tilt_off_share'] = oinfo['tilt_off_share']
+                    except Exception:
+                        pass
     P = sorted(pts.values(), key=lambda p: p['t'])
     # 중복 내보내기에서 같은 방문·충격이 두 번 들어오지 않게
     seen = set(); V = []
@@ -160,7 +245,20 @@ def load(sources):
     for h in halts:
         k = (h['from'], h['lat'])
         if k not in seen: seen.add(k); Hh.append(h)
-    return P, V, D, B, Hh, tags, counts
+    seen = set(); L = []
+    for lb in labels:
+        k = (lb.get('time'), lb.get('lat'), lb.get('lon'))
+        if k not in seen: seen.add(k); L.append(lb)
+    seen = set(); Dc = []
+    for d in decels:
+        k = (d.get('time'), d.get('lat'), d.get('lon'))
+        if k not in seen: seen.add(k); Dc.append(d)
+    seen = set(); Gp = []
+    for gp in gaps:
+        k = (gp.get('from'), gp.get('to'), gp.get('trip'))
+        if k not in seen: seen.add(k); Gp.append(gp)
+    return dict(P=P, V=V, D=D, B=B, Hh=Hh, L=L, Dc=Dc, Gp=Gp, W=weather, Wd=weather_daily,
+                orient_map=orient_map, orient_info=orient_info, tags=tags, counts=counts)
 
 
 def by_trip(P):
@@ -281,11 +379,12 @@ def turns(P):
     return out
 
 
-def confirm_points(keep, B, ends, doors):
-    """반환: (확정 행들, 아직 모름·약한 행들). 행 = [la, lo, passes, hits, hit_rate, days, days_hit, gmax, spd, status]
+def confirm_points(keep, B, ends, doors, orient_map=None):
+    """반환: (확정 행들, 아직 모름·약한 행들). 행 = [la, lo, passes, hits, hit_rate, days, days_hit, gmax, spd, status, h3_11, h3_12, vert_share]
     통과 = 한 운행이 그 칸(반경 CELL_M)을 시속 PASS_KMH 이상, GPS 오차 ACC_PASS_MAX 이하 점으로 지나간 것. 1분 넘게 떨어지면 새 통과.
     찍힘 = 통과 시간(앞뒤 HIT_WIN_MS) 안에 같은 칸의 충격이 같은 운행에 있음.
     status: confirmed(3번 이상·절반 넘게 찍힘) / weak(3번 이상이지만 절반 이하) / unknown(2번 이하: 아직 모름)"""
+    orient_map = orient_map or {}
     grid = {}
     for p in keep:
         if p['acc'] is None or p['acc'] > ACC_PASS_MAX or p['spd'] is None or p['spd'] * 3.6 < PASS_KMH:
@@ -299,8 +398,9 @@ def confirm_points(keep, B, ends, doors):
         if la is None or sp is None or sp * 3.6 < BUMP_KMH or (g or 0) < BUMP_MS2: continue
         if near_any(la, lo, ends, TRIM_M): continue
         k, ctr = cell_key(la, lo)
-        e = cand.setdefault(k, dict(ctr=ctr, hits=[], g=0, sp=[]))
+        e = cand.setdefault(k, dict(ctr=ctr, hits=[], g=0, sp=[], vs=[]))
         e['hits'].append((b.get('_tkey') or (b['time'][:10], b['trip']), ms(b['time']))); e['g'] = max(e['g'], g); e['sp'].append(sp * 3.6)
+        if b['time'] in orient_map: e['vs'].append(orient_map[b['time']])
     conf, unc = [], []
     for k, e in cand.items():
         la, lo = e['ctr']
@@ -322,8 +422,9 @@ def confirm_points(keep, B, ends, doors):
         hit = [any(h[0] == tk and a - HIT_WIN_MS <= h[1] <= b + HIT_WIN_MS for h in e['hits']) for tk, _, a, b in passes]
         n, nh = len(passes), sum(hit)
         status = 'unknown' if n < CONFIRM_MIN_PASSES else 'confirmed' if nh / n > CONFIRM_HIT_FRAC else 'weak'
+        vs = round(statistics.median(e['vs']), 2) if e['vs'] else ''
         row = [round(la, 6), round(lo, 6), n, nh, round(nh / n, 2) if n else '', len({p[1] for p in passes}),
-               len({p[1] for p, h in zip(passes, hit) if h}), round(e['g'], 2), round(statistics.mean(e['sp'])), status, h3c(la, lo, 11), h3c(la, lo, 12)]
+               len({p[1] for p, h in zip(passes, hit) if h}), round(e['g'], 2), round(statistics.mean(e['sp'])), status, h3c(la, lo, 11), h3c(la, lo, 12), vs]
         (conf if status == 'confirmed' else unc).append(row)
     return conf, unc
 
@@ -336,7 +437,7 @@ def coverage(keep, roads_path=None):
     passes = {}
     for p in keep:
         if p['acc'] is None or p['acc'] > ACC_PASS_MAX or p['spd'] is None or p['spd'] * 3.6 < PASS_KMH: continue
-        passes.setdefault(_h3.latlng_to_cell(p['lat'], p['lon'], 11), set()).add((p['day'], p['trip']))
+        passes.setdefault(_h3.latlng_to_cell(p['lat'], p['lon'], 11), set()).add(p.get('tkey') or (p['day'], p['trip']))
     n = len(passes)
     ge3 = sum(1 for v in passes.values() if len(v) >= 3)
     ge2d = sum(1 for v in passes.values() if len({d for d, _ in v}) >= 2)
@@ -373,8 +474,50 @@ def tag_summary(tags):
     return out
 
 
+def weather_stats(keep, W, Wd):
+    """keep 점들과 날씨 기록을 맞춰 맑은 날 vs 비·눈 온 날의 주행 속도를 요약한다."""
+    w_by_t = []
+    for r in W:
+        try:
+            t = ms(r['time'])
+        except Exception:
+            continue
+        wet = (num(r.get('wet')) or 0) > 0 or (num(r.get('rain')) or 0) > 0 or (num(r.get('snow')) or 0) > 0 or (num(r.get('prec')) or 0) > 0
+        w_by_t.append((t, wet))
+    w_by_t.sort(key=lambda x: x[0])
+    w_ts = [x[0] for x in w_by_t]
+    dry_sp, wet_sp = [], []
+    for p in keep:
+        if p['acc'] is None or p['acc'] > ACC_MAX or p['spd'] is None or p['spd'] < RIDE_MIN_MS:
+            continue
+        is_wet = None
+        if w_ts:
+            idx = bisect.bisect_left(w_ts, p['t'])
+            best_d, best_w = 1800001, None
+            for j in (idx - 1, idx):
+                if 0 <= j < len(w_ts):
+                    d = abs(w_ts[j] - p['t'])
+                    if d < best_d: best_d, best_w = d, w_by_t[j][1]
+            if best_w is not None: is_wet = best_w
+        if is_wet is None and p['day'] in Wd:
+            wd = Wd[p['day']]
+            is_wet = (num(wd.get('prec')) or 0) > 0 or (num(wd.get('snow')) or 0) > 0
+        if is_wet is None: continue
+        (wet_sp if is_wet else dry_sp).append(p['spd'] * 3.6)
+    return dict(
+        weather_records=len(w_by_t) + len(Wd),
+        dry_points=len(dry_sp),
+        wet_points=len(wet_sp),
+        dry_median_kmh=round(statistics.median(dry_sp), 1) if dry_sp else None,
+        wet_median_kmh=round(statistics.median(wet_sp), 1) if wet_sp else None,
+    )
+
+
 def build(out, sources, roads=None):
-    P, V, D, B, Hh, tags, counts = load(sources)
+    data = load(sources)
+    P, V, D, B, Hh = data['P'], data['V'], data['D'], data['B'], data['Hh']
+    L, Dc, Gp, W, Wd = data['L'], data['Dc'], data['Gp'], data['W'], data['Wd']
+    orient_map, orient_info, tags, counts = data['orient_map'], data['orient_info'], data['tags'], data['counts']
     if not P:
         sys.exit('점이 없어요')
     trips = by_trip(P)
@@ -421,19 +564,55 @@ def build(out, sources, roads=None):
         if la is None or sp is None or sp * 3.6 < BUMP_KMH or (g or 0) < BUMP_MS2: continue
         if near_any(la, lo, ends, TRIM_M): continue
         k, ctr = cell_key(la, lo)
-        e = bc.setdefault(k, dict(ctr=ctr, n=0, g=0, sp=[], days=set()))
+        e = bc.setdefault(k, dict(ctr=ctr, n=0, g=0, sp=[], days=set(), vs=[]))
         e['n'] += 1; e['g'] = max(e['g'], g); e['sp'].append(sp * 3.6); e['days'].add(b['time'][:10])
-    rows = [[round(e['ctr'][0], 6), round(e['ctr'][1], 6), e['n'], len(e['days']), round(e['g'], 2), round(statistics.mean(e['sp'])), h3c(e['ctr'][0], e['ctr'][1], 11), h3c(e['ctr'][0], e['ctr'][1], 12)]
+        if b['time'] in orient_map: e['vs'].append(orient_map[b['time']])
+    rows = [[round(e['ctr'][0], 6), round(e['ctr'][1], 6), e['n'], len(e['days']), round(e['g'], 2), round(statistics.mean(e['sp'])),
+             h3c(e['ctr'][0], e['ctr'][1], 11), h3c(e['ctr'][0], e['ctr'][1], 12),
+             round(statistics.median(e['vs']), 2) if e['vs'] else '']
             for e in bc.values() if not near_any(e['ctr'][0], e['ctr'][1], doors, DOOR_EXCL_M)]
-    write(sh('bump_candidates.csv'), ['la', 'lo', 'n', 'days', 'gmax', 'spd', 'h3_11', 'h3_12'], rows)
+    write(sh('bump_candidates.csv'), ['la', 'lo', 'n', 'days', 'gmax', 'spd', 'h3_11', 'h3_12', 'vert_share'], rows)
     n_bump = len(rows)
 
     # 2b) 통과 횟수와 확정 지점: 충격 후보 칸마다 '몇 번 지나갔고 그중 몇 번 충격이 찍혔나'
-    conf_rows, unc_rows = confirm_points(keep, B, ends, doors)
-    head = ['la', 'lo', 'passes', 'hits', 'hit_rate', 'days', 'days_hit', 'gmax', 'spd', 'status', 'h3_11', 'h3_12']
+    conf_rows, unc_rows = confirm_points(keep, B, ends, doors, orient_map)
+    head = ['la', 'lo', 'passes', 'hits', 'hit_rate', 'days', 'days_hit', 'gmax', 'spd', 'status', 'h3_11', 'h3_12', 'vert_share']
     write(sh('confirmed_points.csv'), head, conf_rows)
     write(sh('unconfirmed_points.csv'), head, unc_rows)
     n_conf, n_unc = len(conf_rows), len(unc_rows)
+
+    # 2c) 위험 이벤트 (급제동 · 급핸들 · 사고 의심 · 급감속)
+    hz = {}
+    for b in B:
+        kd = b.get('kind') or ''
+        if kd not in ('brake', 'swerve', 'crash'): continue
+        la, lo = num(b.get('lat')), num(b.get('lon'))
+        if la is None or lo is None or near_any(la, lo, ends, TRIM_M): continue
+        k, ctr = cell_key(la, lo)
+        e = hz.setdefault((k, kd), dict(ctr=ctr, kind=kd, n=0, days=set(), decel=[], dps=[], sp=[]))
+        e['n'] += 1; e['days'].add(b['time'][:10])
+        if num(b.get('decel')) is not None: e['decel'].append(abs(num(b['decel'])))
+        if num(b.get('dps')) is not None: e['dps'].append(abs(num(b['dps'])))
+        if num(b.get('spd')) is not None: e['sp'].append(num(b['spd']) * 3.6)
+    for d in Dc:
+        la, lo = num(d.get('lat')), num(d.get('lon'))
+        if la is None or lo is None or near_any(la, lo, ends, TRIM_M): continue
+        k, ctr = cell_key(la, lo)
+        e = hz.setdefault((k, 'decel'), dict(ctr=ctr, kind='decel', n=0, days=set(), decel=[], dps=[], sp=[]))
+        e['n'] += 1; e['days'].add(d['time'][:10])
+        if num(d.get('rate')) is not None: e['decel'].append(abs(num(d['rate'])))
+        if num(d.get('from')) is not None: e['sp'].append(num(d['from']))
+    rows = []
+    for e in hz.values():
+        la, lo = e['ctr']
+        if near_any(la, lo, doors, DOOR_EXCL_M): continue
+        rows.append([round(la, 6), round(lo, 6), e['kind'], e['n'], len(e['days']),
+                     round(max(e['decel']), 2) if e['decel'] else '',
+                     round(max(e['dps']), 1) if e['dps'] else '',
+                     round(statistics.mean(e['sp'])) if e['sp'] else '',
+                     h3c(la, lo, 11), h3c(la, lo, 12)])
+    write(sh('hazard_events.csv'), ['la', 'lo', 'kind', 'n', 'days', 'max_decel', 'max_dps', 'spd', 'h3_11', 'h3_12'], rows)
+    n_haz = len(rows)
 
     # 3) 정차 지점: 방문(식당·집 앞)과 겹치는 정차는 빼고, 길 위 정차만
     vspans = [(ms(v['from']), ms(v['to'])) for v in V if v.get('from')]
@@ -471,6 +650,52 @@ def build(out, sources, roads=None):
     write(sh('turn_points.csv'), ['la', 'lo', 'n', 'dir', 'ang', 'spd'], rows)
     n_turn = len(rows)
 
+    # 4b) GPS 신호 끊김(음영) 구역: 개인정보가 잘린 keep 점과 같은 운행(tkey)으로 위치를 찾는다
+    keep_by_trip = {}
+    for p in keep:
+        kt = p.get('tkey') or (p['day'], p['trip'])
+        keep_by_trip.setdefault(kt, []).append(p)
+    keep_ts = {kt: [p['t'] for p in arr] for kt, arr in keep_by_trip.items()}
+    gc = {}
+    for gp in Gp:
+        try:
+            t0 = ms(gp['from'])
+        except Exception:
+            continue
+        kt = gp.get('_tkey')
+        arr = keep_by_trip.get(kt, [])
+        if not arr:
+            continue
+        ts_list = keep_ts[kt]
+        idx = bisect.bisect_left(ts_list, t0)
+        best_p, best_dt = None, 60001
+        for j in (idx - 1, idx):
+            if 0 <= j < len(arr):
+                dt = abs(arr[j]['t'] - t0)
+                if dt < best_dt: best_dt, best_p = dt, arr[j]
+        if best_p is None:
+            continue
+        k, ctr = cell_key(best_p['lat'], best_p['lon'])
+        if near_any(ctr[0], ctr[1], doors, DOOR_EXCL_M): continue
+        e = gc.setdefault(k, dict(ctr=ctr, mins=[], days=set()))
+        e['mins'].append(num(gp.get('min')) or 0); e['days'].add(gp['from'][:10])
+    rows = [[round(e['ctr'][0], 6), round(e['ctr'][1], 6), len(e['mins']), round(statistics.median(e['mins']), 1),
+             round(max(e['mins']), 1), len(e['days']), h3c(e['ctr'][0], e['ctr'][1], 11)] for e in gc.values()]
+    write(sh('gps_gaps.csv'), ['la', 'lo', 'n', 'med_min', 'max_min', 'days', 'h3_11'], rows)
+    n_gaps = len(rows)
+
+    # 4c) 라이더 정답 확인 (labels.csv → shareable/rider_labels.csv)
+    rl_rows = []; rl_cnt = dict(total=0, yes=0, no=0, unsure=0)
+    for lb in L:
+        la, lo = num(lb.get('lat')), num(lb.get('lon'))
+        if la is None or lo is None or near_any(la, lo, ends, TRIM_M) or near_any(la, lo, doors, DOOR_EXCL_M):
+            continue
+        ans = lb.get('answer', 'unsure')
+        rl_cnt['total'] += 1
+        if ans in rl_cnt: rl_cnt[ans] += 1
+        rl_rows.append([lb.get('time', ''), round(la, 6), round(lo, 6), ans, lb.get('passes', ''), lb.get('hits', ''), h3c(la, lo, 11)])
+    write(sh('rider_labels.csv'), ['time', 'la', 'lo', 'answer', 'passes', 'hits', 'h3_11'], rl_rows)
+
     # 5) private: 방문 목록(손님 집 포함)
     vkeys = ['from', 'to', 'sec', 'plat', 'plon', 'elat', 'elon', 'walk', 'dlat', 'dlon', 'kind', 'conf', 'pscore', 'src', 'kwhy']
     write(pv('visits_all.csv'), vkeys, [[v.get(k, '') for k in vkeys] for v in V])
@@ -494,13 +719,17 @@ def build(out, sources, roads=None):
         version=3, built=datetime.now().isoformat(timespec='seconds'),
         days=sorted({p['day'] for p in P}), trips=len(trips), points=len(P), km=round(km, 1),
         points_after_privacy_trim=len(keep), points_trimmed=cut,
-        layers=dict(road_cells_15m=n_cells, bump_candidates=n_bump, confirmed_points=n_conf, unconfirmed_points=n_unc, stop_points=n_stop, turn_points=n_turn),
+        layers=dict(road_cells_15m=n_cells, bump_candidates=n_bump, confirmed_points=n_conf, unconfirmed_points=n_unc,
+                    hazard_events=n_haz, stop_points=n_stop, turn_points=n_turn, gps_gaps=n_gaps, rider_labels=rl_cnt['total']),
         thresholds=dict(bump_min_kmh=BUMP_KMH, bump_min_ms2=BUMP_MS2, pass_min_kmh=PASS_KMH, gps_acc_max_m=ACC_PASS_MAX, pass_gap_s=PASS_GAP_MS // 1000,
                         hit_window_s=HIT_WIN_MS // 1000, confirm_min_passes=CONFIRM_MIN_PASSES, confirm_hit_fraction_over=CONFIRM_HIT_FRAC),
         spatial_index=dict(system='H3 (Uber, Apache-2.0)', available=_h3 is not None, resolutions=list(H3_RES),
                            avg_edge_m={'11': 28.7, '12': 10.8}, columns='h3_11, h3_12 (칸 번호). 판매층에는 우리 좌표·H3 칸만 넣고 OSM 도로 번호·모양은 넣지 않는다'),
         coverage=coverage(keep, roads),
         field_check=dict(checked=0, correct=0, note='현장 확인은 아직 안 함. 확정 지점 처음 30~50곳을 가서 보고 맞은 비율을 적을 자리'),
+        rider_labels=rl_cnt,
+        weather_summary=weather_stats(keep, W, Wd),
+        orient_summary=orient_info,
         baseline='기록 꼬리표(앱 v12 이후)가 있는 운행부터 새 기준. 그 전 기록과 섞이면 record_tags 로 알 수 있다',
         record_tags=tag_summary(tags), missing_records=missing_report(P, counts),
         cells_seen_on_2plus_days=cells_2plus_days,
