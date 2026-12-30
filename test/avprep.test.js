@@ -180,3 +180,19 @@ test('avprep: 정답 확인·위험 이벤트·GPS 끊김·날씨·진동 방향
   assert.equal(lcard.trips, 1);
   assert.equal(lcard.layers.hazard_events, 1);
 });
+
+test('avprep: 마포·서대문 10개 동 H3 기준 파일로 동별 채움률을 계산한다', { skip: py.status !== 0 }, () => {
+  const roadsCsv = path.join(__dirname, '..', 'tools', 'mapo_seodaemun_h3_11.csv');
+  assert.ok(fs.existsSync(roadsCsv), 'mapo_seodaemun_h3_11.csv 파일이 있어야 해요');
+  if (spawnSync('python3', ['-c', 'import h3']).status !== 0) return;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-dong-')), out = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-dong-out-'));
+  mkRide(dir, [{ day: 0 }, { day: 1 }, { day: 2 }]);
+  const r = spawnSync('python3', [path.join(__dirname, '..', 'tools', 'avprep.py'), out, dir, '--roads', roadsCsv], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const card = JSON.parse(fs.readFileSync(path.join(out, 'shareable', 'dataset_card.json'), 'utf8'));
+  assert.equal(card.coverage.available, true);
+  assert.ok(card.coverage.road_cells > 5000);
+  assert.ok(card.coverage.road_cells_passed > 10);
+  assert.ok(Array.isArray(card.coverage.by_dong) && card.coverage.by_dong.length === 10);
+  assert.ok(fs.existsSync(path.join(out, 'shareable', 'coverage_by_dong.csv')));
+});

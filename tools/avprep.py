@@ -430,27 +430,54 @@ def confirm_points(keep, B, ends, doors, orient_map=None):
 
 
 def coverage(keep, roads_path=None):
-    """범위 숫자. 한 변 약 29m(H3 해상도 11) 칸 기준. 분모(도로 칸 전체)가 없으면 '지난 칸 중' 비율만 낸다.
-    roads_path: 도로가 지나는 H3 해상도 11 칸 번호 목록 csv(열 이름 h3_11). 도로 자료는 아직 정하지 않아 기본은 없음."""
+    """범위 숫자. 한 변 약 29m(H3 해상도 11) 칸 기준. 분모(기준 칸 전체)가 없으면 '지난 칸 중' 비율만 낸다.
+    roads_path: 기준 H3 해상도 11 칸 번호 목록 csv(열 이름 h3_11, 선택 열 dong·gu)."""
     if _h3 is None:
         return dict(available=False, reason='h3 라이브러리(pip install h3)가 없어 칸 번호를 못 만들었어요')
     passes = {}
     for p in keep:
         if p['acc'] is None or p['acc'] > ACC_PASS_MAX or p['spd'] is None or p['spd'] * 3.6 < PASS_KMH: continue
-        passes.setdefault(_h3.latlng_to_cell(p['lat'], p['lon'], 11), set()).add(p.get('tkey') or (p['day'], p['trip']))
+        c = passes.setdefault(_h3.latlng_to_cell(p['lat'], p['lon'], 11), dict(trips=set(), days=set()))
+        c['trips'].add(p.get('tkey') or (p['day'], p['trip']))
+        c['days'].add(p['day'])
     n = len(passes)
-    ge3 = sum(1 for v in passes.values() if len(v) >= 3)
-    ge2d = sum(1 for v in passes.values() if len({d for d, _ in v}) >= 2)
+    ge3 = sum(1 for v in passes.values() if len(v['trips']) >= 3)
+    ge2d = sum(1 for v in passes.values() if len(v['days']) >= 2)
     out = dict(available=True, h3_res=11, cells_passed=n, cells_3plus_passes=ge3, cells_3plus_share=round(ge3 / n, 3) if n else None,
-               cells_2plus_days=ge2d, denominator='없음 (도로 자료를 정하면 도로 칸 대비 비율을 계산)')
+               cells_2plus_days=ge2d, denominator='없음 (기준 칸 CSV를 --roads 로 주면 전체 칸 대비 비율을 계산)')
     if roads_path:
+        road, dong_cells = set(), {}
         with open(roads_path, encoding='utf-8-sig') as f:
-            road = {r['h3_11'] for r in csv.DictReader(f) if r.get('h3_11')}
+            for r in csv.DictReader(f):
+                h = (r.get('h3_11') or '').strip()
+                if not h: continue
+                road.add(h)
+                dg = (r.get('dong') or '').strip()
+                if dg:
+                    dong_cells.setdefault((dg, (r.get('gu') or '').strip()), set()).add(h)
         if road:
             on = [c for c in passes if c in road]
-            out.update(denominator='도로 칸 %d개 (%s)' % (len(road), os.path.basename(roads_path)), road_cells=len(road), road_cells_passed=len(on),
-                       road_cells_3plus_passes=sum(1 for c in on if len(passes[c]) >= 3),
-                       road_cells_3plus_share=round(sum(1 for c in on if len(passes[c]) >= 3) / len(road), 3))
+            ge3_on = sum(1 for c in on if len(passes[c]['trips']) >= 3)
+            ge2d_on = sum(1 for c in on if len(passes[c]['days']) >= 2)
+            out.update(denominator='기준 칸 %d개 (%s)' % (len(road), os.path.basename(roads_path)),
+                       road_cells=len(road), road_cells_passed=len(on),
+                       road_cells_passed_share=round(len(on) / len(road), 3),
+                       road_cells_3plus_passes=ge3_on,
+                       road_cells_3plus_share=round(ge3_on / len(road), 3),
+                       road_cells_2plus_days=ge2d_on)
+            if dong_cells:
+                by_dong = []
+                for (dg, gu), cs in dong_cells.items():
+                    hit = [c for c in cs if c in passes]
+                    h3p = sum(1 for c in hit if len(passes[c]['trips']) >= 3)
+                    h2d = sum(1 for c in hit if len(passes[c]['days']) >= 2)
+                    tot = len(cs)
+                    by_dong.append(dict(dong=dg, gu=gu, cells_total=tot, cells_passed=len(hit),
+                                        passed_share=round(len(hit) / tot, 3) if tot else 0.0,
+                                        cells_3plus_passes=h3p, share_3plus=round(h3p / tot, 3) if tot else 0.0,
+                                        cells_2plus_days=h2d))
+                by_dong.sort(key=lambda x: (-x['passed_share'], -x['cells_passed'], x['dong']))
+                out['by_dong'] = by_dong
     return out
 
 
@@ -715,6 +742,11 @@ def build(out, sources, roads=None):
             if tr[i]['t'] - tr[i - 1]['t'] < 60000 and (tr[i]['acc'] or 0) <= 35:
                 d = hav(tr[i - 1]['lat'], tr[i - 1]['lon'], tr[i]['lat'], tr[i]['lon'])
                 if d < 500: km += d / 1000
+    cov = coverage(keep, roads)
+    if cov.get('by_dong'):
+        write(sh('coverage_by_dong.csv'),
+              ['gu', 'dong', 'cells_total', 'cells_passed', 'passed_share', 'cells_3plus_passes', 'share_3plus', 'cells_2plus_days'],
+              [[r['gu'], r['dong'], r['cells_total'], r['cells_passed'], r['passed_share'], r['cells_3plus_passes'], r['share_3plus'], r['cells_2plus_days']] for r in cov['by_dong']])
     card = dict(
         version=3, built=datetime.now().isoformat(timespec='seconds'),
         days=sorted({p['day'] for p in P}), trips=len(trips), points=len(P), km=round(km, 1),
@@ -725,7 +757,7 @@ def build(out, sources, roads=None):
                         hit_window_s=HIT_WIN_MS // 1000, confirm_min_passes=CONFIRM_MIN_PASSES, confirm_hit_fraction_over=CONFIRM_HIT_FRAC),
         spatial_index=dict(system='H3 (Uber, Apache-2.0)', available=_h3 is not None, resolutions=list(H3_RES),
                            avg_edge_m={'11': 28.7, '12': 10.8}, columns='h3_11, h3_12 (칸 번호). 판매층에는 우리 좌표·H3 칸만 넣고 OSM 도로 번호·모양은 넣지 않는다'),
-        coverage=coverage(keep, roads),
+        coverage=cov,
         field_check=dict(checked=0, correct=0, note='현장 확인은 아직 안 함. 확정 지점 처음 30~50곳을 가서 보고 맞은 비율을 적을 자리'),
         rider_labels=rl_cnt,
         weather_summary=weather_stats(keep, W, Wd),
