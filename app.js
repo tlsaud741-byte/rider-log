@@ -108,7 +108,7 @@ const M = { n: 0, sq: 0, max: 0, gx: 0, gy: 0, gz: 0, lastBump: 0, bump: { last:
 const HZ = { prev: null, lastBrake: 0, lastSwerve: 0, last: 0, bears: [] };
 let bbSkewMem = 0, bbSkewSet = false;
 let bbAutoSkew = null, bbBusy = false, bbLast = ''; // bbAutoSkew: 블랙박스 시계를 직접 읽어 잰 차이(ms, 블랙박스 − 휴대폰). 못 읽었으면 null
-const APP_VER = 67, APP_BUILD = 0;
+const APP_VER = 68, APP_BUILD = 0;
 const APP_VER_TXT = 'v' + APP_VER + (APP_BUILD ? ' (빌드 ' + APP_BUILD + ')' : '');
 let sens = Number(localStorage.getItem('sens2') || 22); if (![12, 18, 22, 24].includes(sens)) sens = 22; // 22m/s²≈2.2g (12/12 실시간 시험: 1.83g는 19분에 59건, 2.2g는 21건. 12/10: 12는 2시간에 82건으로 과다)
 let rawOn = localStorage.getItem('rawOn') !== '0';
@@ -929,7 +929,7 @@ for (const el of [$('#nowMoney'), $('#logMoney'), $('#stlMoney')]) {
     else if (b.dataset.ma === 'undo') moneyJob(async () => { await moneyBack([op.snap]); op.chg = false; op.say = '되돌렸어요'; });
   });
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && mT) saveEd(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mT) saveEd(); if (stlEdit) { stlGoalEnd(); if (curTab === 'stl') renderStl().catch(() => { }); } } });
 /* 자판이 올라와 있는 동안 아래 메뉴와 광고가 적는 칸을 가리지 않게 */
 document.addEventListener('focusin', e => { if (e.target.matches('input:not([type=checkbox]),textarea')) document.body.classList.add('typing'); });
 document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('input:not([type=checkbox]),textarea')) { document.body.classList.remove('typing'); navDotMove(); } }, 50));
@@ -952,7 +952,10 @@ window.onVoiceLevel = v => { vLevel = Math.max(0, Math.min(1, (Number(v) + 2) / 
 function vLevelRun() { if (!vLevelT) vLevelT = setInterval(() => { vLevelS += ((vHolding ? vLevel : 0) - vLevelS) * .35; if (!vHolding && vLevelS < .01) { vLevelS = 0; clearInterval(vLevelT); vLevelT = 0; } }, 40); } // 말하는 동안에만 돈다
 window.onVoicePartial = txt => { if (vHolding) { vPart = txt; vSay(txt.length > 40 ? '…' + txt.slice(-40) : txt); } };
 function vOff() { vHolding = false; $('#vHold').classList.remove('on'); $('#mTools').classList.remove('hear'); $('#mTools').style.paddingTop = ''; $('#vHold span').textContent = '꾹 눌러 말하기'; }
-window.onVoiceState = st => { if (st === 'perm') { vWait = false; vOff(); vSay('마이크를 허용한 뒤, 단추를 다시 꾹 누르고 말하세요.'); } }; // 'perm' = 마이크 권한을 방금 물었음
+window.onVoiceState = st => {
+  if (st === 'perm') { vWait = false; vOff(); vSay('마이크를 허용한 뒤, 단추를 다시 꾹 누르고 말하세요.'); }
+  else if (st === 'cancel' && (vHolding || vWait)) { vWait = false; vOff(); vSay(''); }
+}; // 'perm' = 마이크 권한을 방금 물었음, 'cancel' = 화면이 가려져 듣기 취소
 window.onVoice = txt => { // 안드로이드가 인식 결과를 넘겨 준다 (null=취소, ''=못 들음, '!…'=오류)
   if (!vWait) return; vWait = false; vOff(); // 누르고 있는 중에 끝났어도(오류 등) 듣기 표시를 끈다
   if (txt && txt.startsWith('!')) { vSay(txt.slice(1) + ' 위에서 앱을 눌러 직접 적을 수도 있어요.'); return; }
@@ -969,9 +972,15 @@ async function putVoice(r, snaps) {
   snaps.push(snapOf(k, key));
   const s = sumUp(rowsOn(k, key)), n = r.cnt ? r.cnt + '건 ' : '', w = won((r.amt || 0) + (r.promo || 0)) + '원';
   if (r.guess || r.unclear || !(r.amt || r.promo)) {
+    snaps.pop(); // 아직 저장하지 않고 확인만 기다린다
     mDraft[k + '|' + key] = { v: cost ? { ['c:' + r.cat]: r.amt } : { amt: r.amt || s.a, cnt: r.cnt || s.c, promo: r.promo || s.p }, say: r.guess ? won(r.amt) + '원은 짐작해서 읽었어요. 맞나요?' : '금액을 정확히 못 들었어요. 맞게 고쳐 주세요.' };
-    if (k === shownDay()) { closeEd(); openMoney(k, key); snaps.pop(); return {}; } // 그 줄이 열리고 거기서 물어본다
-    return { say: at + ': 맞는지 확인해 주세요.' };
+    if (k === shownDay()) { closeEd(); openMoney(k, key); return {}; } // 그 줄이 열리고 거기서 물어본다
+    const go = ['보러 가기', () => {
+      if (curTab === 'stl') { stlP = 'day'; stlK = k; show('stl'); }
+      else { logYear = 0; logSel = k; logMon = k.slice(0, 7); show('inc'); }
+      openMoney(k, key); refresh();
+    }];
+    return { say: at + ': 맞는지 확인해 주세요.', go };
   }
   if (cost) { await putMoney(k, 'cost', r.cat, { amt: (s.byC[r.cat] || 0) + r.amt }); return { say: at + ' ' + w + '을 적었어요.' }; }
   const put = v => putMoney(k, 'inc', r.cat, v), was = r.amt ? s.a : s.p;
@@ -987,7 +996,8 @@ function takeVoice(list) {
   const go = () => moneyJob(async () => {
     const snaps = [], out = []; for (const r of list) out.push(await putVoice(r, snaps));
     if (later) out.push({ say: '앞으로 올 날짜에는 적을 수 없어요.' });
-    vSay(out.map(o => o.say).filter(Boolean).join('\n'), [...(out.length === 1 && out[0].flip ? [out[0].flip] : []), ...(snaps.length ? [undoAct(snaps)] : [])]);
+    const goAct = out.find(o => o.go);
+    vSay(out.map(o => o.say).filter(Boolean).join('\n'), [...(out.length === 1 && out[0].flip ? [out[0].flip] : []), ...(goAct ? [goAct.go] : []), ...(snaps.length ? [undoAct(snaps)] : [])]);
   });
   const ask = () => { // 어느 앱인지 못 알아들은 것은 그 자리에서 고른다
     const r = list.find(x => !x.cat); if (!r) return go();
@@ -1086,7 +1096,7 @@ function payList() {
 const dueTxt = k => { const n = Math.round((kDate(k) - kDate(today())) / 864e5); return n === 0 ? '오늘' : n === 1 ? '내일' : n < 7 ? DOW[kDate(k).getDay()] + '요일에' : mdTxt(k) + '에'; };
 
 let logMon = today().slice(0, 7), logSel = today(), logYear = 0, logUnit = 'amt', wxAt = 0;
-const manTxt = v => !v ? '' : v < 0 ? '−' + manTxt(-v) : v >= 1e6 ? String(Math.round(v / 1e4)) : (v / 1e4).toFixed(1).replace(/\.0$/, '');
+const manTxt = v => { if (!v) return ''; const s = Math.abs(v) >= 1e6 ? String(Math.round(Math.abs(v) / 1e4)) : (Math.abs(v) / 1e4).toFixed(1).replace(/\.0$/, ''); return v < 0 && s !== '0' ? '−' + s : s; };
 const monAdd = (m, n) => { const [y, x] = m.split('-').map(Number); return kOf(new Date(y, x - 1 + n, 1)).slice(0, 7); };
 /* 달력과 1년 보기의 숫자: 번 돈(만 원) · 건수 · 건당 */
 const UNITS = { amt: ['번 돈이에요 (만 원)', o => manTxt(o.g), 'cnt'], cnt: ['배달 건수예요', o => o.c ? String(o.c) : '', 'unit'], unit: ['건당 금액이에요 (천 원)', o => o.c ? (o.g / o.c / 1000).toFixed(1) : '', 'amt'] };
@@ -1159,7 +1169,7 @@ function paintGoal(p, a, z, now, o) {
   const d = D(), tk = today(), day = p === 'day', box = $('#stlGoal'), w = weekOf(tk);
   let goal = p === 'month' ? d.goal : d.week, g = o.g, left = 0;
   box.hidden = p === 'year' || day && (!now || !goal); if (box.hidden) return;
-  if (day) { left = Math.round((kDate(kAdd(w, 6)) - kDate(tk)) / 864e5) + 1; goal = Math.max(0, goal - (sumUp(rowsIn(w, kAdd(w, 6))).g - g)) / left; }
+  if (day) { left = Math.round((kDate(kAdd(w, 6)) - kDate(tk)) / 864e5) + 1; goal = Math.ceil(Math.max(0, goal - (sumUp(rowsIn(w, kAdd(w, 6))).g - g)) / left / 100) * 100; }
   else if (now) left = Math.round((kDate(z) - kDate(tk)) / 864e5) + (sumUp(rowsOn(tk)).g ? 0 : 1); // 앞으로 벌 수 있는 날
   const up = v => won(Math.ceil(v / 100) * 100) + '원', name = p === 'month' ? '월 목표' : '주간 목표', has = goal > 0 || day, more = goal - g;
   box.querySelector('.gb').hidden = !has; box.querySelector('.gb i').style.width = (goal > 0 ? Math.min(100, g / goal * 100) : 100).toFixed(1) + '%';
