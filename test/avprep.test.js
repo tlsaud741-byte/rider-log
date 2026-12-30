@@ -132,67 +132,109 @@ test('avprep: 여러 라이더가 같은 trip 번호여도 안 섞이고, 자정
   assert.equal(card.points_trimmed, card.points - card.points_after_privacy_trim);
 });
 
-test('avprep: 정답 확인·위험 이벤트·GPS 끊김·날씨·진동 방향(orient)과 ride-live JSON 폴더를 연결해 가공한다', { skip: py.status !== 0 }, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-rich-')), out = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-rich-out-'));
-  const iso = ms => new Date(ms + 9 * 3600e3).toISOString().replace('Z', '+09:00');
-  const lonAt = m => 126.92 + m / 88200;
-  const t0 = Date.parse('2026-12-10T10:00:00+09:00');
-  const pts = ['time,trip,lat,lon,acc,alt,spd,speed_kmh,hdg,vib,vmax,gx,gy,gz,ns'];
-  for (let i = 0; i < 150; i++) pts.push([iso(t0 + i * 1000), 1, 37.55, lonAt(i * 8), 5, 30, 8, 28.8, 90, 1.2, 2, 0, 0, 9, 10].join(','));
-  fs.writeFileSync(path.join(dir, 'points.csv'), '\ufeff' + pts.join('\n'));
-  fs.writeFileSync(path.join(dir, 'trips.csv'), '\ufeffid,start,end,dist,src\n1,' + iso(t0) + ',' + iso(t0 + 150000) + ',1200,android\n');
-  fs.writeFileSync(path.join(dir, 'bumps.csv'), '\ufefftime,trip,kind,lat,lon,acc,spd,g,ms2,decel,dps\n'
-    + iso(t0 + 75000) + ',1,bump,37.55,' + lonAt(600) + ',5,8,2.5,25,,\n'
-    + iso(t0 + 80000) + ',1,swerve,37.55,' + lonAt(640) + ',5,8,,,,130\n');
-  fs.writeFileSync(path.join(dir, 'decels.csv'), '\ufefftime,trip,lat,lon,from,to,rate\n' + iso(t0 + 85000) + ',1,37.55,' + lonAt(680) + ',30,5,6.2\n');
-  fs.writeFileSync(path.join(dir, 'gaps.csv'), '\ufefffrom,to,trip,min\n' + iso(t0 + 70000) + ',' + iso(t0 + 72000) + ',1,2\n');
-  fs.writeFileSync(path.join(dir, 'labels.csv'), '\ufefftime,lat,lon,answer,passes,hits\n' + iso(t0 + 75000) + ',37.55,' + lonAt(600) + ',yes,3,2\n');
-  fs.writeFileSync(path.join(dir, 'weather.csv'), '\ufefftime,trip,lat,lon,temp,prec,rain,snow,wind,code,name,wet\n' + iso(t0 + 60000) + ',1,37.55,' + lonAt(500) + ',3,2,2,0,1,61,비,1\n');
-  const raw = ['time_ms,trip,ax,ay,az,gx,gy,gz'];
-  for (let i = 0; i < 400; i++) {
-    const t = t0 + 73000 + i * 20;
-    const az = Math.abs(t - (t0 + 75000)) < 80 ? 22 : 0;
-    raw.push([t, 1, 0, 0, az, 0, 0, 9.8].join(','));
-  }
-  fs.writeFileSync(path.join(dir, 'sensor_raw.csv'), raw.join('\n'));
+const iso = ms => new Date(ms + 9 * 3600e3).toISOString().replace('Z', '+09:00');
+const lonAt = m => 126.92 + m / 88200;
+const PT = 'time,trip,lat,lon,acc,alt,spd,speed_kmh,hdg,vib,vmax,gx,gy,gz,ns';
+const tmp = n => fs.mkdtempSync(path.join(os.tmpdir(), n));
+const card = (out, d = 'shareable') => JSON.parse(fs.readFileSync(path.join(out, ...d.split('/'), 'dataset_card.json'), 'utf8'));
+const T0 = Date.parse('2026-12-10T10:00:00+09:00');
+// 1200m 곧은 길 하나. skip(i) 가 참인 초는 점을 뺀다
+function line(dir, { lat = 37.55, trip = 1, vib = 1.2, t0 = T0, startMs = 0, skip = () => false } = {}) {
+  const r = [PT];
+  for (let i = 0; i < 150; i++) if (!skip(i)) r.push([iso(t0 + i * 1000), trip, lat, lonAt(i * 8), 5, 30, 8, 28.8, 90, vib, 2, 0, 0, 9, 10].join(','));
+  fs.writeFileSync(path.join(dir, 'points.csv'), '\ufeff' + r.join('\n'));
+  fs.writeFileSync(path.join(dir, 'trips.csv'), '\ufeffid,start,end,dist,src\n' + trip + ',' + iso(t0 - startMs) + ',' + iso(t0 + 150000) + ',1200,android\n');
+}
 
-  const res = run(dir, out);
-  assert.equal(res.status, 0, res.stderr);
-  const card = JSON.parse(fs.readFileSync(path.join(out, 'shareable', 'dataset_card.json'), 'utf8'));
-  assert.equal(card.layers.hazard_events, 2);
-  assert.equal(card.layers.gps_gaps, 1);
-  assert.equal(card.rider_labels.yes, 1);
-  assert.equal(card.weather_summary.wet_median_kmh, 28.8);
-  assert.equal(card.orient_summary.vertical_bumps, 1);
-  const unc = readCsv(path.join(out, 'shareable', 'unconfirmed_points.csv'));
-  assert.ok(Number(unc[0][12]) > 0.9, 'orient vert_share attached');
-
-  // ride-live JSON 폴더 직접 읽기 확인
-  const liveDir = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-live-')), liveOut = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-live-out-'));
-  const sess = path.join(liveDir, 'n2026-12-18-10-00'); fs.mkdirSync(sess);
-  const lines = [];
-  for (let i = 0; i < 150; i++) lines.push({ k: 'p', t: t0 + i * 1000, trip: 7, lat: 37.55, lon: lonAt(i * 8), acc: 5, spd: 8, vib: 1.2, hdg: 90 });
-  lines.push({ k: 'h', t: t0 + 75000, trip: 7, kind: 'swerve', dps: 120, lat: 37.55, lon: lonAt(600), acc: 5, spd: 8 });
-  fs.writeFileSync(path.join(sess, '0001.json'), JSON.stringify({ native: true, from: 1, to: 151, dropped: 0, lines }));
-  const rLive = run(liveDir, liveOut);
-  assert.equal(rLive.status, 0, rLive.stderr);
-  const lcard = JSON.parse(fs.readFileSync(path.join(liveOut, 'shareable', 'dataset_card.json'), 'utf8'));
-  assert.equal(lcard.trips, 1);
-  assert.equal(lcard.layers.hazard_events, 1);
+test('avprep: 시각이 붙은 라이더 답·위험 후보는 private 에만, 가짜로 보이는 위험은 뺀다', { skip: py.status !== 0 }, () => {
+  const dir = tmp('avp-hz-'), out = tmp('avp-hz-out-');
+  line(dir);
+  const ev = (s, kind, spd, decel, dps) => [iso(T0 + s * 1000), 1, kind, 37.55, lonAt(s * 8), 5, spd, 2.5, 25, decel, dps].join(',');
+  fs.writeFileSync(path.join(dir, 'bumps.csv'), '\ufefftime,trip,kind,lat,lon,acc,spd,g,ms2,decel,dps\n' + [
+    ev(60, 'bump', 8, '', ''), ev(61, 'swerve', 8, '', 130),   // 충격과 겹침 → 뺀다
+    ev(75, 'swerve', 8, '', 130),                               // 남는다
+    ev(80, 'swerve', 2, '', 130),                               // 느림 → 뺀다
+    ev(85, 'crash', 8, '', ''), ev(95, 'brake', 8, 7, '')].join('\n') + '\n');
+  fs.writeFileSync(path.join(dir, 'decels.csv'), '\ufefftime,trip,lat,lon,from,to,rate\n' + iso(T0 + 96000) + ',1,37.55,' + lonAt(768) + ',30,5,6.2\n' + iso(T0 + 110000) + ',1,37.55,' + lonAt(880) + ',30,5,6.2\n');
+  fs.writeFileSync(path.join(dir, 'labels.csv'), '\ufefftime,lat,lon,answer,passes,hits\n' + iso(T0 + 75000) + ',37.55,' + lonAt(600) + ',yes,3,2\n');
+  fs.writeFileSync(path.join(dir, 'weather.csv'), '\ufefftime,trip,lat,lon,temp,prec,rain,snow,wind,code,name,wet\n' + iso(T0 + 60000) + ',1,37.55,' + lonAt(500) + ',3,2,2,0,1,61,비,1\n');
+  const r = run(dir, out);
+  assert.equal(r.status, 0, r.stderr);
+  const c = card(out);
+  assert.equal(c.rider_labels.yes, 1);
+  assert.equal(c.weather_summary.wet_median_kmh, 28.8);
+  assert.deepEqual(readCsv(path.join(out, 'private', 'hazard_candidates.csv')).map(x => x[3]), ['swerve', 'brake', 'brake'], '급제동과 1초 뒤 급감속은 한 번');
+  assert.deepEqual(c.hazard_candidates.left_out, { slow_swerve: 1, swerve_with_bump: 1, crash: 1, same_brake: 1 });
+  const files = fs.readdirSync(path.join(out, 'shareable'));
+  assert.ok(!files.some(f => /hazard|label|gap/.test(f)), files.join());
+  for (const f of files.filter(f => f.endsWith('.csv'))) assert.doesNotMatch(fs.readFileSync(path.join(out, 'shareable', f), 'utf8'), /T\d\d:\d\d|(^|,)time(,|$)/m, f + ' 에 정확한 시각이 있어요');
 });
 
-test('avprep: 마포·서대문 10개 동 H3 기준 파일로 동별 채움률을 계산한다', { skip: py.status !== 0 }, () => {
-  const roadsCsv = path.join(__dirname, '..', 'tools', 'mapo_seodaemun_h3_11.csv');
-  assert.ok(fs.existsSync(roadsCsv), 'mapo_seodaemun_h3_11.csv 파일이 있어야 해요');
-  if (spawnSync('python3', ['-c', 'import h3']).status !== 0) return;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-dong-')), out = fs.mkdtempSync(path.join(os.tmpdir(), 'avp-dong-out-'));
-  mkRide(dir, [{ day: 0 }, { day: 1 }, { day: 2 }]);
-  const r = spawnSync('python3', [path.join(__dirname, '..', 'tools', 'avprep.py'), out, dir, '--roads', roadsCsv], { encoding: 'utf8' });
+test('avprep: 실시간 전송 JSON 은 문 위치가 없으니 shareable 을 만들지 않고 알린다', { skip: py.status !== 0 }, () => {
+  const live = tmp('avp-live-'), out = tmp('avp-live-out-'), s = path.join(live, 'n2026-12-18-10-00'); fs.mkdirSync(s);
+  const lines = [];
+  for (let i = 0; i < 150; i++) lines.push({ k: 'p', t: T0 + i * 1000, trip: 7, lat: 37.55, lon: lonAt(i * 8), acc: 5, spd: 8, vib: 1.2, hdg: 90 });
+  lines.push({ k: 'h', t: T0 + 75000, trip: 7, kind: 'swerve', dps: 120, lat: 37.55, lon: lonAt(600), acc: 5, spd: 8 });
+  fs.writeFileSync(path.join(s, '0001.json'), JSON.stringify({ native: true, from: 1, to: 151, dropped: 0, lines }));
+  const r = run(live, out);
   assert.equal(r.status, 0, r.stderr);
-  const card = JSON.parse(fs.readFileSync(path.join(out, 'shareable', 'dataset_card.json'), 'utf8'));
-  assert.equal(card.coverage.available, true);
-  assert.ok(card.coverage.road_cells > 5000);
-  assert.ok(card.coverage.road_cells_passed > 10);
-  assert.ok(Array.isArray(card.coverage.by_dong) && card.coverage.by_dong.length === 10);
+  assert.match(r.stderr, /손님 집을 다 가릴 수 없어요/);
+  assert.ok(!fs.existsSync(path.join(out, 'shareable')));
+  const c = card(out, 'private/layers');
+  assert.equal(c.trips, 1); assert.equal(c.hazard_candidates.n, 1); assert.ok(c.layers.road_cells_15m > 30);
+  fs.mkdirSync(path.join(out, 'shareable')); fs.writeFileSync(path.join(out, 'shareable', 'old.csv'), 'x');
+  assert.notEqual(run(live, out).status, 0, '예전 shareable 이 남은 폴더에는 쓰지 않는다');
+});
+
+test('avprep: 가릴 문이 없는 내보내기는 오래 머문 자리를 대신 빼고 경고한다', { skip: py.status !== 0 }, () => {
+  const dir = tmp('avp-stay-'), out = tmp('avp-stay-out-');
+  const r0 = [PT]; let t = T0;
+  for (let i = 0; i < 150; i++) {
+    r0.push([iso(t), 1, 37.55, lonAt(i * 8), 5, 30, 8, 28.8, 90, 1.2, 2, 0, 0, 9, 10].join(',')); t += 1000;
+    if (i === 75) for (let j = 0; j < 70; j++) { r0.push([iso(t), 1, 37.55, lonAt(600), 5, 30, 0, 0, 90, 0.1, 1, 0, 0, 9, 10].join(',')); t += 1000; }
+  }
+  fs.writeFileSync(path.join(dir, 'points.csv'), r0.join('\n'));
+  const r = run(dir, out);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /가릴 문이 없어요/);
+  for (const c of readCsv(path.join(out, 'shareable', 'road_cells_15m.csv'))) assert.ok(Math.abs((+c[1] - 126.92) * 88200 - 600) > 28);
+});
+
+test('avprep: 같은 시각에 달린 두 라이더의 점이 안 지워지고, 흔들림 기준도 따로 잡는다', { skip: py.status !== 0 }, () => {
+  const a = tmp('avp-a-'), b = tmp('avp-b-'), out = tmp('avp-ab-out-'), py3 = (...x) => spawnSync('python3', ['-I', path.join(__dirname, '..', 'tools', 'avprep.py'), ...x], { encoding: 'utf8' });
+  line(a, { vib: 1, startMs: 549 }); line(b, { lat: 37.6, vib: 10, startMs: 212 });   // 시작 시각은 1/1000초까지 적혀 사람마다 다르다
+  assert.equal(py3(out, a, b).status, 0);
+  const c = card(out);
+  assert.equal(c.riders_assumed, 2); assert.equal(c.points, 300); assert.equal(c.trips, 2);
+  for (const x of readCsv(path.join(out, 'shareable', 'road_cells_15m.csv'))) assert.equal(+x[8], 1, '저마다 평소만큼이면 1배');
+  // 같은 내보내기를 두 번 넣어도 결과가 같다
+  const o1 = tmp('avp-1-'), o2 = tmp('avp-2-');
+  py3(o1, a); py3(o2, a, a);
+  assert.equal(card(o2).riders_assumed, 1); assert.equal(card(o2).points, 150);
+  for (const f of ['road_cells_15m.csv', 'turn_points.csv']) assert.equal(fs.readFileSync(path.join(o1, 'shareable', f), 'utf8'), fs.readFileSync(path.join(o2, 'shareable', f), 'utf8'));
+});
+
+test('avprep: 기록이 빈 구간은 달리다 빈 것만 GPS 먹통 후보로 센다', { skip: py.status !== 0 }, () => {
+  const dir = tmp('avp-gap-'), out = tmp('avp-gap-out-');
+  line(dir, { skip: i => i > 60 && i < 90 });
+  assert.equal(run(dir, out).status, 0);
+  assert.equal(card(out).record_gaps.while_riding, 1);
+  assert.equal(card(out).record_gaps.while_stopped, 0);
+});
+
+test('avprep: 동별 채움률은 도로가 아니라 동 전체 칸 기준이라고 적는다', { skip: py.status !== 0 }, () => {
+  const csvp = path.join(__dirname, '..', 'tools', 'mapo_seodaemun_h3_11.csv');
+  assert.ok(fs.existsSync(csvp));
+  if (spawnSync('python3', ['-I', '-c', 'import h3']).status !== 0) return;
+  const dir = tmp('avp-dong-'), out = tmp('avp-dong-out-');
+  mkRide(dir, [{ day: 0 }, { day: 1 }, { day: 2 }]);
+  const go = k => spawnSync('python3', ['-I', path.join(__dirname, '..', 'tools', 'avprep.py'), out, dir, k, csvp], { encoding: 'utf8' });
+  assert.notEqual(go('--roads').status, 0, '동 전체 칸을 도로 칸으로 쓰면 멈춘다');
+  const r = go('--dongs');
+  assert.equal(r.status, 0, r.stderr);
+  const v = card(out).coverage;
+  assert.ok(v.area_cells > 5000 && v.area_cells_passed > 10);
+  assert.equal(v.by_dong.length, 10);
+  assert.ok(!('road_cells' in v));
   assert.ok(fs.existsSync(path.join(out, 'shareable', 'coverage_by_dong.csv')));
 });
